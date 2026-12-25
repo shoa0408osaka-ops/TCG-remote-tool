@@ -394,7 +394,7 @@
         import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
        // =========================================================
-        // 1. Firebase 初期化（ご自身のプロジェクト設定を入力してください）
+        // 1. Firebase 初期化（ご自身のプロジェクト設定を反映済み）
         // =========================================================
         const appId = 'tcg-remote-tool';
         let db = null;
@@ -403,22 +403,17 @@
         let roomDocRef = null;
         let unsubscribeRoom = null;
 
-        // ★ここに Firebase Console で取得した値を貼り付けてください★
         const firebaseConfig = {
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-            appId: "YOUR_APP_ID"
+            apiKey: "AIzaSyDVuWudEnZZB4YHJrUIKEZIz95v7CtWYYk",
+            authDomain: "tcg-remote-tool.firebaseapp.com",
+            projectId: "tcg-remote-tool",
+            storageBucket: "tcg-remote-tool.firebasestorage.app",
+            messagingSenderId: "1076112817367",
+            appId: "1:1076112817367:web:adec27aaa637db380ac492",
+            measurementId: "G-DG7LHRN1WC"
         };
 
         async function initFirebase() {
-            // 未設定のままならローカルモードへ
-            if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY") {
-                console.warn('Firebase設定が未入力のためローカルモードで動作します');
-                return false;
-            }
             try {
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
@@ -431,6 +426,15 @@
                 return false;
             }
         }
+```[cite: 5]
+
+### 次の手順
+1. 画面下の **「コンソールに進む」** を押して閉じる[cite: 5]。
+2. `index.html` の `initFirebase()` 周辺を上のコードに差し替え（念のため `<head>` の PeerJS も `jsdelivr` にしておく）。
+3. GitHub にアップロードして1〜2分待ち、公開URLを2人で開いて同じルームIDでテストする。
+4. もし「匿名認証」をまだONにしていなければ、そのタイミングで **Authentication → Sign-in method → 匿名** を有効にして保存する。
+
+更新後、まずはカメラOFFのまま手番切替やダイスが相手に届くか確認してみてください。もし動かなければ Console の赤字エラーを貼ってもらえればすぐ見ます。
         
 
         // =========================================================
