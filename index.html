@@ -1,3 +1,17 @@
+スクショを確認しました。青帯（左50%）と赤帯（右50%）に対して、ツール群が1本の横並びで中央〜右側に寄ってしまい、縦折り返しや右端切れが起きています。
+
+次の構成に組み直した全文を出力します。
+
+* **青/赤帯の完全2分割（`grid-cols-2`）**：左半分にプレイヤーA、右半分にプレイヤーBを固定配置し、ズレを解消。
+* **下段サブ帯の活用**：はみ出しやすい要素は帯の下に整理。
+* **遊戯王**：上段はLP、下段はA/Bそれぞれのカウンター5つ＋**A用・B用リセットボタン**。
+* **デュエマ**：上段はシールド（大）とガラス演出の干渉を回避し、**ガラスシールドは帯の下の列**に左右から表示。カウンター3つとCリセットは下段に配置。
+* **デジカ**：上段はSec、中央にメモリー、下段に補助操作（はみ出し防止）。
+* **ラブカ**：上段は音符＋先攻/後攻表示＋中央切替ボタン、下段はA/Bのハート6色＋サイリウム＋必要ハート＋A/B/必要それぞれのリセットボタン。
+
+
+
+```html
 <!DOCTYPE html>
 <html lang="ja" class="dark">
 <head>
@@ -34,7 +48,6 @@
     </script>
 
     <style>
-        /* 100vh固定・スクロール禁止 */
         html, body {
             width: 100vw;
             height: 100vh;
@@ -46,7 +59,6 @@
             user-select: none;
         }
 
-        /* ターン中の外枠ネオン発光（プレイヤーA＝青、プレイヤーB＝赤） */
         @keyframes pulse-border-blue {
             0%, 100% {
                 box-shadow: inset 0 0 0 3px rgba(56, 189, 248, 0.92), inset 0 0 28px rgba(56, 189, 248, 0.32);
@@ -68,7 +80,6 @@
         .turn-glow-a { animation: pulse-border-blue 2.2s ease-in-out infinite; }
         .turn-glow-b { animation: pulse-border-rose 2.2s ease-in-out infinite; }
 
-        /* サイコロ・コイントスの回転アニメーション */
         @keyframes dice-tumble {
             0% { transform: scale(0.4) rotate(0deg) rotateX(0deg); opacity: 0; }
             20% { transform: scale(1.15) rotate(180deg) rotateX(180deg); opacity: 1; }
@@ -87,33 +98,33 @@
         }
         .animate-coin { animation: coin-flip 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 
-        /* デュエマ：水色ガラスシールド＆割れ演出 */
-        .glass-shield {
-            height: 100%;
-            width: 26px;
-            border-radius: 5px;
-            background: linear-gradient(135deg, rgba(186, 230, 253, 0.38) 0%, rgba(56, 189, 248, 0.16) 50%, rgba(224, 242, 254, 0.44) 100%);
+        /* デュエマ：帯の下の列に置く水色ガラスシールド */
+        .glass-shield-strip {
+            height: 36px;
+            width: 28px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(186, 230, 253, 0.34) 0%, rgba(56, 189, 248, 0.14) 55%, rgba(224, 242, 254, 0.42) 100%);
             border: 1px solid rgba(186, 230, 253, 0.65);
-            box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.35), 0 2px 8px rgba(14, 165, 233, 0.22);
-            backdrop-filter: blur(2px);
+            box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.32), 0 2px 8px rgba(14, 165, 233, 0.2);
+            backdrop-filter: blur(3px);
             position: relative;
             overflow: hidden;
             transition: transform 0.2s ease, opacity 0.2s ease;
         }
-        .glass-shield::after {
+        .glass-shield-strip::after {
             content: '';
             position: absolute;
             top: -20%;
             left: 15%;
             width: 45%;
             height: 140%;
-            background: rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.26);
             transform: rotate(18deg);
         }
         @keyframes shield-shatter {
             0% { transform: scale(1) rotate(0deg); opacity: 0.95; filter: brightness(1.8); }
-            45% { transform: scale(1.22) rotate(10deg); opacity: 0.7; }
-            100% { transform: scale(0.45) translateY(26px) rotate(-22deg); opacity: 0; }
+            45% { transform: scale(1.22) rotate(12deg); opacity: 0.7; }
+            100% { transform: scale(0.4) translateY(28px) rotate(-24deg); opacity: 0; }
         }
         .glass-shield-breaking {
             animation: shield-shatter 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -121,12 +132,10 @@
             border-color: rgba(255, 255, 255, 0.95);
         }
 
-        /* 極細スクロールバー */
         .thin-scroll::-webkit-scrollbar { width: 3px; }
         .thin-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
         .thin-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
 
-        /* プレースホルダー背景グリッド */
         .playmat-grid {
             background-image:
                 linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
@@ -134,38 +143,34 @@
             background-size: 40px 40px;
         }
 
-        /* 自分のWebカメラ映像ミラー反転 */
         .mirror-video { transform: scaleX(-1); }
 
-        /* デジカ メモリー発光 */
         .memory-active-a {
             background: rgba(14, 165, 233, 0.95) !important;
             color: #ffffff !important;
             border-color: #e0f2fe !important;
             box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), 0 0 4px #ffffff;
-            transform: scale(1.18);
+            transform: scale(1.16);
         }
         .memory-active-b {
             background: rgba(244, 63, 94, 0.95) !important;
             color: #ffffff !important;
             border-color: #ffe4e6 !important;
             box-shadow: 0 0 12px rgba(251, 113, 133, 0.95), 0 0 4px #ffffff;
-            transform: scale(1.18);
+            transform: scale(1.16);
         }
         .memory-active-zero {
             background: rgba(250, 204, 21, 0.95) !important;
             color: #0f172a !important;
             border-color: #fef9c3 !important;
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 4px #ffffff;
-            transform: scale(1.18);
+            transform: scale(1.16);
         }
     </style>
 </head>
 <body class="flex flex-row w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
 
-    <!-- =========================================================
-         起動時：ルーム入室モーダル
-         ========================================================= -->
+    <!-- 起動時：ルーム入室モーダル -->
     <div id="room-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
         <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 flex flex-col gap-5">
             <div class="text-center">
@@ -203,15 +208,13 @@
         </div>
     </div>
 
-    <!-- =========================================================
-         メインエリア (左側 80%)
-         ========================================================= -->
+    <!-- メインエリア (左側 80%) -->
     <main id="main-stage" class="relative w-[80%] h-full bg-slate-925 overflow-hidden flex items-center justify-center transition-all duration-300 turn-glow-a">
 
         <video id="opponent-video-main" autoplay playsinline class="hidden w-full h-full object-cover"></video>
 
         <div id="opponent-placeholder-main" class="w-full h-full playmat-grid flex flex-col items-center justify-center relative select-none">
-            <div class="w-[82%] h-[74%] border border-dashed border-slate-700/60 rounded-2xl flex flex-col justify-between p-6 mt-8 relative">
+            <div class="w-[82%] h-[72%] border border-dashed border-slate-700/60 rounded-2xl flex flex-col justify-between p-6 mt-12 relative">
                 <div class="flex justify-center gap-3 opacity-30">
                     <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
                     <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
@@ -220,8 +223,8 @@
                     <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
                 </div>
                 <div class="flex flex-col items-center justify-center gap-1.5 text-center opacity-75">
-                    <p id="main-placeholder-title" class="text-slate-300 font-semibold text-sm tracking-wide">対戦相手のカメラ映像エリア</p>
-                    <p id="main-placeholder-sub" class="text-slate-500 text-[11px]">相手がカメラをONにして接続すると、ここに映像が表示されます。</p>
+                    <p class="text-slate-300 font-semibold text-sm tracking-wide">対戦相手のカメラ映像エリア</p>
+                    <p class="text-slate-500 text-[11px]">相手がカメラをONにして接続すると、ここに映像が表示されます。</p>
                 </div>
                 <div class="flex justify-center gap-3 opacity-30">
                     <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
@@ -233,23 +236,27 @@
             </div>
         </div>
 
-        <!-- 上部オーバーレイ帯 -->
+        <!-- 上部オーバーレイ帯（左50%青・右50%赤を厳密2分割＋下段サブ帯） -->
         <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
-            <div id="top-band-shell" class="relative w-full h-[6vh] min-h-[44px] max-h-[56px] flex border-b border-white/15 backdrop-blur-[2px] pointer-events-auto shadow-sm transition-all duration-200">
-                <div class="w-1/2 h-full border-r border-white/15" style="background: rgba(2, 132, 199, 0.22);"></div>
-                <div class="w-1/2 h-full" style="background: rgba(225, 29, 72, 0.22);"></div>
-
-                <!-- デュエマ用：左右から伸びる水色ガラスシールド層 -->
-                <div id="dm-glass-left" class="hidden absolute top-0.5 bottom-0.5 left-1.5 flex items-center gap-1 pointer-events-none z-10"></div>
-                <div id="dm-glass-right" class="hidden absolute top-0.5 bottom-0.5 right-1.5 flex items-center gap-1 pointer-events-none z-10"></div>
-
-                <!-- タイトル別ツール表示コンテナ -->
-                <div id="title-tool-bar" class="relative z-20 w-full h-full flex items-center justify-between px-3"></div>
+            <!-- メイン帯（青/赤） -->
+            <div id="top-band-shell" class="relative w-full h-[6vh] min-h-[46px] max-h-[60px] grid grid-cols-2 border-b border-white/15 pointer-events-auto shadow-sm">
+                <!-- 左帯：プレイヤーA（青） -->
+                <div id="band-a" class="relative h-full border-r border-white/15 flex items-center justify-between px-3 overflow-hidden" style="background: rgba(2, 132, 199, 0.25);"></div>
+                <!-- 右帯：プレイヤーB（赤） -->
+                <div id="band-b" class="relative h-full flex items-center justify-between px-3 overflow-hidden" style="background: rgba(225, 29, 72, 0.25);"></div>
+                <!-- 中央タイトルバッジ -->
+                <div id="band-center-badge" class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded bg-slate-950/70 border border-white/15 text-[10px] font-bold tracking-widest text-white/90"></div>
             </div>
 
-            <!-- ラブカ用：帯の中央下にぶら下がる「必要ハート」＆リセット列 -->
-            <div id="loveca-req-container" class="hidden w-full flex justify-center pointer-events-none mt-1">
-                <div id="loveca-req-bar" class="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-white/15 backdrop-blur-md shadow-lg text-[11px]"></div>
+            <!-- 帯の下の列：タイトル別サブ帯（カウンター・リセット・ラブカ必要数など） -->
+            <div id="sub-tool-row" class="hidden w-full flex justify-center pointer-events-none mt-1 px-2">
+                <div id="sub-tool-bar" class="pointer-events-auto w-full max-w-[1160px] grid grid-cols-2 gap-2"></div>
+            </div>
+
+            <!-- デュエマ用：帯の下の列の画面上に置く水色ガラスシールド -->
+            <div id="dm-glass-row" class="hidden w-full flex items-center justify-between px-3 pointer-events-none mt-1.5">
+                <div id="dm-glass-left" class="flex items-center gap-1.5"></div>
+                <div id="dm-glass-right" class="flex items-center gap-1.5"></div>
             </div>
         </div>
 
@@ -302,13 +309,10 @@
         </div>
     </main>
 
-    <!-- =========================================================
-         右サイドバー (右側 20%)
-         ========================================================= -->
+    <!-- 右サイドバー (右側 20%) -->
     <aside class="w-[20%] min-w-[225px] max-w-[320px] h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between p-2 gap-2 overflow-hidden">
 
         <div class="flex flex-col gap-1.5 shrink-0">
-            <!-- プレイヤーA -->
             <div id="mini-box-a" class="relative w-full h-[9.5vh] min-h-[64px] rounded-lg overflow-hidden bg-slate-950 border-2 border-sky-500/80 shadow">
                 <video id="video-mini-a" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
                 <div id="placeholder-mini-a" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
@@ -325,7 +329,6 @@
                 </div>
             </div>
 
-            <!-- プレイヤーB -->
             <div id="mini-box-b" class="relative w-full h-[9.5vh] min-h-[64px] rounded-lg overflow-hidden bg-slate-950 border-2 border-rose-500/80 shadow">
                 <video id="video-mini-b" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
                 <div id="placeholder-mini-b" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
@@ -412,9 +415,6 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // =========================================================
-        // 1. Firebase 初期化
-        // =========================================================
         const appId = 'tcg-remote-tool';
         let db = null;
         let auth = null;
@@ -450,9 +450,6 @@
             }
         }
 
-        // =========================================================
-        // 2. アプリ状態管理
-        // =========================================================
         const HEART_COLORS = [
             { id: 'pink',   label: 'ピンク', hex: '#ec4899' },
             { id: 'green',  label: '緑',     hex: '#22c55e' },
@@ -529,11 +526,14 @@
             opponentPlaceholderMain: document.getElementById('opponent-placeholder-main'),
 
             topBandShell: document.getElementById('top-band-shell'),
+            bandA: document.getElementById('band-a'),
+            bandB: document.getElementById('band-b'),
+            bandCenterBadge: document.getElementById('band-center-badge'),
+            subToolRow: document.getElementById('sub-tool-row'),
+            subToolBar: document.getElementById('sub-tool-bar'),
+            dmGlassRow: document.getElementById('dm-glass-row'),
             dmGlassLeft: document.getElementById('dm-glass-left'),
             dmGlassRight: document.getElementById('dm-glass-right'),
-            titleToolBar: document.getElementById('title-tool-bar'),
-            lovecaReqContainer: document.getElementById('loveca-req-container'),
-            lovecaReqBar: document.getElementById('loveca-req-bar'),
 
             turnBadge: document.getElementById('turn-badge'),
             turnDot: document.getElementById('turn-dot'),
@@ -589,9 +589,6 @@
             toast: document.getElementById('toast')
         };
 
-        // =========================================================
-        // 3. ユーティリティ
-        // =========================================================
         function showToast(msg) {
             els.toast.textContent = msg;
             els.toast.classList.remove('opacity-0');
@@ -659,10 +656,7 @@
                     countersA: Array.isArray(rawTools.dm?.countersA) ? rawTools.dm.countersA.slice(0, 3).concat([0,0,0]).slice(0, 3) : base.dm.countersA,
                     countersB: Array.isArray(rawTools.dm?.countersB) ? rawTools.dm.countersB.slice(0, 3).concat([0,0,0]).slice(0, 3) : base.dm.countersB,
                 },
-                digimon: {
-                    ...base.digimon,
-                    ...(rawTools.digimon || {}),
-                },
+                digimon: { ...base.digimon, ...(rawTools.digimon || {}) },
                 loveca: {
                     ...base.loveca,
                     ...(rawTools.loveca || {}),
@@ -688,9 +682,6 @@
             }
         }
 
-        // =========================================================
-        // 4. ルーム入室・作成・ローカルモード
-        // =========================================================
         function enterAppUI() {
             els.roomModal.classList.add('hidden');
             els.roomIdDisplay.textContent = roomId || 'LOCAL';
@@ -798,9 +789,6 @@
             addLog('1人テスト（ローカルモード）で起動しました', 'text-amber-200');
         });
 
-        // =========================================================
-        // 5. PeerJS (WebRTC 双方向カメラ映像 + 切断ログ)
-        // =========================================================
         function initPeerConnection() {
             if (typeof Peer === 'undefined' || !roomId || roomId === 'LOCAL') return;
             const myPeerId = `tcg-room-${roomId}-${myRole.toUpperCase()}`;
@@ -814,14 +802,9 @@
                     call.answer(selfStream || undefined);
                     attachRemoteStream(call);
                 });
-                peer.on('disconnected', () => {
-                    logDisconnect('Peerサーバーから切断');
-                });
-                peer.on('close', () => {
-                    logDisconnect('Peer通信終了');
-                });
+                peer.on('disconnected', () => logDisconnect('Peerサーバーから切断'));
+                peer.on('close', () => logDisconnect('Peer通信終了'));
                 peer.on('error', (err) => {
-                    console.warn('PeerJS warning:', err?.type);
                     if (err?.type === 'peer-unavailable' && remoteStreamConnected) {
                         remoteStreamConnected = false;
                         logDisconnect('対戦相手の通信が切断');
@@ -917,9 +900,6 @@
         els.btnMicA.addEventListener('click', toggleSelfMic);
         els.btnMicB.addEventListener('click', toggleSelfMic);
 
-        // =========================================================
-        // 6. 描画（共通UI & 4タイトル専用ツール）
-        // =========================================================
         function renderAll() {
             renderCommonState();
             renderTitleTools();
@@ -957,32 +937,30 @@
             }
         }
 
-        function renderDmGlassShields(shieldA, shieldB) {
+        function renderDmGlassRow(shieldA, shieldB) {
             const diffA = prevShieldA - shieldA;
             const diffB = prevShieldB - shieldB;
 
-            const buildGlass = (count, breakingCount, side) => {
+            const buildGlass = (count, breakingCount) => {
                 const maxShow = Math.min(count, 8);
                 let html = '';
                 for (let i = 0; i < maxShow; i++) {
-                    html += `<div class="glass-shield" title="${side === 'a' ? state.nameA : state.nameB} シールド"></div>`;
+                    html += `<div class="glass-shield-strip"></div>`;
                 }
                 const shatterNum = Math.min(Math.max(breakingCount, 0), 4);
                 for (let i = 0; i < shatterNum; i++) {
-                    html += `<div class="glass-shield glass-shield-breaking"></div>`;
+                    html += `<div class="glass-shield-strip glass-shield-breaking"></div>`;
                 }
                 return html;
             };
 
-            els.dmGlassLeft.innerHTML = buildGlass(shieldA, diffA, 'a');
-            els.dmGlassRight.innerHTML = buildGlass(shieldB, diffB, 'b');
-            els.dmGlassLeft.classList.remove('hidden');
-            els.dmGlassRight.classList.remove('hidden');
+            els.dmGlassLeft.innerHTML = buildGlass(shieldA, diffA);
+            els.dmGlassRight.innerHTML = buildGlass(shieldB, diffB);
+            els.dmGlassRow.classList.remove('hidden');
 
             if (diffA > 0 || diffB > 0) {
                 setTimeout(() => {
-                    els.dmGlassLeft.querySelectorAll('.glass-shield-breaking').forEach(el => el.remove());
-                    els.dmGlassRight.querySelectorAll('.glass-shield-breaking').forEach(el => el.remove());
+                    els.dmGlassRow.querySelectorAll('.glass-shield-breaking').forEach(el => el.remove());
                 }, 500);
             }
 
@@ -993,233 +971,230 @@
         function renderTitleTools() {
             const title = state.gameTitle;
             els.lpPopover.classList.add('hidden');
-            els.lovecaReqContainer.classList.add('hidden');
-            els.dmGlassLeft.classList.add('hidden');
-            els.dmGlassRight.classList.add('hidden');
-            els.topBandShell.className = 'relative w-full h-[6vh] min-h-[44px] max-h-[56px] flex border-b border-white/15 backdrop-blur-[2px] pointer-events-auto shadow-sm transition-all duration-200';
+            els.subToolRow.classList.add('hidden');
+            els.dmGlassRow.classList.add('hidden');
+            els.bandA.innerHTML = '';
+            els.bandB.innerHTML = '';
+            els.bandCenterBadge.textContent = '';
+            els.topBandShell.className = 'relative w-full h-[6vh] min-h-[46px] max-h-[60px] grid grid-cols-2 border-b border-white/15 pointer-events-auto shadow-sm';
 
-            // 遊戯王：LP横にカウンター5つずつ＋カウンターのみリセット
+            // 1. 遊戯王：青帯にLP(A)、赤帯にLP(B)、下段にA/B別カウンター5つ＋各リセット
             if (title === 'yugioh') {
                 const yg = state.tools.yugioh;
-                const renderCounters = (side, arr, borderClass) => arr.map((val, i) => `
-                    <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/60 border ${borderClass}">
-                        <button onclick="window.modYugiohCounter('${side}', ${i}, -1)" class="w-3.5 h-3.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">-</button>
+                els.bandCenterBadge.textContent = '遊戯王';
+                els.bandA.innerHTML = `
+                    <span class="text-[10px] font-bold text-sky-200 truncate max-w-[35%]">${state.nameA}</span>
+                    <button onclick="window.openLpPopover('a')" class="flex items-baseline gap-1 px-2.5 py-0.5 rounded-lg bg-slate-950/65 hover:bg-slate-900/90 border border-sky-400/50 cursor-pointer">
+                        <span class="text-[9px] font-bold text-sky-300">LP</span>
+                        <span class="text-lg font-black text-white tabular-nums leading-none">${yg.lpA}</span>
+                    </button>
+                `;
+                els.bandB.innerHTML = `
+                    <button onclick="window.openLpPopover('b')" class="flex items-baseline gap-1 px-2.5 py-0.5 rounded-lg bg-slate-950/65 hover:bg-slate-900/90 border border-rose-400/50 cursor-pointer">
+                        <span class="text-[9px] font-bold text-rose-300">LP</span>
+                        <span class="text-lg font-black text-white tabular-nums leading-none">${yg.lpB}</span>
+                    </button>
+                    <span class="text-[10px] font-bold text-rose-200 truncate max-w-[35%]">${state.nameB}</span>
+                `;
+
+                const renderYgCounters = (side, arr, borderClass) => arr.map((val, i) => `
+                    <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/75 border ${borderClass}">
+                        <button onclick="window.modYugiohCounter('${side}', ${i}, -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">-</button>
                         <span class="w-3.5 text-center text-[10px] font-bold tabular-nums">${val}</span>
-                        <button onclick="window.modYugiohCounter('${side}', ${i}, 1)" class="w-3.5 h-3.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">+</button>
+                        <button onclick="window.modYugiohCounter('${side}', ${i}, 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">+</button>
                     </div>
                 `).join('');
 
-                els.titleToolBar.innerHTML = `
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[10px] font-bold text-sky-200/90 hidden xl:inline">${state.nameA}</span>
-                        <button onclick="window.openLpPopover('a')" class="flex items-baseline gap-1 px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900/85 border border-sky-400/50 transition cursor-pointer" title="クリックでLP増減">
-                            <span class="text-[9px] font-bold text-sky-300">LP</span>
-                            <span class="text-lg font-black text-white tabular-nums leading-none">${yg.lpA}</span>
-                        </button>
-                        <div class="flex items-center gap-0.5">${renderCounters('a', yg.countersA, 'border-sky-400/35')}</div>
+                els.subToolBar.innerHTML = `
+                    <div class="flex items-center justify-start gap-1 px-2 py-1 rounded-xl bg-sky-950/70 border border-sky-400/40 backdrop-blur-md overflow-x-auto">
+                        ${renderYgCounters('a', yg.countersA, 'border-sky-400/35')}
+                        <button onclick="window.resetYugiohSide('a')" class="ml-1 px-2 py-0.5 rounded bg-sky-600/40 hover:bg-sky-600/60 border border-sky-300/50 text-[9px] font-bold text-sky-100 shrink-0 cursor-pointer">Aリセット</button>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="text-[10px] font-bold tracking-widest text-white/75">遊戯王</span>
-                        <button onclick="window.resetYugiohCounters()" class="px-1.5 py-0.5 rounded bg-slate-900/85 hover:bg-slate-800 border border-slate-500/60 text-[9px] font-bold text-slate-200 cursor-pointer" title="カウンターのみ0に戻す">Cリセット</button>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <div class="flex items-center gap-0.5">${renderCounters('b', yg.countersB, 'border-rose-400/35')}</div>
-                        <button onclick="window.openLpPopover('b')" class="flex items-baseline gap-1 px-2 py-0.5 rounded-lg bg-slate-950/60 hover:bg-slate-900/85 border border-rose-400/50 transition cursor-pointer" title="クリックでLP増減">
-                            <span class="text-[9px] font-bold text-rose-300">LP</span>
-                            <span class="text-lg font-black text-white tabular-nums leading-none">${yg.lpB}</span>
-                        </button>
-                        <span class="text-[10px] font-bold text-rose-200/90 hidden xl:inline">${state.nameB}</span>
+                    <div class="flex items-center justify-end gap-1 px-2 py-1 rounded-xl bg-rose-950/70 border border-rose-400/40 backdrop-blur-md overflow-x-auto">
+                        <button onclick="window.resetYugiohSide('b')" class="mr-1 px-2 py-0.5 rounded bg-rose-600/40 hover:bg-rose-600/60 border border-rose-300/50 text-[9px] font-bold text-rose-100 shrink-0 cursor-pointer">Bリセット</button>
+                        ${renderYgCounters('b', yg.countersB, 'border-rose-400/35')}
                     </div>
                 `;
+                els.subToolRow.classList.remove('hidden');
                 return;
             }
 
-            // デュエマ：シールド（他カウンターより一回り大）＋カウンターのみリセット＋水色ガラスシールド
+            // 2. デュエマ：青帯/赤帯にシールド（大）、下段にカウンター3つ＋Cリセット、その下にガラスシールド
             if (title === 'dm') {
                 const d = state.tools.dm;
-                renderDmGlassShields(d.shieldA, d.shieldB);
+                els.bandCenterBadge.textContent = 'デュエマ';
+                els.bandA.innerHTML = `
+                    <span class="text-[10px] font-bold text-sky-200 truncate">${state.nameA}</span>
+                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-sky-300/70 shadow">
+                        <span class="text-[10px] font-black text-sky-200">シールド</span>
+                        <button onclick="window.modDmShield('a', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-lg font-black text-white tabular-nums w-5 text-center">${d.shieldA}</span>
+                        <button onclick="window.modDmShield('a', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                `;
+                els.bandB.innerHTML = `
+                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-rose-300/70 shadow">
+                        <span class="text-[10px] font-black text-rose-200">シールド</span>
+                        <button onclick="window.modDmShield('b', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-lg font-black text-white tabular-nums w-5 text-center">${d.shieldB}</span>
+                        <button onclick="window.modDmShield('b', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                    <span class="text-[10px] font-bold text-rose-200 truncate">${state.nameB}</span>
+                `;
 
-                const renderCounters = (side, arr, borderClass) => arr.map((val, i) => `
-                    <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/55 border ${borderClass}">
-                        <button onclick="window.modDmCounter('${side}', ${i}, -1)" class="w-3.5 h-3.5 rounded bg-slate-800/90 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">-</button>
+                const renderDmCounters = (side, arr, borderClass) => arr.map((val, i) => `
+                    <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-950/75 border ${borderClass}">
+                        <button onclick="window.modDmCounter('${side}', ${i}, -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">-</button>
                         <span class="w-3.5 text-center text-[10px] font-bold tabular-nums">${val}</span>
-                        <button onclick="window.modDmCounter('${side}', ${i}, 1)" class="w-3.5 h-3.5 rounded bg-slate-800/90 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">+</button>
+                        <button onclick="window.modDmCounter('${side}', ${i}, 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">+</button>
                     </div>
                 `).join('');
 
-                els.titleToolBar.innerHTML = `
-                    <div class="flex items-center gap-1.5">
-                        <div class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950/75 border border-sky-300/70 shadow">
-                            <span class="text-[10px] font-black text-sky-200">シールド</span>
-                            <button onclick="window.modDmShield('a', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">-</button>
-                            <span class="text-lg font-black text-white tabular-nums w-5 text-center">${d.shieldA}</span>
-                            <button onclick="window.modDmShield('a', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">+</button>
-                        </div>
-                        <div class="flex items-center gap-1">${renderCounters('a', d.countersA, 'border-sky-400/30')}</div>
+                els.subToolBar.innerHTML = `
+                    <div class="flex items-center justify-start gap-1 px-2 py-1 rounded-xl bg-sky-950/70 border border-sky-400/40 backdrop-blur-md">
+                        ${renderDmCounters('a', d.countersA, 'border-sky-400/35')}
+                        <button onclick="window.resetDmCounters()" class="ml-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-500/60 text-[9px] font-bold text-slate-200 cursor-pointer">Cリセット</button>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="text-[10px] font-bold tracking-widest text-white/80">デュエマ</span>
-                        <button onclick="window.resetDmCounters()" class="px-1.5 py-0.5 rounded bg-slate-900/85 hover:bg-slate-800 border border-slate-500/60 text-[9px] font-bold text-slate-200 cursor-pointer" title="カウンターのみ0に戻す">Cリセット</button>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <div class="flex items-center gap-1">${renderCounters('b', d.countersB, 'border-rose-400/30')}</div>
-                        <div class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950/75 border border-rose-300/70 shadow">
-                            <span class="text-[10px] font-black text-rose-200">シールド</span>
-                            <button onclick="window.modDmShield('b', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">-</button>
-                            <span class="text-lg font-black text-white tabular-nums w-5 text-center">${d.shieldB}</span>
-                            <button onclick="window.modDmShield('b', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black leading-none flex items-center justify-center cursor-pointer">+</button>
-                        </div>
+                    <div class="flex items-center justify-end gap-1 px-2 py-1 rounded-xl bg-rose-950/70 border border-rose-400/40 backdrop-blur-md">
+                        ${renderDmCounters('b', d.countersB, 'border-rose-400/35')}
                     </div>
                 `;
+                els.subToolRow.classList.remove('hidden');
+                renderDmGlassRow(d.shieldA, d.shieldB);
                 return;
             }
 
-            // デジカ：全体的に一回り大きく
+            // 3. デジカ：一回り大きく、青帯＝Sec(A)+10..1、赤帯＝Sec(B)+1..10、中央に0
             if (title === 'digimon') {
-                els.topBandShell.className = 'relative w-full h-[7.2vh] min-h-[54px] max-h-[68px] flex border-b border-white/15 backdrop-blur-[2px] pointer-events-auto shadow-sm transition-all duration-200';
+                els.topBandShell.className = 'relative w-full h-[7.2vh] min-h-[56px] max-h-[70px] grid grid-cols-2 border-b border-white/15 pointer-events-auto shadow-sm';
                 const dg = state.tools.digimon;
-                const makeCircles = (side) => {
-                    let html = '';
-                    if (side === 'a') {
-                        for (let i = 10; i >= 1; i--) {
-                            const active = dg.memory === i ? 'memory-active-a' : 'bg-slate-950/60 text-sky-200 border-sky-400/40 hover:bg-sky-500/30';
-                            html += `<button onclick="window.setDigimonMemory(${i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center transition-all cursor-pointer ${active}">${i}</button>`;
-                        }
-                    } else {
-                        for (let i = 1; i <= 10; i++) {
-                            const active = dg.memory === -i ? 'memory-active-b' : 'bg-slate-950/60 text-rose-200 border-rose-400/40 hover:bg-rose-500/30';
-                            html += `<button onclick="window.setDigimonMemory(${-i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center transition-all cursor-pointer ${active}">${i}</button>`;
-                        }
-                    }
-                    return html;
-                };
-                const zeroActive = dg.memory === 0 ? 'memory-active-zero' : 'bg-slate-950/75 text-amber-200 border-amber-300/60 hover:bg-amber-400/30';
+                els.bandCenterBadge.textContent = 'デジカ';
 
-                els.titleToolBar.innerHTML = `
-                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/65 border border-sky-400/60 shrink-0">
+                const circlesA = [];
+                for (let i = 10; i >= 1; i--) {
+                    const active = dg.memory === i ? 'memory-active-a' : 'bg-slate-950/65 text-sky-200 border-sky-400/40 hover:bg-sky-500/30';
+                    circlesA.push(`<button onclick="window.setDigimonMemory(${i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center cursor-pointer ${active}">${i}</button>`);
+                }
+                const circlesB = [];
+                for (let i = 1; i <= 10; i++) {
+                    const active = dg.memory === -i ? 'memory-active-b' : 'bg-slate-950/65 text-rose-200 border-rose-400/40 hover:bg-rose-500/30';
+                    circlesB.push(`<button onclick="window.setDigimonMemory(${-i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center cursor-pointer ${active}">${i}</button>`);
+                }
+                const zeroActive = dg.memory === 0 ? 'memory-active-zero' : 'bg-slate-950/80 text-amber-200 border-amber-300/60 hover:bg-amber-400/30';
+
+                els.bandA.innerHTML = `
+                    <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-950/70 border border-sky-400/60 shrink-0">
                         <span class="text-[11px] font-black text-sky-300">Sec</span>
-                        <button onclick="window.modDigimonSec('a', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <button onclick="window.modDigimonSec('a', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none cursor-pointer">-</button>
                         <span class="text-lg font-black text-white tabular-nums w-5 text-center">${dg.secA}</span>
-                        <button onclick="window.modDigimonSec('a', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none flex items-center justify-center cursor-pointer">+</button>
+                        <button onclick="window.modDigimonSec('a', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none cursor-pointer">+</button>
                     </div>
-                    <div class="flex flex-col items-center justify-center gap-1 flex-1 mx-2 overflow-hidden">
-                        <div class="flex items-center gap-0.5">
-                            ${makeCircles('a')}
-                            <button onclick="window.setDigimonMemory(0)" class="w-[24px] h-[24px] mx-1 rounded-full border text-[10px] font-black flex items-center justify-center transition-all cursor-pointer ${zeroActive}">0</button>
-                            ${makeCircles('b')}
-                        </div>
-                        <div class="flex items-center gap-2 leading-none">
-                            <button onclick="window.stepDigimonMemory(1)" class="px-2 py-0.5 rounded bg-sky-500/30 hover:bg-sky-500/50 border border-sky-400/50 text-[9px] font-bold text-sky-100 cursor-pointer" title="プレイヤーA側へ">◀</button>
-                            <span class="text-[9px] font-bold text-slate-200 tracking-wider">メモリー</span>
-                            <button onclick="window.stepDigimonMemory(-1)" class="px-2 py-0.5 rounded bg-rose-500/30 hover:bg-rose-500/50 border border-rose-400/50 text-[9px] font-bold text-rose-100 cursor-pointer" title="プレイヤーB側へ">▶</button>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/65 border border-rose-400/60 shrink-0">
+                    <div class="flex items-center gap-0.5 pr-6">${circlesA.join('')}</div>
+                `;
+                els.bandB.innerHTML = `
+                    <div class="flex items-center gap-0.5 pl-6">${circlesB.join('')}</div>
+                    <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-950/70 border border-rose-400/60 shrink-0">
                         <span class="text-[11px] font-black text-rose-300">Sec</span>
-                        <button onclick="window.modDigimonSec('b', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <button onclick="window.modDigimonSec('b', -1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none cursor-pointer">-</button>
                         <span class="text-lg font-black text-white tabular-nums w-5 text-center">${dg.secB}</span>
-                        <button onclick="window.modDigimonSec('b', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none flex items-center justify-center cursor-pointer">+</button>
+                        <button onclick="window.modDigimonSec('b', 1)" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold leading-none cursor-pointer">+</button>
                     </div>
                 `;
+
+                els.subToolBar.innerHTML = `
+                    <div class="col-span-2 flex items-center justify-center gap-2 px-3 py-1 rounded-xl bg-slate-950/75 border border-white/15 backdrop-blur-md">
+                        <button onclick="window.stepDigimonMemory(1)" class="px-2 py-0.5 rounded bg-sky-500/30 hover:bg-sky-500/50 border border-sky-400/50 text-[10px] font-bold text-sky-100 cursor-pointer">◀ A側</button>
+                        <button onclick="window.setDigimonMemory(0)" class="w-6 h-6 rounded-full border text-[10px] font-black flex items-center justify-center cursor-pointer ${zeroActive}">0</button>
+                        <button onclick="window.stepDigimonMemory(-1)" class="px-2 py-0.5 rounded bg-rose-500/30 hover:bg-rose-500/50 border border-rose-400/50 text-[10px] font-bold text-rose-100 cursor-pointer">B側 ▶</button>
+                    </div>
+                `;
+                els.subToolRow.classList.remove('hidden');
                 return;
             }
 
-            // ラブカ：サイリウム追加・一回り大きく・音符下に先攻後攻・中央に切替ボタン・個別リセット
+            // 4. ラブカ：音符3つ＋下に先攻/後攻表示、中央に切替ボタン、下段にハート6色＋ペンラ＋必要数＋個別リセット
             if (title === 'loveca') {
-                els.topBandShell.className = 'relative w-full h-[7.6vh] min-h-[58px] max-h-[72px] flex border-b border-white/15 backdrop-blur-[2px] pointer-events-auto shadow-sm transition-all duration-200';
+                els.topBandShell.className = 'relative w-full h-[7.6vh] min-h-[60px] max-h-[74px] grid grid-cols-2 border-b border-white/15 pointer-events-auto shadow-sm';
                 const lv = state.tools.loveca;
                 const isAFirst = state.firstPlayer === 'a';
 
-                const renderNotesBlock = (side, arr, activeColor) => `
-                    <div class="flex flex-col items-center gap-0.5 px-2 py-0.5 rounded bg-white/15 border border-white/25">
+                const notesBlock = (side, arr, activeColor) => `
+                    <div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25">
                         <div class="flex items-center gap-1">${arr.map((on, i) => `
-                            <button onclick="window.toggleLovecaNote('${side}', ${i})" class="text-base leading-none transition-transform active:scale-90 cursor-pointer ${on ? activeColor : 'text-slate-950 drop-shadow-[0_0_1px_rgba(255,255,255,0.7)]'}" title="音符を切替">♪</button>
+                            <button onclick="window.toggleLovecaNote('${side}', ${i})" class="text-base leading-none cursor-pointer ${on ? activeColor : 'text-slate-950 drop-shadow-[0_0_1px_rgba(255,255,255,0.7)]'}">♪</button>
                         `).join('')}</div>
-                        <span class="text-[11px] font-black tracking-wider ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300 drop-shadow-[0_0_6px_rgba(251,191,36,0.75)]' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span>
+                        <span class="text-[12px] font-black tracking-wider ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span>
                     </div>
                 `;
 
+                els.bandCenterBadge.innerHTML = `<button onclick="window.toggleFirstOrder()" class="pointer-events-auto px-2 py-0.5 rounded bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300/60 text-[9px] font-black text-amber-200 cursor-pointer">先攻/後攻切替</button>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold text-sky-200 truncate">${state.nameA}</span>${notesBlock('a', lv.notesA, 'text-sky-300 drop-shadow-[0_0_4px_rgba(56,189,248,0.9)]')}`;
+                els.bandB.innerHTML = `${notesBlock('b', lv.notesB, 'text-rose-300 drop-shadow-[0_0_4px_rgba(251,113,133,0.9)]')}<span class="text-xs font-bold text-rose-200 truncate">${state.nameB}</span>`;
+
                 const renderHearts = (side, arr, cyalumeVal) => `
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1 flex-wrap">
                         ${arr.map((val, i) => `
                             <div class="flex flex-col items-center leading-none gap-0.5">
-                                <button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none hover:scale-125 transition cursor-pointer" style="color:${HEART_COLORS[i].hex}" title="${HEART_COLORS[i].label} (+1)">♥</button>
-                                <div class="flex items-center gap-0.5 bg-slate-950/65 rounded px-1 py-0.5 border border-white/15">
-                                    <button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] text-slate-300 hover:text-white leading-none cursor-pointer">-</button>
+                                <button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none cursor-pointer" style="color:${HEART_COLORS[i].hex}">♥</button>
+                                <div class="flex items-center gap-0.5 bg-slate-950/70 rounded px-1 py-0.5 border border-white/15">
+                                    <button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] text-slate-300 cursor-pointer">-</button>
                                     <span class="text-[11px] font-black text-white tabular-nums w-3 text-center">${val}</span>
-                                    <button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] text-slate-300 hover:text-white leading-none cursor-pointer">+</button>
+                                    <button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] text-slate-300 cursor-pointer">+</button>
                                 </div>
                             </div>
                         `).join('')}
                         <div class="flex flex-col items-center leading-none gap-0.5 pl-1 border-l border-white/20">
-                            <button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black leading-none text-fuchsia-300 hover:scale-110 transition cursor-pointer" title="サイリウム (+1)">ペンラ</button>
-                            <div class="flex items-center gap-0.5 bg-fuchsia-950/60 rounded px-1 py-0.5 border border-fuchsia-400/40">
-                                <button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] text-fuchsia-200 hover:text-white leading-none cursor-pointer">-</button>
+                            <button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black text-fuchsia-300 cursor-pointer">ペンラ</button>
+                            <div class="flex items-center gap-0.5 bg-fuchsia-950/70 rounded px-1 py-0.5 border border-fuchsia-400/40">
+                                <button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] text-fuchsia-200 cursor-pointer">-</button>
                                 <span class="text-[11px] font-black text-white tabular-nums w-3.5 text-center">${cyalumeVal}</span>
-                                <button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] text-fuchsia-200 hover:text-white leading-none cursor-pointer">+</button>
+                                <button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] text-fuchsia-200 cursor-pointer">+</button>
                             </div>
                         </div>
                     </div>
                 `;
 
-                els.titleToolBar.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        ${renderNotesBlock('a', lv.notesA, 'text-sky-300 drop-shadow-[0_0_4px_rgba(56,189,248,0.9)]')}
+                const currentHearts = lv.compareTarget === 'a' ? lv.heartsA : lv.heartsB;
+                const allColors = [...HEART_COLORS, { id: 'gray', label: '灰色', hex: '#94a3b8' }];
+                let surplusToGray = 0;
+                const colorDeficits = [];
+                for (let i = 0; i < 6; i++) {
+                    const diff = currentHearts[i] - lv.reqHearts[i];
+                    if (diff > 0) surplusToGray += diff;
+                    if (diff < 0) colorDeficits.push(`<span style="color:${HEART_COLORS[i].hex}">♥${diff}</span>`);
+                }
+                const grayDiff = surplusToGray - lv.reqHearts[6];
+                const statusHtml = (colorDeficits.length === 0 && grayDiff >= 0)
+                    ? `<span class="text-emerald-300 font-bold">OK${grayDiff > 0 ? ` (+${grayDiff})` : ''}</span>`
+                    : `<span class="text-rose-300 font-bold">不足</span> ${colorDeficits.join(' ')} ${grayDiff < 0 ? `<span class="text-slate-300">灰${grayDiff}</span>` : ''}`;
+
+                els.subToolBar.innerHTML = `
+                    <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-sky-950/75 border border-sky-400/40 backdrop-blur-md">
                         ${renderHearts('a', lv.heartsA, lv.cyalumeA)}
+                        <button onclick="window.resetLovecaSide('a')" class="px-2 py-1 rounded bg-sky-600/40 hover:bg-sky-600/60 border border-sky-300/50 text-[9px] font-bold text-sky-100 shrink-0 cursor-pointer">Aリセット</button>
                     </div>
-                    <div class="flex flex-col items-center gap-0.5 shrink-0 px-2">
-                        <span class="text-[9px] font-bold tracking-widest text-white/80">ラブカ</span>
-                        <button onclick="window.toggleFirstOrder()" class="px-2.5 py-0.5 rounded-md bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-[10px] font-black text-amber-200 cursor-pointer transition">先攻/後攻切替</button>
-                    </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-rose-950/75 border border-rose-400/40 backdrop-blur-md">
+                        <button onclick="window.resetLovecaSide('b')" class="px-2 py-1 rounded bg-rose-600/40 hover:bg-rose-600/60 border border-rose-300/50 text-[9px] font-bold text-rose-100 shrink-0 cursor-pointer">Bリセット</button>
                         ${renderHearts('b', lv.heartsB, lv.cyalumeB)}
-                        ${renderNotesBlock('b', lv.notesB, 'text-rose-300 drop-shadow-[0_0_4px_rgba(251,113,133,0.9)]')}
+                    </div>
+                    <div class="col-span-2 flex items-center justify-center gap-1.5 flex-wrap px-2 py-1 rounded-xl bg-slate-950/80 border border-white/15 backdrop-blur-md text-[10px]">
+                        <button onclick="window.toggleLovecaTarget()" class="px-2 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${lv.compareTarget === 'a' ? 'bg-sky-500/25 border-sky-400/60 text-sky-200' : 'bg-rose-500/25 border-rose-400/60 text-rose-200'}">必要(${lv.compareTarget === 'a' ? 'A' : 'B'})</button>
+                        ${allColors.map((c, i) => `
+                            <div class="flex items-center gap-0.5 bg-slate-900/85 border border-white/15 rounded px-1 py-0.5">
+                                <span class="text-xs leading-none" style="color:${c.hex}">♥</span>
+                                <button onclick="window.modLovecaReq(${i}, -1)" class="w-3.5 h-3.5 rounded bg-slate-800 text-[9px] cursor-pointer">-</button>
+                                <span class="text-[10px] font-bold tabular-nums w-3 text-center">${lv.reqHearts[i]}</span>
+                                <button onclick="window.modLovecaReq(${i}, 1)" class="w-3.5 h-3.5 rounded bg-slate-800 text-[9px] cursor-pointer">+</button>
+                            </div>
+                        `).join('')}
+                        <button onclick="window.resetLovecaReq()" class="px-2 py-0.5 rounded bg-amber-950/90 hover:bg-amber-900 border border-amber-400/50 text-[9px] font-bold text-amber-200 cursor-pointer">必要リセット</button>
+                        <span class="text-[9px]">${statusHtml}</span>
                     </div>
                 `;
-                renderLovecaReqBar();
-                els.lovecaReqContainer.classList.remove('hidden');
+                els.subToolRow.classList.remove('hidden');
             }
         }
 
-        function renderLovecaReqBar() {
-            const lv = state.tools.loveca;
-            const currentHearts = lv.compareTarget === 'a' ? lv.heartsA : lv.heartsB;
-            const allColors = [...HEART_COLORS, { id: 'gray', label: '灰色', hex: '#94a3b8' }];
-
-            let surplusToGray = 0;
-            const colorDeficits = [];
-            for (let i = 0; i < 6; i++) {
-                const diff = currentHearts[i] - lv.reqHearts[i];
-                if (diff > 0) surplusToGray += diff;
-                if (diff < 0) colorDeficits.push(`<span style="color:${HEART_COLORS[i].hex}">♥${diff}</span>`);
-            }
-            const grayDiff = surplusToGray - lv.reqHearts[6];
-            const statusHtml = (colorDeficits.length === 0 && grayDiff >= 0)
-                ? `<span class="text-emerald-300 font-bold">OK${grayDiff > 0 ? ` (余剰灰+${grayDiff})` : ''}</span>`
-                : `<span class="text-rose-300 font-bold">不足:</span> ${colorDeficits.join(' ')} ${grayDiff < 0 ? `<span class="text-slate-300">灰${grayDiff}</span>` : ''}`;
-
-            els.lovecaReqBar.innerHTML = `
-                <button onclick="window.resetLovecaSide('a')" class="px-1.5 py-0.5 rounded bg-sky-950/90 hover:bg-sky-900 border border-sky-400/50 text-[9px] font-bold text-sky-200 cursor-pointer">Aリセット</button>
-                <button onclick="window.toggleLovecaTarget()" class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${lv.compareTarget === 'a' ? 'bg-sky-500/25 border-sky-400/60 text-sky-200' : 'bg-rose-500/25 border-rose-400/60 text-rose-200'}" title="比較対象を切替">
-                    必要(${lv.compareTarget === 'a' ? 'A' : 'B'})
-                </button>
-                <div class="flex items-center gap-1">${allColors.map((c, i) => `
-                    <div class="flex items-center gap-0.5 bg-slate-900/80 border border-white/15 rounded px-1 py-0.5">
-                        <span class="text-xs leading-none" style="color:${c.hex}">♥</span>
-                        <button onclick="window.modLovecaReq(${i}, -1)" class="w-3.5 h-3.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] flex items-center justify-center cursor-pointer">-</button>
-                        <span class="text-[10px] font-bold tabular-nums w-3 text-center">${lv.reqHearts[i]}</span>
-                        <button onclick="window.modLovecaReq(${i}, 1)" class="w-3.5 h-3.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] flex items-center justify-center cursor-pointer">+</button>
-                    </div>
-                `).join('')}</div>
-                <button onclick="window.resetLovecaReq()" class="px-1.5 py-0.5 rounded bg-amber-950/90 hover:bg-amber-900 border border-amber-400/50 text-[9px] font-bold text-amber-200 cursor-pointer">必要リセット</button>
-                <button onclick="window.resetLovecaSide('b')" class="px-1.5 py-0.5 rounded bg-rose-950/90 hover:bg-rose-900 border border-rose-400/50 text-[9px] font-bold text-rose-200 cursor-pointer">Bリセット</button>
-                <div class="pl-1.5 border-l border-white/15 text-[9px] whitespace-nowrap">${statusHtml}</div>
-            `;
-        }
-
-        // =========================================================
-        // 7. 各タイトル操作ハンドラ
-        // =========================================================
         window.openLpPopover = (side) => {
             lpPopoverTarget = side;
             els.lpPopoverTitle.textContent = `${side === 'a' ? state.nameA : state.nameB} のLP変更`;
@@ -1254,11 +1229,15 @@
             state.tools.yugioh[k][i] = Math.max(0, state.tools.yugioh[k][i] + d);
             pushState();
         };
-        window.resetYugiohCounters = () => {
-            state.tools.yugioh.countersA = [0, 0, 0, 0, 0];
-            state.tools.yugioh.countersB = [0, 0, 0, 0, 0];
+        window.resetYugiohSide = (side) => {
+            if (side === 'a') {
+                state.tools.yugioh.countersA = [0, 0, 0, 0, 0];
+                addLog(`遊戯王：${state.nameA}のカウンターをリセットしました`, 'text-sky-300');
+            } else {
+                state.tools.yugioh.countersB = [0, 0, 0, 0, 0];
+                addLog(`遊戯王：${state.nameB}のカウンターをリセットしました`, 'text-rose-300');
+            }
             pushState();
-            addLog('遊戯王：カウンターをリセットしました', 'text-slate-300');
         };
 
         window.modDmShield = (side, d) => {
@@ -1338,9 +1317,6 @@
             showToast(`先攻を ${state.firstPlayer === 'a' ? state.nameA : state.nameB} に切り替えました`);
         };
 
-        // =========================================================
-        // 8. 共通アクション＆共有アニメーション
-        // =========================================================
         function getDiceSvg(val) {
             const pips = { 1:[[50,50]], 2:[[28,28],[72,72]], 3:[[28,28],[50,50],[72,72]], 4:[[28,28],[72,28],[28,72],[72,72]], 5:[[28,28],[72,28],[50,50],[28,72],[72,72]], 6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]] };
             return `<div class="animate-dice drop-shadow-2xl"><svg viewBox="0 0 100 100" class="w-24 h-24"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="4"/>${pips[val].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="${val===1?'#ef4444':'#1e293b'}"/>`).join('')}</svg></div>`;
@@ -1426,7 +1402,6 @@
         els.overlay.addEventListener('click', closeOverlay);
         els.btnClearLog.addEventListener('click', () => { els.actionLog.innerHTML = ''; });
 
-        // キーボード操作（Space:手番, デュエマ:↑↓シールド, デジカ:←→メモリー）
         window.addEventListener('keydown', (e) => {
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -1440,12 +1415,10 @@
                 els.lpPopover.classList.add('hidden');
             } else if (state.gameTitle === 'dm' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
                 e.preventDefault();
-                const delta = e.code === 'ArrowUp' ? 1 : -1;
-                window.modDmShield(myRole, delta);
+                window.modDmShield(myRole, e.code === 'ArrowUp' ? 1 : -1);
             } else if (state.gameTitle === 'digimon' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
                 e.preventDefault();
-                const delta = e.code === 'ArrowLeft' ? 1 : -1;
-                window.stepDigimonMemory(delta);
+                window.stepDigimonMemory(e.code === 'ArrowLeft' ? 1 : -1);
             }
         });
 
@@ -1457,3 +1430,5 @@
     </script>
 </body>
 </html>
+
+```
