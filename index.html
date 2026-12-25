@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カードゲームリモート対戦ツール</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS (WebRTC 双方向カメラ通信) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            925: '#0b101b',
+                            950: '#06090f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 100vh固定・スクロール禁止 */
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            background-color: #06090f;
+            color: #f1f5f9;
+            user-select: none;
+        }
+
+        /* ターン中の外枠ネオン発光（プレイヤーA＝青、プレイヤーB＝赤） */
+        @keyframes pulse-border-blue {
+            0%, 100% {
+                box-shadow: inset 0 0 0 3px rgba(56, 189, 248, 0.92), inset 0 0 28px rgba(56, 189, 248, 0.32);
+            }
+            50% {
+                box-shadow: inset 0 0 0 3px rgba(56, 189, 248, 0.45), inset 0 0 12px rgba(56, 189, 248, 0.12);
+            }
+        }
+
+        @keyframes pulse-border-rose {
+            0%, 100% {
+                box-shadow: inset 0 0 0 3px rgba(251, 113, 133, 0.92), inset 0 0 28px rgba(251, 113, 133, 0.32);
+            }
+            50% {
+                box-shadow: inset 0 0 0 3px rgba(251, 113, 133, 0.45), inset 0 0 12px rgba(251, 113, 133, 0.12);
+            }
+        }
+
+        .turn-glow-a { animation: pulse-border-blue 2.2s ease-in-out infinite; }
+        .turn-glow-b { animation: pulse-border-rose 2.2s ease-in-out infinite; }
+
+        /* サイコロ・コイントスの回転アニメーション */
+        @keyframes dice-tumble {
+            0% { transform: scale(0.4) rotate(0deg) rotateX(0deg); opacity: 0; }
+            20% { transform: scale(1.15) rotate(180deg) rotateX(180deg); opacity: 1; }
+            50% { transform: scale(0.95) rotate(360deg) rotateX(360deg); }
+            75% { transform: scale(1.08) rotate(540deg) rotateX(180deg); }
+            100% { transform: scale(1) rotate(720deg) rotateX(0deg); opacity: 1; }
+        }
+        .animate-dice { animation: dice-tumble 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+        @keyframes coin-flip {
+            0% { transform: translateY(50px) scale(0.5) rotateY(0deg); opacity: 0; }
+            25% { transform: translateY(-35px) scale(1.12) rotateY(540deg); opacity: 1; }
+            60% { transform: translateY(8px) scale(0.98) rotateY(1080deg); }
+            85% { transform: translateY(-6px) scale(1.02) rotateY(1440deg); }
+            100% { transform: translateY(0) scale(1) rotateY(1800deg); opacity: 1; }
+        }
+        .animate-coin { animation: coin-flip 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+        /* 極細スクロールバー */
+        .thin-scroll::-webkit-scrollbar { width: 3px; }
+        .thin-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        .thin-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
+
+        /* プレースホルダー背景グリッド */
+        .playmat-grid {
+            background-image:
+                linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* 自分のWebカメラ映像ミラー反転 */
+        .mirror-video { transform: scaleX(-1); }
+
+        /* デジカ メモリー発光 */
+        .memory-active-a {
+            background: rgba(14, 165, 233, 0.95) !important;
+            color: #ffffff !important;
+            border-color: #e0f2fe !important;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), 0 0 4px #ffffff;
+            transform: scale(1.18);
+        }
+        .memory-active-b {
+            background: rgba(244, 63, 94, 0.95) !important;
+            color: #ffffff !important;
+            border-color: #ffe4e6 !important;
+            box-shadow: 0 0 12px rgba(251, 113, 133, 0.95), 0 0 4px #ffffff;
+            transform: scale(1.18);
+        }
+        .memory-active-zero {
+            background: rgba(250, 204, 21, 0.95) !important;
+            color: #0f172a !important;
+            border-color: #fef9c3 !important;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 4px #ffffff;
+            transform: scale(1.18);
+        }
+    </style>
+</head>
+<body class="flex flex-row w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
+
+    <!-- =========================================================
+         起動時：ルーム入室モーダル
+         ========================================================= -->
+    <div id="room-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 flex flex-col gap-5">
+            <div class="text-center">
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[10px] font-bold tracking-widest uppercase mb-2">Online TCG Remote Tool</span>
+                <h1 class="text-xl font-black text-white tracking-wide">カードゲームリモート対戦ツール</h1>
+                <p class="text-xs text-slate-400 mt-1">ルームを作成または参加して、リアルタイムで対戦を開始します。</p>
+            </div>
+
+            <!-- ルーム作成 (プレイヤーA) -->
+            <button id="btn-create-room" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                <span>ルームを作成する（プレイヤーA）</span>
+            </button>
+
+            <div class="relative flex items-center justify-center">
+                <div class="border-t border-slate-800 w-full"></div>
+                <span class="bg-slate-900 px-3 text-[10px] text-slate-500 font-bold shrink-0">または</span>
+                <div class="border-t border-slate-800 w-full"></div>
+            </div>
+
+            <!-- ルーム参加 (プレイヤーB) -->
+            <div class="flex flex-col gap-2">
+                <label for="join-room-input" class="text-[11px] font-bold text-slate-300">ルームIDを入力して参加（プレイヤーB）</label>
+                <div class="flex gap-2">
+                    <input id="join-room-input" type="text" maxlength="10" placeholder="例: ABC123" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-rose-500" />
+                    <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition cursor-pointer shrink-0">
+                        参加する
+                    </button>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
+                <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">
+                    1人でテストする（ローカルモード）
+                </button>
+                <p id="modal-status" class="text-[11px] text-center text-slate-400 min-h-[16px]"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         メインエリア (左側 80%): 相手の映像・上部スリム帯・演出オーバーレイ
+         ========================================================= -->
+    <main id="main-stage" class="relative w-[80%] h-full bg-slate-925 overflow-hidden flex items-center justify-center transition-all duration-300 turn-glow-a">
+
+        <!-- 相手カメラ映像（メイン大画面） -->
+        <video id="opponent-video-main" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+
+        <!-- 相手カメラ未接続時のプレースホルダー -->
+        <div id="opponent-placeholder-main" class="w-full h-full playmat-grid flex flex-col items-center justify-center relative select-none">
+            <div class="w-[82%] h-[74%] border border-dashed border-slate-700/60 rounded-2xl flex flex-col justify-between p-6 mt-8 relative">
+                <div class="flex justify-center gap-3 opacity-30">
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                </div>
+                <div class="flex flex-col items-center justify-center gap-1.5 text-center opacity-75">
+                    <p id="main-placeholder-title" class="text-slate-300 font-semibold text-sm tracking-wide">対戦相手のカメラ映像エリア</p>
+                    <p id="main-placeholder-sub" class="text-slate-500 text-[11px]">相手がカメラをONにして接続すると、ここに映像が表示されます。</p>
+                </div>
+                <div class="flex justify-center gap-3 opacity-30">
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                    <div class="w-20 h-28 rounded-lg border border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400">ZONE</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             メイン画面上部 オーバーレイ帯（高さ約6%・超スリム・高透過）
+             左半分：プレイヤーA（青） / 右半分：プレイヤーB（赤）
+             ========================================================= -->
+        <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
+            <div class="relative w-full h-[6vh] min-h-[44px] max-h-[56px] flex border-b border-white/15 backdrop-blur-[2px] pointer-events-auto shadow-sm">
+                <!-- 左半分背景：プレイヤーA（青・高透過） -->
+                <div class="w-1/2 h-full border-r border-white/15" style="background: rgba(2, 132, 199, 0.22);"></div>
+                <!-- 右半分背景：プレイヤーB（赤・高透過） -->
+                <div class="w-1/2 h-full" style="background: rgba(225, 29, 72, 0.22);"></div>
+
+                <!-- タイトル別ツール表示コンテナ -->
+                <div id="title-tool-bar" class="absolute inset-0 flex items-center justify-between px-3"></div>
+            </div>
+
+            <!-- ラブカ用：帯の中央下にぶら下がる「必要ハート」列 -->
+            <div id="loveca-req-container" class="hidden w-full flex justify-center pointer-events-none mt-1">
+                <div id="loveca-req-bar" class="pointer-events-auto flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/65 border border-white/15 backdrop-blur-md shadow-lg text-[10px]"></div>
+            </div>
+        </div>
+
+        <!-- 左下：手番バッジ＆先攻後攻ステータス -->
+        <div class="absolute bottom-3 left-3 z-20 flex items-center gap-2 pointer-events-none">
+            <div id="turn-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-500/25 border border-sky-400/70 backdrop-blur-md shadow transition-all duration-300">
+                <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping"></span>
+                <span id="turn-label" class="text-xs font-black text-white tracking-wide">プレイヤーA のターン</span>
+            </div>
+            <div class="px-2.5 py-1 rounded-lg bg-slate-900/70 border border-slate-700/60 backdrop-blur-md text-[10px] flex items-center gap-1.5">
+                <span class="text-sky-300 font-bold" id="badge-name-a">プレイヤーA</span>:<span id="badge-order-a" class="font-bold text-amber-300">先攻</span>
+                <span class="text-slate-600">|</span>
+                <span class="text-rose-300 font-bold" id="badge-name-b">プレイヤーB</span>:<span id="badge-order-b" class="font-bold text-slate-300">後攻</span>
+            </div>
+        </div>
+
+        <!-- 右下：ショートカットヒント -->
+        <div class="absolute bottom-3 right-3 z-20 pointer-events-none">
+            <div class="px-2.5 py-1 rounded-lg bg-slate-900/65 border border-slate-700/50 backdrop-blur-md text-[10px] text-slate-300 flex items-center gap-1.5">
+                <kbd class="px-1 rounded bg-slate-800 border border-slate-600 text-slate-100 font-mono text-[9px] font-bold">Space</kbd>
+                <span>キーで手番移動</span>
+            </div>
+        </div>
+
+        <!-- 遊戯王 LP操作ポップオーバー -->
+        <div id="lp-popover" class="hidden absolute top-[6.8vh] z-40 w-48 p-2 rounded-xl bg-slate-900/95 border border-slate-600/90 backdrop-blur-md shadow-2xl">
+            <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-700/80">
+                <span id="lp-popover-title" class="text-[10px] font-bold text-sky-300">LP変更</span>
+                <button id="lp-popover-close" class="text-slate-400 hover:text-white text-xs leading-none px-1 cursor-pointer">×</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1 text-[11px] font-bold">
+                <button data-lp-op="add" data-lp-val="100" class="lp-btn py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/40 text-emerald-200 cursor-pointer">+100</button>
+                <button data-lp-op="sub" data-lp-val="100" class="lp-btn py-1 rounded bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/40 text-rose-200 cursor-pointer">-100</button>
+                <button data-lp-op="add" data-lp-val="1000" class="lp-btn py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/40 text-emerald-200 cursor-pointer">+1000</button>
+                <button data-lp-op="sub" data-lp-val="1000" class="lp-btn py-1 rounded bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/40 text-rose-200 cursor-pointer">-1000</button>
+                <button data-lp-op="mul" data-lp-val="2" class="lp-btn py-1 rounded bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/40 text-sky-200 cursor-pointer">×2（倍）</button>
+                <button data-lp-op="div" data-lp-val="2" class="lp-btn py-1 rounded bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-200 cursor-pointer">÷2（半分）</button>
+            </div>
+        </div>
+
+        <!-- 中央オーバーレイ: サイコロ・コイントス・先攻決定アニメーション -->
+        <div id="animation-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center cursor-pointer" title="クリックで閉じる">
+            <div class="flex flex-col items-center justify-center gap-3 p-7 rounded-3xl bg-slate-900/90 border border-slate-600/80 shadow-2xl min-w-[240px]">
+                <span id="anim-title" class="text-[11px] font-bold tracking-widest uppercase text-slate-400">RESULT</span>
+                <div id="anim-visual" class="w-28 h-28 flex items-center justify-center"></div>
+                <div id="anim-result-text" class="text-xl font-black text-white tracking-wide"></div>
+                <span class="text-[10px] text-slate-400">クリックまたは数秒で閉じます</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================
+         右サイドバー (右側 20%): 上段1割(カメラ小窓) + 下段(ツールスペース)
+         ========================================================= -->
+    <aside class="w-[20%] min-w-[225px] max-w-[320px] h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between p-2 gap-2 overflow-hidden">
+
+        <!-- 1. 上段: プレイヤーA（青枠・上）とプレイヤーB（赤枠・下）の小窓 -->
+        <div class="flex flex-col gap-1.5 shrink-0">
+            <!-- プレイヤーA -->
+            <div id="mini-box-a" class="relative w-full h-[9.5vh] min-h-[64px] rounded-lg overflow-hidden bg-slate-950 border-2 border-sky-500/80 shadow">
+                <video id="video-mini-a" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+                <div id="placeholder-mini-a" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
+                    <span class="text-[9px] font-medium">カメラ待機中</span>
+                </div>
+                <div class="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-sky-950/85 border border-sky-500/40 text-[9px] font-bold text-sky-200 flex items-center gap-1 max-w-[68%] truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span>
+                    <span id="mini-name-a" class="truncate">プレイヤーA</span>
+                </div>
+                <span id="mini-order-a" class="absolute top-1 right-1 px-1 py-0.2 rounded bg-amber-500/25 border border-amber-400/50 text-[8px] font-bold text-amber-300">先攻</span>
+                <div id="controls-mini-a" class="hidden absolute bottom-1 right-1 flex gap-1">
+                    <button id="btn-cam-a" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">カメラON</button>
+                    <button id="btn-mic-a" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">🎤</button>
+                </div>
+            </div>
+
+            <!-- プレイヤーB -->
+            <div id="mini-box-b" class="relative w-full h-[9.5vh] min-h-[64px] rounded-lg overflow-hidden bg-slate-950 border-2 border-rose-500/80 shadow">
+                <video id="video-mini-b" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+                <div id="placeholder-mini-b" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
+                    <span class="text-[9px] font-medium">カメラ待機中</span>
+                </div>
+                <div class="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-rose-950/85 border border-rose-500/40 text-[9px] font-bold text-rose-200 flex items-center gap-1 max-w-[68%] truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"></span>
+                    <span id="mini-name-b" class="truncate">プレイヤーB</span>
+                </div>
+                <span id="mini-order-b" class="absolute top-1 right-1 px-1 py-0.2 rounded bg-slate-800/90 text-[8px] font-bold text-slate-300">後攻</span>
+                <div id="controls-mini-b" class="hidden absolute bottom-1 right-1 flex gap-1">
+                    <button id="btn-cam-b" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">カメラON</button>
+                    <button id="btn-mic-b" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">🎤</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 下段: 「ツール」スペース -->
+        <div class="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+            <!-- ルームID & 接続ステータス -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-1.5 shrink-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                    <span class="text-[9px] font-bold text-slate-400">ルームID</span>
+                    <span id="sync-status-badge" class="text-[9px] font-bold text-slate-400 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>待機中
+                    </span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span id="room-id-display" class="flex-1 font-mono text-xs font-black tracking-widest text-amber-300 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-center">------</span>
+                    <button id="btn-copy-room" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-slate-200 cursor-pointer shrink-0">コピー</button>
+                </div>
+            </div>
+
+            <!-- 自分の名前入力欄 -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0">
+                <label for="self-name-input" id="self-name-label" class="block text-[9px] font-bold text-slate-400 mb-0.5">自分の名前</label>
+                <input id="self-name-input" type="text" value="プレイヤーA" placeholder="名前を入力" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-sky-500" />
+            </div>
+
+            <!-- タイトル選択プルダウン -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0">
+                <label for="game-title-select" class="block text-[9px] font-bold text-slate-400 mb-0.5">カードゲームタイトル</label>
+                <select id="game-title-select" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] font-bold text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer">
+                    <option value="yugioh">遊戯王</option>
+                    <option value="dm">デュエマ</option>
+                    <option value="digimon">デジカ</option>
+                    <option value="loveca">ラブカ</option>
+                </select>
+            </div>
+
+            <!-- アクションボタン群 -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0 flex flex-col gap-1.5">
+                <div class="grid grid-cols-2 gap-1">
+                    <button id="btn-auto-order" class="py-1.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 text-[10px] font-bold cursor-pointer transition">先後自動決定</button>
+                    <button id="btn-manual-order" class="py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-semibold cursor-pointer transition">先後手動切替</button>
+                </div>
+
+                <button id="btn-switch-turn" class="w-full py-1.5 rounded bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white text-[11px] font-bold shadow transition flex items-center justify-center gap-1 cursor-pointer">
+                    <span>手番を移動</span>
+                    <kbd class="px-1 rounded bg-sky-800/80 text-[8px] font-mono">Space</kbd>
+                </button>
+
+                <div class="grid grid-cols-2 gap-1">
+                    <button id="btn-roll-dice" class="py-1.5 rounded bg-indigo-600/90 hover:bg-indigo-500 text-white text-[10px] font-bold cursor-pointer transition">6面ダイス</button>
+                    <button id="btn-flip-coin" class="py-1.5 rounded bg-amber-600/90 hover:bg-amber-500 text-white text-[10px] font-bold cursor-pointer transition">コイントス</button>
+                </div>
+
+                <button id="btn-reset-all" class="w-full py-1 rounded bg-rose-900/40 hover:bg-rose-800/60 border border-rose-700/60 text-rose-200 text-[10px] font-bold cursor-pointer transition">
+                    数値を初期値にリセット
+                </button>
+            </div>
+
+            <!-- 操作履歴ログ -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-0.5 shrink-0">
+                    <span class="text-[9px] font-bold text-slate-400">操作履歴</span>
+                    <button id="btn-clear-log" class="text-[9px] text-slate-500 hover:text-slate-300 cursor-pointer">クリア</button>
+                </div>
+                <ul id="action-log" class="flex-1 overflow-y-auto thin-scroll flex flex-col gap-0.5 text-[10px] pr-0.5">
+                    <li class="text-slate-500 text-[9px]">ルームに入室してください。</li>
+                </ul>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 通知用トースト -->
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-lg bg-slate-800/95 border border-slate-600 text-[11px] font-semibold text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <!-- =========================================================
+         メインロジック（Firebase Firestore 同期 + PeerJS WebRTC）
+         ========================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================
+        // 1. Firebase 初期化（利用可能な環境変数があれば自動接続）
+        // =========================================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let roomDocRef = null;
+        let unsubscribeRoom = null;
+
+        async function initFirebase() {
+            if (typeof __firebase_config === 'undefined') return false;
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                return !!currentUser;
+            } catch (e) {
+                console.warn('Firebase init fallback to local:', e);
+                return false;
+            }
+        }
+
+        // =========================================================
+        // 2. アプリ状態管理
+        // =========================================================
+        const HEART_COLORS = [
+            { id: 'pink',   label: 'ピンク', hex: '#ec4899' },
+            { id: 'green',  label: '緑',     hex: '#22c55e' },
+            { id: 'cyan',   label: '水色',   hex: '#06b6d4' },
+            { id: 'red',    label: '赤',     hex: '#ef4444' },
+            { id: 'yellow', label: '黄',     hex: '#eab308' },
+            { id: 'purple', label: '紫',     hex: '#a855f7' },
+        ];
+
+        const createInitialTools = () => ({
+            yugioh: { lpA: 8000, lpB: 8000 },
+            dm: { shieldA: 5, shieldB: 5, countersA: [0, 0, 0], countersB: [0, 0, 0] },
+            digimon: { secA: 5, secB: 5, memory: 0 },
+            loveca: {
+                notesA: [false, false, false],
+                notesB: [false, false, false],
+                heartsA: [0, 0, 0, 0, 0, 0],
+                heartsB: [0, 0, 0, 0, 0, 0],
+                reqHearts: [0, 0, 0, 0, 0, 0, 0],
+                compareTarget: 'a'
+            }
+        });
+
+        const createDefaultState = () => ({
+            nameA: 'プレイヤーA',
+            nameB: 'プレイヤーB',
+            firstPlayer: 'a',
+            currentTurn: 'a',
+            gameTitle: 'yugioh',
+            tools: createInitialTools(),
+            lastAction: null, // { id, type: 'dice'|'coin'|'order', value, label, by }
+            updatedAt: Date.now()
+        });
+
+        let state = createDefaultState();
+        let myRole = 'a'; // 'a' | 'b'
+        let roomId = null;
+        let isOnline = false;
+        let lastSeenActionId = null;
+        let overlayTimer = null;
+        let lpPopoverTarget = null;
+
+        // WebRTC / PeerJS
+        let peer = null;
+        let selfStream = null;
+        let isMicMuted = false;
+        let activeCall = null;
+
+        // DOM要素
+        const els = {
+            roomModal: document.getElementById('room-modal'),
+            modalStatus: document.getElementById('modal-status'),
+            btnCreateRoom: document.getElementById('btn-create-room'),
+            btnJoinRoom: document.getElementById('btn-join-room'),
+            joinRoomInput: document.getElementById('join-room-input'),
+            btnLocalMode: document.getElementById('btn-local-mode'),
+
+            mainStage: document.getElementById('main-stage'),
+            opponentVideoMain: document.getElementById('opponent-video-main'),
+            opponentPlaceholderMain: document.getElementById('opponent-placeholder-main'),
+            mainPlaceholderTitle: document.getElementById('main-placeholder-title'),
+            mainPlaceholderSub: document.getElementById('main-placeholder-sub'),
+
+            titleToolBar: document.getElementById('title-tool-bar'),
+            lovecaReqContainer: document.getElementById('loveca-req-container'),
+            lovecaReqBar: document.getElementById('loveca-req-bar'),
+
+            turnBadge: document.getElementById('turn-badge'),
+            turnDot: document.getElementById('turn-dot'),
+            turnLabel: document.getElementById('turn-label'),
+            badgeNameA: document.getElementById('badge-name-a'),
+            badgeNameB: document.getElementById('badge-name-b'),
+            badgeOrderA: document.getElementById('badge-order-a'),
+            badgeOrderB: document.getElementById('badge-order-b'),
+
+            videoMiniA: document.getElementById('video-mini-a'),
+            placeholderMiniA: document.getElementById('placeholder-mini-a'),
+            miniNameA: document.getElementById('mini-name-a'),
+            miniOrderA: document.getElementById('mini-order-a'),
+            controlsMiniA: document.getElementById('controls-mini-a'),
+            btnCamA: document.getElementById('btn-cam-a'),
+            btnMicA: document.getElementById('btn-mic-a'),
+
+            videoMiniB: document.getElementById('video-mini-b'),
+            placeholderMiniB: document.getElementById('placeholder-mini-b'),
+            miniNameB: document.getElementById('mini-name-b'),
+            miniOrderB: document.getElementById('mini-order-b'),
+            controlsMiniB: document.getElementById('controls-mini-b'),
+            btnCamB: document.getElementById('btn-cam-b'),
+            btnMicB: document.getElementById('btn-mic-b'),
+
+            roomIdDisplay: document.getElementById('room-id-display'),
+            syncStatusBadge: document.getElementById('sync-status-badge'),
+            btnCopyRoom: document.getElementById('btn-copy-room'),
+
+            selfNameLabel: document.getElementById('self-name-label'),
+            selfNameInput: document.getElementById('self-name-input'),
+            gameTitleSelect: document.getElementById('game-title-select'),
+
+            btnAutoOrder: document.getElementById('btn-auto-order'),
+            btnManualOrder: document.getElementById('btn-manual-order'),
+            btnSwitchTurn: document.getElementById('btn-switch-turn'),
+            btnRollDice: document.getElementById('btn-roll-dice'),
+            btnFlipCoin: document.getElementById('btn-flip-coin'),
+            btnResetAll: document.getElementById('btn-reset-all'),
+
+            lpPopover: document.getElementById('lp-popover'),
+            lpPopoverTitle: document.getElementById('lp-popover-title'),
+            lpPopoverClose: document.getElementById('lp-popover-close'),
+
+            overlay: document.getElementById('animation-overlay'),
+            animTitle: document.getElementById('anim-title'),
+            animVisual: document.getElementById('anim-visual'),
+            animResultText: document.getElementById('anim-result-text'),
+
+            actionLog: document.getElementById('action-log'),
+            btnClearLog: document.getElementById('btn-clear-log'),
+            toast: document.getElementById('toast')
+        };
+
+        // =========================================================
+        // 3. ユーティリティ関数
+        // =========================================================
+        function showToast(msg) {
+            els.toast.textContent = msg;
+            els.toast.classList.remove('opacity-0');
+            els.toast.classList.add('opacity-100');
+            setTimeout(() => {
+                els.toast.classList.remove('opacity-100');
+                els.toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function addLog(html, color = 'text-slate-300') {
+            const d = new Date();
+            const t = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+            const li = document.createElement('li');
+            li.className = `flex items-start gap-1 py-0.5 border-b border-slate-800/50 ${color}`;
+            li.innerHTML = `<span class="text-[8px] text-slate-500 font-mono shrink-0 mt-0.5">${t}</span><span class="leading-tight">${html}</span>`;
+            els.actionLog.prepend(li);
+        }
+
+        function setSyncBadge(text, colorClass, dotClass) {
+            els.syncStatusBadge.className = `text-[9px] font-bold flex items-center gap-1 ${colorClass}`;
+            els.syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`;
+        }
+
+        function closeOverlay() {
+            if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; }
+            els.overlay.classList.add('hidden');
+        }
+
+        function showOverlay(title, visualHtml, resultText, ms = 2500) {
+            if (overlayTimer) clearTimeout(overlayTimer);
+            els.animTitle.textContent = title;
+            els.animVisual.innerHTML = visualHtml;
+            els.animResultText.textContent = resultText;
+            els.overlay.classList.remove('hidden');
+            overlayTimer = setTimeout(closeOverlay, ms);
+        }
+
+        function generateRoomId() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let id = '';
+            for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
+            return id;
+        }
+
+        // Firestore へ状態を同期
+        async function pushState() {
+            state.updatedAt = Date.now();
+            renderAll();
+            if (isOnline && roomDocRef && currentUser) {
+                try {
+                    await setDoc(roomDocRef, state, { merge: true });
+                } catch (e) {
+                    console.error('Sync error:', e);
+                    setSyncBadge('同期エラー', 'text-rose-400', 'bg-rose-400');
+                }
+            }
+        }
+
+        // =========================================================
+        // 4. ルーム入室・作成・ローカルモード
+        // =========================================================
+        function enterAppUI() {
+            els.roomModal.classList.add('hidden');
+            els.roomIdDisplay.textContent = roomId || 'LOCAL';
+            els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole === 'a' ? 'A' : 'B'}）`;
+            els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
+
+            // 自分の小窓にカメラ操作ボタンを表示
+            if (myRole === 'a') {
+                els.controlsMiniA.classList.remove('hidden');
+                els.controlsMiniB.classList.add('hidden');
+                els.videoMiniA.classList.add('mirror-video');
+            } else {
+                els.controlsMiniB.classList.remove('hidden');
+                els.controlsMiniA.classList.add('hidden');
+                els.videoMiniB.classList.add('mirror-video');
+            }
+            renderAll();
+        }
+
+        function startRoomListener() {
+            if (!roomDocRef) return;
+            if (unsubscribeRoom) unsubscribeRoom();
+            unsubscribeRoom = onSnapshot(roomDocRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                state = {
+                    ...createDefaultState(),
+                    ...data,
+                    tools: {
+                        ...createInitialTools(),
+                        ...(data.tools || {})
+                    }
+                };
+                // 入力欄にフォーカスしていない時だけ名前欄を同期
+                if (document.activeElement !== els.selfNameInput) {
+                    els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
+                }
+                // サイコロ・コイントス・先攻決定アニメーションの共有再生
+                if (state.lastAction && state.lastAction.id && state.lastAction.id !== lastSeenActionId) {
+                    lastSeenActionId = state.lastAction.id;
+                    triggerSharedAnimation(state.lastAction);
+                }
+                renderAll();
+            }, (err) => {
+                console.error('Snapshot error:', err);
+                setSyncBadge('切断', 'text-rose-400', 'bg-rose-400');
+            });
+        }
+
+        els.btnCreateRoom.addEventListener('click', async () => {
+            els.modalStatus.textContent = 'ルームを作成中...';
+            myRole = 'a';
+            roomId = generateRoomId();
+            const ok = await initFirebase();
+            if (ok && db) {
+                isOnline = true;
+                roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'tcg_rooms', roomId);
+                state = createDefaultState();
+                await setDoc(roomDocRef, state);
+                startRoomListener();
+                setSyncBadge('同期中(A)', 'text-emerald-400', 'bg-emerald-400');
+                initPeerConnection();
+            } else {
+                isOnline = false;
+                setSyncBadge('ローカル(A)', 'text-amber-300', 'bg-amber-300');
+            }
+            enterAppUI();
+            addLog(`ルーム <strong>${roomId}</strong> を作成しました（プレイヤーA）`, 'text-sky-300');
+        });
+
+        els.btnJoinRoom.addEventListener('click', async () => {
+            const inputId = els.joinRoomInput.value.trim().toUpperCase();
+            if (!inputId) {
+                els.modalStatus.textContent = 'ルームIDを入力してください。';
+                return;
+            }
+            els.modalStatus.textContent = `ルーム ${inputId} に接続中...`;
+            myRole = 'b';
+            roomId = inputId;
+            const ok = await initFirebase();
+            if (ok && db) {
+                isOnline = true;
+                roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'tcg_rooms', roomId);
+                const snap = await getDoc(roomDocRef);
+                if (snap.exists()) {
+                    state = { ...createDefaultState(), ...snap.data() };
+                    lastSeenActionId = state.lastAction?.id || null;
+                }
+                startRoomListener();
+                setSyncBadge('同期中(B)', 'text-emerald-400', 'bg-emerald-400');
+                initPeerConnection();
+            } else {
+                isOnline = false;
+                setSyncBadge('ローカル(B)', 'text-amber-300', 'bg-amber-300');
+            }
+            enterAppUI();
+            addLog(`ルーム <strong>${roomId}</strong> に参加しました（プレイヤーB）`, 'text-rose-300');
+        });
+
+        els.btnLocalMode.addEventListener('click', () => {
+            myRole = 'a';
+            roomId = 'LOCAL';
+            isOnline = false;
+            setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300');
+            enterAppUI();
+            addLog('1人テスト（ローカルモード）で起動しました', 'text-amber-200');
+        });
+
+        // =========================================================
+        // 5. PeerJS (WebRTC 双方向カメラ映像)
+        // =========================================================
+        function initPeerConnection() {
+            if (typeof Peer === 'undefined' || !roomId || roomId === 'LOCAL') return;
+            const myPeerId = `tcg-room-${roomId}-${myRole.toUpperCase()}`;
+            const targetPeerId = `tcg-room-${roomId}-${myRole === 'a' ? 'B' : 'A'}`;
+            try {
+                peer = new Peer(myPeerId);
+                peer.on('open', () => {
+                    addLog('カメラ通信準備完了', 'text-slate-400');
+                });
+                peer.on('call', (call) => {
+                    call.answer(selfStream || undefined);
+                    attachRemoteStream(call);
+                });
+                peer.on('error', (err) => {
+                    console.warn('PeerJS warning:', err?.type);
+                });
+            } catch (e) {
+                console.warn('PeerJS init skipped:', e);
+            }
+        }
+
+        function attachRemoteStream(call) {
+            activeCall = call;
+            call.on('stream', (remoteStream) => {
+                // メイン画面（8割）に相手映像を表示
+                els.opponentVideoMain.srcObject = remoteStream;
+                els.opponentVideoMain.classList.remove('hidden');
+                els.opponentPlaceholderMain.classList.add('hidden');
+                // 右の小窓（相手側）にも表示
+                const oppVideo = myRole === 'a' ? els.videoMiniB : els.videoMiniA;
+                const oppPlaceholder = myRole === 'a' ? els.placeholderMiniB : els.placeholderMiniA;
+                oppVideo.srcObject = remoteStream;
+                oppVideo.classList.remove('hidden');
+                oppPlaceholder.classList.add('hidden');
+            });
+        }
+
+        function tryCallOpponent() {
+            if (!peer || !selfStream || !roomId || roomId === 'LOCAL') return;
+            const targetPeerId = `tcg-room-${roomId}-${myRole === 'a' ? 'B' : 'A'}`;
+            try {
+                const call = peer.call(targetPeerId, selfStream);
+                if (call) attachRemoteStream(call);
+            } catch (e) {
+                console.warn('Call attempt failed:', e);
+            }
+        }
+
+        async function toggleSelfCamera() {
+            const videoEl = myRole === 'a' ? els.videoMiniA : els.videoMiniB;
+            const placeholderEl = myRole === 'a' ? els.placeholderMiniA : els.placeholderMiniB;
+            const btnEl = myRole === 'a' ? els.btnCamA : els.btnCamB;
+
+            if (selfStream) {
+                selfStream.getTracks().forEach(t => t.stop());
+                selfStream = null;
+                videoEl.srcObject = null;
+                videoEl.classList.add('hidden');
+                placeholderEl.classList.remove('hidden');
+                btnEl.textContent = 'カメラON';
+                if (activeCall) { activeCall.close(); activeCall = null; }
+                return;
+            }
+            try {
+                selfStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                videoEl.srcObject = selfStream;
+                videoEl.classList.remove('hidden');
+                placeholderEl.classList.add('hidden');
+                btnEl.textContent = 'カメラOFF';
+                tryCallOpponent();
+                addLog('自分のカメラをONにしました', 'text-emerald-300');
+            } catch {
+                showToast('カメラ未接続・拒否のためプレースホルダーのまま動作します');
+            }
+        }
+
+        function toggleSelfMic() {
+            isMicMuted = !isMicMuted;
+            if (selfStream) {
+                selfStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
+            }
+            const btn = myRole === 'a' ? els.btnMicA : els.btnMicB;
+            btn.textContent = isMicMuted ? '🔇' : '🎤';
+            showToast(isMicMuted ? 'マイクをミュートにしました' : 'マイクのミュートを解除しました');
+        }
+
+        els.btnCamA.addEventListener('click', toggleSelfCamera);
+        els.btnCamB.addEventListener('click', toggleSelfCamera);
+        els.btnMicA.addEventListener('click', toggleSelfMic);
+        els.btnMicB.addEventListener('click', toggleSelfMic);
+
+        // =========================================================
+        // 6. 描画（共通UI & 4タイトル専用ツール）
+        // =========================================================
+        function renderAll() {
+            renderCommonState();
+            renderTitleTools();
+        }
+
+        function renderCommonState() {
+            els.badgeNameA.textContent = state.nameA;
+            els.badgeNameB.textContent = state.nameB;
+            els.miniNameA.textContent = state.nameA;
+            els.miniNameB.textContent = state.nameB;
+            els.gameTitleSelect.value = state.gameTitle;
+
+            const isAFirst = state.firstPlayer === 'a';
+            els.badgeOrderA.textContent = isAFirst ? '先攻' : '後攻';
+            els.badgeOrderB.textContent = isAFirst ? '後攻' : '先攻';
+            els.miniOrderA.textContent = isAFirst ? '先攻' : '後攻';
+            els.miniOrderB.textContent = isAFirst ? '後攻' : '先攻';
+
+            els.miniOrderA.className = `absolute top-1 right-1 px-1 py-0.2 rounded text-[8px] font-bold ${isAFirst ? 'bg-amber-500/25 border border-amber-400/50 text-amber-300' : 'bg-slate-800/90 text-slate-300'}`;
+            els.miniOrderB.className = `absolute top-1 right-1 px-1 py-0.2 rounded text-[8px] font-bold ${!isAFirst ? 'bg-amber-500/25 border border-amber-400/50 text-amber-300' : 'bg-slate-800/90 text-slate-300'}`;
+
+            const isATurn = state.currentTurn === 'a';
+            els.mainStage.classList.toggle('turn-glow-a', isATurn);
+            els.mainStage.classList.toggle('turn-glow-b', !isATurn);
+            els.turnBadge.className = `flex items-center gap-2 px-3 py-1.5 rounded-lg backdrop-blur-md shadow transition-all duration-300 ${isATurn ? 'bg-sky-500/25 border border-sky-400/70' : 'bg-rose-500/25 border border-rose-400/70'}`;
+            els.turnDot.className = `w-2.5 h-2.5 rounded-full animate-ping ${isATurn ? 'bg-sky-400' : 'bg-rose-400'}`;
+            els.turnLabel.textContent = `${isATurn ? state.nameA : state.nameB} のターン`;
+        }
+
+        function renderTitleTools() {
+            const title = state.gameTitle;
+            els.lpPopover.classList.add('hidden');
+            els.lovecaReqContainer.classList.add('hidden');
+
+            // 遊戯王
+            if (title === 'yugioh') {
+                const { lpA, lpB } = state.tools.yugioh;
+                els.titleToolBar.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-bold text-sky-200/90 hidden sm:inline">${state.nameA}</span>
+                        <button onclick="window.openLpPopover('a')" class="flex items-baseline gap-1 px-2.5 py-0.5 rounded-lg bg-slate-950/55 hover:bg-slate-900/80 border border-sky-400/50 transition cursor-pointer" title="クリックでLP増減">
+                            <span class="text-[9px] font-bold text-sky-300">LP</span>
+                            <span class="text-xl font-black text-white tabular-nums leading-none">${lpA}</span>
+                        </button>
+                    </div>
+                    <div class="text-[10px] font-bold tracking-widest text-white/75">遊戯王</div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="window.openLpPopover('b')" class="flex items-baseline gap-1 px-2.5 py-0.5 rounded-lg bg-slate-950/55 hover:bg-slate-900/80 border border-rose-400/50 transition cursor-pointer" title="クリックでLP増減">
+                            <span class="text-[9px] font-bold text-rose-300">LP</span>
+                            <span class="text-xl font-black text-white tabular-nums leading-none">${lpB}</span>
+                        </button>
+                        <span class="text-[10px] font-bold text-rose-200/90 hidden sm:inline">${state.nameB}</span>
+                    </div>
+                `;
+                return;
+            }
+
+            // デュエマ
+            if (title === 'dm') {
+                const d = state.tools.dm;
+                const renderCounters = (side, arr, borderClass) => arr.map((val, i) => `
+                    <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/55 border ${borderClass}">
+                        <button onclick="window.modDmCounter('${side}', ${i}, -1)" class="w-3.5 h-3.5 rounded bg-slate-800/90 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="w-3.5 text-center text-[10px] font-bold tabular-nums">${val}</span>
+                        <button onclick="window.modDmCounter('${side}', ${i}, 1)" class="w-3.5 h-3.5 rounded bg-slate-800/90 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                `).join('');
+
+                els.titleToolBar.innerHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/60 border border-sky-400/50">
+                            <span class="text-[9px] font-bold text-sky-300">盾</span>
+                            <button onclick="window.modDmShield('a', -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">-</button>
+                            <span class="text-sm font-black text-white tabular-nums w-4 text-center">${d.shieldA}</span>
+                            <button onclick="window.modDmShield('a', 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">+</button>
+                        </div>
+                        <div class="flex items-center gap-1">${renderCounters('a', d.countersA, 'border-sky-400/30')}</div>
+                    </div>
+                    <div class="text-[10px] font-bold tracking-widest text-white/75">デュエマ</div>
+                    <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1">${renderCounters('b', d.countersB, 'border-rose-400/30')}</div>
+                        <div class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/60 border border-rose-400/50">
+                            <span class="text-[9px] font-bold text-rose-300">盾</span>
+                            <button onclick="window.modDmShield('b', -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">-</button>
+                            <span class="text-sm font-black text-white tabular-nums w-4 text-center">${d.shieldB}</span>
+                            <button onclick="window.modDmShield('b', 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">+</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // デジカ
+            if (title === 'digimon') {
+                const dg = state.tools.digimon;
+                const makeCircles = (side) => {
+                    let html = '';
+                    if (side === 'a') {
+                        for (let i = 10; i >= 1; i--) {
+                            const active = dg.memory === i ? 'memory-active-a' : 'bg-slate-950/55 text-sky-200 border-sky-400/40 hover:bg-sky-500/30';
+                            html += `<button onclick="window.setDigimonMemory(${i})" class="w-[18px] h-[18px] rounded-full border text-[8px] font-bold flex items-center justify-center transition-all cursor-pointer ${active}">${i}</button>`;
+                        }
+                    } else {
+                        for (let i = 1; i <= 10; i++) {
+                            const active = dg.memory === -i ? 'memory-active-b' : 'bg-slate-950/55 text-rose-200 border-rose-400/40 hover:bg-rose-500/30';
+                            html += `<button onclick="window.setDigimonMemory(${-i})" class="w-[18px] h-[18px] rounded-full border text-[8px] font-bold flex items-center justify-center transition-all cursor-pointer ${active}">${i}</button>`;
+                        }
+                    }
+                    return html;
+                };
+                const zeroActive = dg.memory === 0 ? 'memory-active-zero' : 'bg-slate-950/75 text-amber-200 border-amber-300/60 hover:bg-amber-400/30';
+
+                els.titleToolBar.innerHTML = `
+                    <div class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/60 border border-sky-400/50 shrink-0">
+                        <span class="text-[9px] font-bold text-sky-300">Sec</span>
+                        <button onclick="window.modDigimonSec('a', -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-sm font-black text-white tabular-nums w-3.5 text-center">${dg.secA}</span>
+                        <button onclick="window.modDigimonSec('a', 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                    <div class="flex flex-col items-center justify-center gap-0.5 flex-1 mx-2 overflow-hidden">
+                        <div class="flex items-center gap-0.5">
+                            ${makeCircles('a')}
+                            <button onclick="window.setDigimonMemory(0)" class="w-[20px] h-[20px] mx-0.5 rounded-full border text-[9px] font-black flex items-center justify-center transition-all cursor-pointer ${zeroActive}">0</button>
+                            ${makeCircles('b')}
+                        </div>
+                        <div class="flex items-center gap-1.5 leading-none">
+                            <button onclick="window.stepDigimonMemory(1)" class="px-1.5 py-0.2 rounded bg-sky-500/30 hover:bg-sky-500/50 border border-sky-400/50 text-[8px] text-sky-100 cursor-pointer" title="プレイヤーA側へ">◀</button>
+                            <span class="text-[8px] font-bold text-slate-200 tracking-wider">メモリー</span>
+                            <button onclick="window.stepDigimonMemory(-1)" class="px-1.5 py-0.2 rounded bg-rose-500/30 hover:bg-rose-500/50 border border-rose-400/50 text-[8px] text-rose-100 cursor-pointer" title="プレイヤーB側へ">▶</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/60 border border-rose-400/50 shrink-0">
+                        <span class="text-[9px] font-bold text-rose-300">Sec</span>
+                        <button onclick="window.modDigimonSec('b', -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-sm font-black text-white tabular-nums w-3.5 text-center">${dg.secB}</span>
+                        <button onclick="window.modDigimonSec('b', 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                `;
+                return;
+            }
+
+            // ラブカ
+            if (title === 'loveca') {
+                const lv = state.tools.loveca;
+                const renderNotes = (side, arr, activeColor) => arr.map((on, i) => `
+                    <button onclick="window.toggleLovecaNote('${side}', ${i})" class="text-sm leading-none transition-transform active:scale-90 cursor-pointer ${on ? activeColor : 'text-slate-950 drop-shadow-[0_0_1px_rgba(255,255,255,0.7)]'}" title="音符を切替">♪</button>
+                `).join('');
+                const renderHearts = (side, arr) => arr.map((val, i) => `
+                    <div class="flex flex-col items-center leading-none">
+                        <button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[11px] leading-none hover:scale-125 transition cursor-pointer" style="color:${HEART_COLORS[i].hex}" title="${HEART_COLORS[i].label} (+1)">♥</button>
+                        <div class="flex items-center gap-[1px] bg-slate-950/60 rounded px-0.5 border border-white/10">
+                            <button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[8px] text-slate-300 hover:text-white leading-none cursor-pointer">-</button>
+                            <span class="text-[9px] font-bold text-white tabular-nums w-2.5 text-center">${val}</span>
+                            <button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[8px] text-slate-300 hover:text-white leading-none cursor-pointer">+</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                els.titleToolBar.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/15 border border-white/20">${renderNotes('a', lv.notesA, 'text-sky-300 drop-shadow-[0_0_4px_rgba(56,189,248,0.9)]')}</div>
+                        <div class="flex items-center gap-1">${renderHearts('a', lv.heartsA)}</div>
+                    </div>
+                    <div class="text-[9px] font-bold tracking-widest text-white/75">ラブカ</div>
+                    <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-1">${renderHearts('b', lv.heartsB)}</div>
+                        <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/15 border border-white/20">${renderNotes('b', lv.notesB, 'text-rose-300 drop-shadow-[0_0_4px_rgba(251,113,133,0.9)]')}</div>
+                    </div>
+                `;
+                renderLovecaReqBar();
+                els.lovecaReqContainer.classList.remove('hidden');
+            }
+        }
+
+        function renderLovecaReqBar() {
+            const lv = state.tools.loveca;
+            const currentHearts = lv.compareTarget === 'a' ? lv.heartsA : lv.heartsB;
+            const allColors = [...HEART_COLORS, { id: 'gray', label: '灰色', hex: '#94a3b8' }];
+
+            let surplusToGray = 0;
+            const colorDeficits = [];
+            for (let i = 0; i < 6; i++) {
+                const diff = currentHearts[i] - lv.reqHearts[i];
+                if (diff > 0) surplusToGray += diff;
+                if (diff < 0) colorDeficits.push(`<span style="color:${HEART_COLORS[i].hex}">♥${diff}</span>`);
+            }
+            const grayDiff = surplusToGray - lv.reqHearts[6];
+            const statusHtml = (colorDeficits.length === 0 && grayDiff >= 0)
+                ? `<span class="text-emerald-300 font-bold">OK${grayDiff > 0 ? ` (余剰灰+${grayDiff})` : ''}</span>`
+                : `<span class="text-rose-300 font-bold">不足:</span> ${colorDeficits.join(' ')} ${grayDiff < 0 ? `<span class="text-slate-300">灰${grayDiff}</span>` : ''}`;
+
+            els.lovecaReqBar.innerHTML = `
+                <button onclick="window.toggleLovecaTarget()" class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${lv.compareTarget === 'a' ? 'bg-sky-500/25 border-sky-400/60 text-sky-200' : 'bg-rose-500/25 border-rose-400/60 text-rose-200'}" title="比較対象を切替">
+                    必要(${lv.compareTarget === 'a' ? 'A' : 'B'})
+                </button>
+                <div class="flex items-center gap-1">${allColors.map((c, i) => `
+                    <div class="flex items-center gap-0.5 bg-slate-900/80 border border-white/15 rounded px-1 py-0.5">
+                        <span class="text-[11px] leading-none" style="color:${c.hex}">♥</span>
+                        <button onclick="window.modLovecaReq(${i}, -1)" class="w-3 h-3 rounded bg-slate-800 hover:bg-slate-700 text-[8px] flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-[9px] font-bold tabular-nums w-2.5 text-center">${lv.reqHearts[i]}</span>
+                        <button onclick="window.modLovecaReq(${i}, 1)" class="w-3 h-3 rounded bg-slate-800 hover:bg-slate-700 text-[8px] flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                `).join('')}</div>
+                <div class="pl-1.5 border-l border-white/15 text-[9px] whitespace-nowrap">${statusHtml}</div>
+            `;
+        }
+
+        // =========================================================
+        // 7. 各タイトル操作ハンドラ（グローバル公開）
+        // =========================================================
+        window.openLpPopover = (side) => {
+            lpPopoverTarget = side;
+            els.lpPopoverTitle.textContent = `${side === 'a' ? state.nameA : state.nameB} のLP変更`;
+            els.lpPopoverTitle.className = `text-[10px] font-bold ${side === 'a' ? 'text-sky-300' : 'text-rose-300'}`;
+            els.lpPopover.style.left = side === 'a' ? '12px' : 'auto';
+            els.lpPopover.style.right = side === 'b' ? '12px' : 'auto';
+            els.lpPopover.classList.remove('hidden');
+        };
+
+        document.querySelectorAll('.lp-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!lpPopoverTarget) return;
+                const key = lpPopoverTarget === 'a' ? 'lpA' : 'lpB';
+                const op = btn.dataset.lpOp;
+                const val = Number(btn.dataset.lpVal);
+                const before = state.tools.yugioh[key];
+                let lp = before;
+                if (op === 'add') lp += val;
+                if (op === 'sub') lp = Math.max(0, lp - val);
+                if (op === 'mul') lp *= val;
+                if (op === 'div') lp = Math.floor(lp / val);
+                state.tools.yugioh[key] = lp;
+                pushState();
+                addLog(`${lpPopoverTarget === 'a' ? state.nameA : state.nameB} LP: ${before} → <strong>${lp}</strong>`, lpPopoverTarget === 'a' ? 'text-sky-300' : 'text-rose-300');
+            });
+        });
+
+        els.lpPopoverClose.addEventListener('click', () => els.lpPopover.classList.add('hidden'));
+        window.modDmShield = (side, d) => { state.tools.dm[side === 'a' ? 'shieldA' : 'shieldB'] = Math.max(0, state.tools.dm[side === 'a' ? 'shieldA' : 'shieldB'] + d); pushState(); };
+        window.modDmCounter = (side, i, d) => { const k = side === 'a' ? 'countersA' : 'countersB'; state.tools.dm[k][i] = Math.max(0, state.tools.dm[k][i] + d); pushState(); };
+        window.modDigimonSec = (side, d) => { state.tools.digimon[side === 'a' ? 'secA' : 'secB'] = Math.max(0, state.tools.digimon[side === 'a' ? 'secA' : 'secB'] + d); pushState(); };
+        window.setDigimonMemory = (val) => {
+            const clamped = Math.max(-10, Math.min(10, val));
+            state.tools.digimon.memory = clamped;
+            if (clamped > 0) state.currentTurn = 'a';
+            else if (clamped < 0) state.currentTurn = 'b';
+            pushState();
+        };
+        window.stepDigimonMemory = (d) => window.setDigimonMemory(state.tools.digimon.memory + d);
+        window.toggleLovecaNote = (side, i) => { const k = side === 'a' ? 'notesA' : 'notesB'; state.tools.loveca[k][i] = !state.tools.loveca[k][i]; pushState(); };
+        window.modLovecaHeart = (side, i, d) => { const k = side === 'a' ? 'heartsA' : 'heartsB'; state.tools.loveca[k][i] = Math.max(0, state.tools.loveca[k][i] + d); pushState(); };
+        window.modLovecaReq = (i, d) => { state.tools.loveca.reqHearts[i] = Math.max(0, state.tools.loveca.reqHearts[i] + d); pushState(); };
+        window.toggleLovecaTarget = () => { state.tools.loveca.compareTarget = state.tools.loveca.compareTarget === 'a' ? 'b' : 'a'; pushState(); };
+
+        // =========================================================
+        // 8. 共通アクション＆共有アニメーション
+        // =========================================================
+        function getDiceSvg(val) {
+            const pips = { 1:[[50,50]], 2:[[28,28],[72,72]], 3:[[28,28],[50,50],[72,72]], 4:[[28,28],[72,28],[28,72],[72,72]], 5:[[28,28],[72,28],[50,50],[28,72],[72,72]], 6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]] };
+            return `<div class="animate-dice drop-shadow-2xl"><svg viewBox="0 0 100 100" class="w-24 h-24"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="4"/>${pips[val].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="${val===1?'#ef4444':'#1e293b'}"/>`).join('')}</svg></div>`;
+        }
+        function getCoinSvg(isHeads) {
+            return `<div class="animate-coin w-24 h-24 rounded-full bg-gradient-to-br ${isHeads?'from-amber-300 to-yellow-600':'from-slate-200 to-slate-500'} border-4 border-white/60 shadow-2xl flex items-center justify-center"><span class="text-3xl font-black text-slate-900">${isHeads?'表':'裏'}</span></div>`;
+        }
+
+        function triggerSharedAnimation(act) {
+            if (act.type === 'dice') {
+                showOverlay('6面サイコロ', getDiceSvg(act.value), `出目：${act.value}`);
+                addLog(`6面ダイス → <strong>${act.value}</strong>`, 'text-indigo-300');
+            } else if (act.type === 'coin') {
+                showOverlay('コイントス', getCoinSvg(act.value === 'heads'), act.value === 'heads' ? '表 (HEADS)' : '裏 (TAILS)');
+                addLog(`コイントス → <strong>${act.value === 'heads' ? '表' : '裏'}</strong>`, 'text-amber-300');
+            } else if (act.type === 'order') {
+                const isA = act.value === 'a';
+                const winner = isA ? state.nameA : state.nameB;
+                showOverlay('先攻・後攻決定', `<div class="animate-coin w-20 h-20 rounded-full bg-gradient-to-br ${isA?'from-sky-400 to-indigo-600':'from-rose-400 to-red-600'} border-4 border-white/60 flex items-center justify-center"><span class="text-xl font-black text-white">先攻</span></div>`, `${winner} が先攻！`);
+                addLog(`先後自動決定 → <strong>${winner}</strong> が先攻`, 'text-amber-300');
+            }
+        }
+
+        function switchTurn() {
+            state.currentTurn = state.currentTurn === 'a' ? 'b' : 'a';
+            pushState();
+            addLog(`手番移動 → <strong>${state.currentTurn === 'a' ? state.nameA : state.nameB}</strong>`, state.currentTurn === 'a' ? 'text-sky-300' : 'text-rose-300');
+        }
+
+        els.btnSwitchTurn.addEventListener('click', switchTurn);
+        els.btnAutoOrder.addEventListener('click', () => {
+            const first = Math.random() < 0.5 ? 'a' : 'b';
+            state.firstPlayer = first;
+            state.currentTurn = first;
+            state.lastAction = { id: Date.now() + Math.random(), type: 'order', value: first };
+            lastSeenActionId = state.lastAction.id;
+            triggerSharedAnimation(state.lastAction);
+            pushState();
+        });
+        els.btnManualOrder.addEventListener('click', () => {
+            state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
+            state.currentTurn = state.firstPlayer;
+            pushState();
+            showToast(`先攻を ${state.firstPlayer === 'a' ? state.nameA : state.nameB} に切り替えました`);
+        });
+        els.btnRollDice.addEventListener('click', () => {
+            const val = Math.floor(Math.random() * 6) + 1;
+            state.lastAction = { id: Date.now() + Math.random(), type: 'dice', value: val };
+            lastSeenActionId = state.lastAction.id;
+            triggerSharedAnimation(state.lastAction);
+            pushState();
+        });
+        els.btnFlipCoin.addEventListener('click', () => {
+            const val = Math.random() < 0.5 ? 'heads' : 'tails';
+            state.lastAction = { id: Date.now() + Math.random(), type: 'coin', value: val };
+            lastSeenActionId = state.lastAction.id;
+            triggerSharedAnimation(state.lastAction);
+            pushState();
+        });
+        els.btnResetAll.addEventListener('click', () => {
+            state.tools = createInitialTools();
+            pushState();
+            showToast('すべての数値を初期値にリセットしました');
+            addLog('数値を初期値にリセットしました', 'text-rose-300');
+        });
+        els.btnCopyRoom.addEventListener('click', () => {
+            if (!roomId) return;
+            const input = document.createElement('input');
+            input.value = roomId;
+            document.body.appendChild(input);
+            input.select();
+            document.execCommand('copy');
+            document.body.removeChild(input);
+            showToast(`ルームID「${roomId}」をコピーしました`);
+        });
+        els.selfNameInput.addEventListener('input', (e) => {
+            const val = e.target.value.trim() || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB');
+            if (myRole === 'a') state.nameA = val; else state.nameB = val;
+            pushState();
+        });
+        els.gameTitleSelect.addEventListener('change', (e) => {
+            state.gameTitle = e.target.value;
+            pushState();
+            addLog(`タイトル切替 → <strong>${e.target.options[e.target.selectedIndex].text}</strong>`, 'text-slate-200');
+        });
+        els.overlay.addEventListener('click', closeOverlay);
+        els.btnClearLog.addEventListener('click', () => { els.actionLog.innerHTML = ''; });
+
+        // Spaceキー手番移動（入力欄フォーカス時は誤爆防止）
+        window.addEventListener('keydown', (e) => {
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            if (!els.roomModal.classList.contains('hidden')) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                switchTurn();
+            } else if (e.code === 'Escape') {
+                closeOverlay();
+                els.lpPopover.classList.add('hidden');
+            }
+        });
+
+        renderAll();
+    </script>
+</body>
+</html>
