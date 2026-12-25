@@ -393,7 +393,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-       // =========================================================
+        // =========================================================
         // 1. Firebase 初期化（ご自身のプロジェクト設定を反映済み）
         // =========================================================
         const appId = 'tcg-remote-tool';
@@ -418,7 +418,11 @@
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-                await signInAnonymously(auth);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
                 currentUser = auth.currentUser;
                 return !!currentUser;
             } catch (e) {
@@ -426,16 +430,6 @@
                 return false;
             }
         }
-```[cite: 5]
-
-### 次の手順
-1. 画面下の **「コンソールに進む」** を押して閉じる[cite: 5]。
-2. `index.html` の `initFirebase()` 周辺を上のコードに差し替え（念のため `<head>` の PeerJS も `jsdelivr` にしておく）。
-3. GitHub にアップロードして1〜2分待ち、公開URLを2人で開いて同じルームIDでテストする。
-4. もし「匿名認証」をまだONにしていなければ、そのタイミングで **Authentication → Sign-in method → 匿名** を有効にして保存する。
-
-更新後、まずはカメラOFFのまま手番切替やダイスが相手に届くか確認してみてください。もし動かなければ Console の赤字エラーを貼ってもらえればすぐ見ます。
-        
 
         // =========================================================
         // 2. アプリ状態管理
@@ -739,7 +733,6 @@
         function initPeerConnection() {
             if (typeof Peer === 'undefined' || !roomId || roomId === 'LOCAL') return;
             const myPeerId = `tcg-room-${roomId}-${myRole.toUpperCase()}`;
-            const targetPeerId = `tcg-room-${roomId}-${myRole === 'a' ? 'B' : 'A'}`;
             try {
                 peer = new Peer(myPeerId);
                 peer.on('open', () => {
