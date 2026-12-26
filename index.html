@@ -84,6 +84,51 @@
         }
         .animate-coin { animation: coin-flip 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 
+        /* 対戦開始 / 勝利 オーバーレイ演出（約1秒でフェードアウト） */
+        @keyframes banner-pop-fade {
+            0% {
+                opacity: 0;
+                transform: scale(0.72) skewX(-6deg);
+                letter-spacing: 0.28em;
+            }
+            22% {
+                opacity: 1;
+                transform: scale(1.06) skewX(-4deg);
+                letter-spacing: 0.08em;
+            }
+            65% {
+                opacity: 1;
+                transform: scale(1) skewX(-2deg);
+                letter-spacing: 0.06em;
+            }
+            100% {
+                opacity: 0;
+                transform: scale(1.12) skewX(0deg);
+                letter-spacing: 0.16em;
+            }
+        }
+        .animate-banner-overlay {
+            animation: banner-pop-fade 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .banner-text-start {
+            background: linear-gradient(180deg, #ffffff 0%, #7dd3fc 48%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 26px rgba(56, 189, 248, 0.85)) drop-shadow(0 6px 14px rgba(2, 6, 23, 0.95));
+        }
+        .banner-text-win-a {
+            background: linear-gradient(180deg, #fef08a 0%, #38bdf8 55%, #0284c7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.9)) drop-shadow(0 6px 16px rgba(2, 6, 23, 0.95));
+        }
+        .banner-text-win-b {
+            background: linear-gradient(180deg, #fef08a 0%, #fb7185 55%, #e11d48 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 28px rgba(251, 113, 133, 0.9)) drop-shadow(0 6px 16px rgba(2, 6, 23, 0.95));
+        }
+
         /* デュエマ：カウンター行の下に置く水色ガラスシールド */
         .glass-shield-strip {
             height: 40px;
@@ -224,19 +269,16 @@
 
         <!-- 上部オーバーレイ帯（3カラム固定：青帯｜中央バッジ｜赤帯） -->
         <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
-            <!-- メイン帯 -->
             <div id="top-band-shell" class="w-full min-h-[48px] grid grid-cols-[1fr_auto_1fr] items-stretch border-b border-white/15 pointer-events-auto shadow-sm">
-                <!-- 左帯：プレイヤーA（青） -->
                 <div id="band-a" class="flex items-center justify-between gap-2 px-3 py-1" style="background: rgba(2, 132, 199, 0.28);"></div>
-                <!-- 中央：タイトルバッジ / 切替ボタン（重なりゼロ） -->
                 <div id="band-center" class="flex items-center justify-center px-2.5 py-1 border-x border-white/15 bg-slate-950/75 text-[10px] font-bold tracking-widest text-white/90 whitespace-nowrap"></div>
-                <!-- 右帯：プレイヤーB（赤） -->
                 <div id="band-b" class="flex items-center justify-between gap-2 px-3 py-1" style="background: rgba(225, 29, 72, 0.28);"></div>
             </div>
 
-            <!-- 下段サブ帯：カウンター・リセット・ラブカ必要数など -->
-            <div id="sub-tool-row" class="hidden w-full flex justify-center pointer-events-none mt-1 px-2">
+            <!-- 下段サブ帯：カウンター・リセット・デュエママナ・ラブカ必要数 -->
+            <div id="sub-tool-row" class="hidden w-full flex flex-col items-center pointer-events-none mt-1 px-2 gap-1.5">
                 <div id="sub-tool-bar" class="pointer-events-auto w-full grid grid-cols-2 gap-2"></div>
+                <div id="dm-mana-row" class="hidden pointer-events-auto w-full grid grid-cols-2 gap-2"></div>
             </div>
 
             <!-- デュエマ用：カウンター行の下に置く水色ガラスシールド -->
@@ -268,7 +310,7 @@
             </div>
         </div>
 
-        <!-- 遊戯王 LP操作ポップオーバー -->
+        <!-- 遊戯王 LP操作ポップオーバー（連続タップ可・再押下で閉じる） -->
         <div id="lp-popover" class="hidden absolute top-[7.5vh] z-40 w-48 p-2 rounded-xl bg-slate-900/95 border border-slate-600/90 backdrop-blur-md shadow-2xl">
             <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-700/80">
                 <span id="lp-popover-title" class="text-[10px] font-bold text-sky-300">LP変更</span>
@@ -284,7 +326,12 @@
             </div>
         </div>
 
-        <!-- 中央オーバーレイ -->
+        <!-- 対戦開始 / 勝利 オーバーレイ（ポップアップ枠なし・約1秒でフェードアウト） -->
+        <div id="banner-overlay" class="hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
+            <div id="banner-text" class="text-5xl md:text-6xl font-black tracking-wider px-8 py-4 rounded-2xl border-y-2 border-white/30 bg-slate-950/45 backdrop-blur-[2px]"></div>
+        </div>
+
+        <!-- 中央オーバーレイ（ダイス・コイントス・先後決定） -->
         <div id="animation-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center cursor-pointer" title="クリックで閉じる">
             <div class="flex flex-col items-center justify-center gap-3 p-7 rounded-3xl bg-slate-900/90 border border-slate-600/80 shadow-2xl min-w-[240px]">
                 <span id="anim-title" class="text-[11px] font-bold tracking-widest uppercase text-slate-400">RESULT</span>
@@ -356,12 +403,18 @@
                 <select id="game-title-select" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] font-bold text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer">
                     <option value="yugioh">遊戯王</option>
                     <option value="dm">デュエマ</option>
+                    <option value="pokeca">ポケカ</option>
                     <option value="digimon">デジカ</option>
                     <option value="loveca">ラブカ</option>
+                    <option value="mtg">MTG</option>
                 </select>
             </div>
 
             <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0 flex flex-col gap-1.5">
+                <button id="btn-start-match" class="w-full py-1.5 rounded-lg bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 hover:brightness-110 active:scale-[0.98] text-white text-[11px] font-black tracking-wider shadow-lg cursor-pointer transition">
+                    対戦開始
+                </button>
+
                 <div class="grid grid-cols-2 gap-1">
                     <button id="btn-auto-order" class="py-1.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 text-[10px] font-bold cursor-pointer transition">先後自動決定</button>
                     <button id="btn-manual-order" class="py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-semibold cursor-pointer transition">先後手動切替</button>
@@ -455,8 +508,16 @@
             dm: {
                 shieldA: 5,
                 shieldB: 5,
+                manaMaxA: 0,
+                manaAvailA: 0,
+                manaMaxB: 0,
+                manaAvailB: 0,
                 countersA: [0, 0, 0],
                 countersB: [0, 0, 0],
+            },
+            pokeca: {
+                sideA: 6,
+                sideB: 6,
             },
             digimon: { secA: 5, secB: 5, memory: 0 },
             loveca: {
@@ -468,6 +529,12 @@
                 cyalumeB: 0,
                 reqHearts: [0, 0, 0, 0, 0, 0, 0],
                 compareTarget: 'a',
+            },
+            mtg: {
+                lifeA: 20,
+                lifeB: 20,
+                countersA: [0, 0, 0, 0, 0],
+                countersB: [0, 0, 0, 0, 0],
             }
         });
 
@@ -488,9 +555,11 @@
         let isOnline = false;
         let lastSeenActionId = null;
         let overlayTimer = null;
+        let bannerTimer = null;
         let lpPopoverTarget = null;
         let prevShieldA = 5;
         let prevShieldB = 5;
+        let victoryTriggered = false;
         let peerDisconnectLogged = false;
         let remoteStreamConnected = false;
 
@@ -516,6 +585,7 @@
             bandB: document.getElementById('band-b'),
             subToolRow: document.getElementById('sub-tool-row'),
             subToolBar: document.getElementById('sub-tool-bar'),
+            dmManaRow: document.getElementById('dm-mana-row'),
             dmGlassRow: document.getElementById('dm-glass-row'),
             dmGlassLeft: document.getElementById('dm-glass-left'),
             dmGlassRight: document.getElementById('dm-glass-right'),
@@ -553,6 +623,7 @@
             selfNameInput: document.getElementById('self-name-input'),
             gameTitleSelect: document.getElementById('game-title-select'),
 
+            btnStartMatch: document.getElementById('btn-start-match'),
             btnAutoOrder: document.getElementById('btn-auto-order'),
             btnManualOrder: document.getElementById('btn-manual-order'),
             btnSwitchTurn: document.getElementById('btn-switch-turn'),
@@ -563,6 +634,9 @@
             lpPopover: document.getElementById('lp-popover'),
             lpPopoverTitle: document.getElementById('lp-popover-title'),
             lpPopoverClose: document.getElementById('lp-popover-close'),
+
+            bannerOverlay: document.getElementById('banner-overlay'),
+            bannerText: document.getElementById('banner-text'),
 
             overlay: document.getElementById('animation-overlay'),
             animTitle: document.getElementById('anim-title'),
@@ -605,6 +679,35 @@
             els.syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`;
         }
 
+        function showBannerOverlay(text, mode = 'start') {
+            if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
+            els.bannerOverlay.classList.remove('hidden');
+            els.bannerText.className = 'text-5xl md:text-6xl font-black tracking-wider px-8 py-4 rounded-2xl border-y-2 border-white/30 bg-slate-950/45 backdrop-blur-[2px] animate-banner-overlay ';
+            if (mode === 'win-a') els.bannerText.className += 'banner-text-win-a';
+            else if (mode === 'win-b') els.bannerText.className += 'banner-text-win-b';
+            else els.bannerText.className += 'banner-text-start';
+            els.bannerText.textContent = text;
+
+            // アニメーション再発火用リフロー
+            void els.bannerText.offsetWidth;
+            bannerTimer = setTimeout(() => {
+                els.bannerOverlay.classList.add('hidden');
+                els.bannerText.classList.remove('animate-banner-overlay');
+            }, 1150);
+        }
+
+        function triggerVictory(winnerSide) {
+            if (victoryTriggered) return;
+            victoryTriggered = true;
+            const winnerName = winnerSide === 'a' ? state.nameA : state.nameB;
+            const act = { id: Date.now() + Math.random(), type: 'victory', winner: winnerSide };
+            state.lastAction = act;
+            lastSeenActionId = act.id;
+            showBannerOverlay(`${winnerName}の勝利`, winnerSide === 'a' ? 'win-a' : 'win-b');
+            addLog(`🏆 <strong>${winnerName}の勝利</strong>`, winnerSide === 'a' ? 'text-sky-300 font-bold' : 'text-rose-300 font-bold');
+            pushState();
+        }
+
         function closeOverlay() {
             if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; }
             els.overlay.classList.add('hidden');
@@ -638,8 +741,16 @@
                 dm: {
                     ...base.dm,
                     ...(rawTools.dm || {}),
+                    manaMaxA: Number(rawTools.dm?.manaMaxA ?? 0),
+                    manaAvailA: Number(rawTools.dm?.manaAvailA ?? 0),
+                    manaMaxB: Number(rawTools.dm?.manaMaxB ?? 0),
+                    manaAvailB: Number(rawTools.dm?.manaAvailB ?? 0),
                     countersA: Array.isArray(rawTools.dm?.countersA) ? rawTools.dm.countersA.slice(0, 3).concat([0,0,0]).slice(0, 3) : base.dm.countersA,
                     countersB: Array.isArray(rawTools.dm?.countersB) ? rawTools.dm.countersB.slice(0, 3).concat([0,0,0]).slice(0, 3) : base.dm.countersB,
+                },
+                pokeca: {
+                    ...base.pokeca,
+                    ...(rawTools.pokeca || {}),
                 },
                 digimon: { ...base.digimon, ...(rawTools.digimon || {}) },
                 loveca: {
@@ -650,6 +761,12 @@
                     heartsA: Array.isArray(rawTools.loveca?.heartsA) ? rawTools.loveca.heartsA : base.loveca.heartsA,
                     heartsB: Array.isArray(rawTools.loveca?.heartsB) ? rawTools.loveca.heartsB : base.loveca.heartsB,
                     reqHearts: Array.isArray(rawTools.loveca?.reqHearts) ? rawTools.loveca.reqHearts : base.loveca.reqHearts,
+                },
+                mtg: {
+                    ...base.mtg,
+                    ...(rawTools.mtg || {}),
+                    countersA: Array.isArray(rawTools.mtg?.countersA) ? rawTools.mtg.countersA.slice(0, 5).concat([0,0,0,0,0]).slice(0, 5) : base.mtg.countersA,
+                    countersB: Array.isArray(rawTools.mtg?.countersB) ? rawTools.mtg.countersB.slice(0, 5).concat([0,0,0,0,0]).slice(0, 5) : base.mtg.countersB,
                 }
             };
         }
@@ -929,13 +1046,9 @@
             const buildGlass = (count, breakingCount) => {
                 const maxShow = Math.min(count, 8);
                 let html = '';
-                for (let i = 0; i < maxShow; i++) {
-                    html += `<div class="glass-shield-strip"></div>`;
-                }
+                for (let i = 0; i < maxShow; i++) html += `<div class="glass-shield-strip"></div>`;
                 const shatterNum = Math.min(Math.max(breakingCount, 0), 4);
-                for (let i = 0; i < shatterNum; i++) {
-                    html += `<div class="glass-shield-strip glass-shield-breaking"></div>`;
-                }
+                for (let i = 0; i < shatterNum; i++) html += `<div class="glass-shield-strip glass-shield-breaking"></div>`;
                 return html;
             };
 
@@ -953,10 +1066,23 @@
             prevShieldB = shieldB;
         }
 
+        function renderCountersGrid(side, arr, borderClass, resetFnName) {
+            const items = arr.map((val, i) => `
+                <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/75 border ${borderClass}">
+                    <button onclick="window.modTitleCounter('${side}', ${i}, -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] leading-none flex items-center justify-center cursor-pointer">-</button>
+                    <span class="w-4 text-center text-[11px] font-bold tabular-nums">${val}</span>
+                    <button onclick="window.modTitleCounter('${side}', ${i}, 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] leading-none flex items-center justify-center cursor-pointer">+</button>
+                </div>
+            `).join('');
+            const resetBtn = `<button onclick="window.${resetFnName}('${side}')" class="px-2 py-0.5 rounded ${side === 'a' ? 'bg-sky-600/45 hover:bg-sky-600/65 border-sky-300/50 text-sky-100' : 'bg-rose-600/45 hover:bg-rose-600/65 border-rose-300/50 text-rose-100'} border text-[9px] font-bold shrink-0 cursor-pointer">${side.toUpperCase()}リセット</button>`;
+            return side === 'a' ? `${items}${resetBtn}` : `${resetBtn}${items}`;
+        }
+
         function renderTitleTools() {
             const title = state.gameTitle;
-            els.lpPopover.classList.add('hidden');
+            const keepPopoverOpen = title === 'yugioh' && lpPopoverTarget !== null && !els.lpPopover.classList.contains('hidden');
             els.subToolRow.classList.add('hidden');
+            els.dmManaRow.classList.add('hidden');
             els.dmGlassRow.classList.add('hidden');
             els.bandA.innerHTML = '';
             els.bandCenter.innerHTML = '';
@@ -968,42 +1094,45 @@
                 els.bandCenter.textContent = '遊戯王';
                 els.bandA.innerHTML = `
                     <span class="text-xs font-bold text-sky-200 truncate">${state.nameA}</span>
-                    <button onclick="window.openLpPopover('a')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/70 hover:bg-slate-900/90 border border-sky-400/60 cursor-pointer shrink-0">
+                    <button onclick="window.toggleLpPopover('a')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/70 hover:bg-slate-900/90 border border-sky-400/60 cursor-pointer shrink-0">
                         <span class="text-[10px] font-bold text-sky-300">LP</span>
                         <span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpA}</span>
                     </button>
                 `;
                 els.bandB.innerHTML = `
-                    <button onclick="window.openLpPopover('b')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/70 hover:bg-slate-900/90 border border-rose-400/60 cursor-pointer shrink-0">
+                    <button onclick="window.toggleLpPopover('b')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/70 hover:bg-slate-900/90 border border-rose-400/60 cursor-pointer shrink-0">
                         <span class="text-[10px] font-bold text-rose-300">LP</span>
                         <span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpB}</span>
                     </button>
                     <span class="text-xs font-bold text-rose-200 truncate">${state.nameB}</span>
                 `;
 
-                const renderYgCounters = (side, arr, borderClass) => arr.map((val, i) => `
-                    <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/75 border ${borderClass}">
-                        <button onclick="window.modYugiohCounter('${side}', ${i}, -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] leading-none flex items-center justify-center cursor-pointer">-</button>
-                        <span class="w-4 text-center text-[11px] font-bold tabular-nums">${val}</span>
-                        <button onclick="window.modYugiohCounter('${side}', ${i}, 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] leading-none flex items-center justify-center cursor-pointer">+</button>
-                    </div>
-                `).join('');
+                if (keepPopoverOpen) {
+                    els.lpPopoverTitle.textContent = `${lpPopoverTarget === 'a' ? state.nameA : state.nameB} のLP変更`;
+                    els.lpPopoverTitle.className = `text-[10px] font-bold ${lpPopoverTarget === 'a' ? 'text-sky-300' : 'text-rose-300'}`;
+                    els.lpPopover.style.left = lpPopoverTarget === 'a' ? '12px' : 'auto';
+                    els.lpPopover.style.right = lpPopoverTarget === 'b' ? '12px' : 'auto';
+                    els.lpPopover.classList.remove('hidden');
+                } else {
+                    els.lpPopover.classList.add('hidden');
+                }
 
                 els.subToolBar.innerHTML = `
                     <div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-sky-950/70 border border-sky-400/40 backdrop-blur-md">
-                        ${renderYgCounters('a', yg.countersA, 'border-sky-400/35')}
-                        <button onclick="window.resetYugiohSide('a')" class="ml-1 px-2 py-0.5 rounded bg-sky-600/45 hover:bg-sky-600/65 border border-sky-300/50 text-[9px] font-bold text-sky-100 shrink-0 cursor-pointer">Aリセット</button>
+                        ${renderCountersGrid('a', yg.countersA, 'border-sky-400/35', 'resetYugiohSide')}
                     </div>
                     <div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-rose-950/70 border border-rose-400/40 backdrop-blur-md">
-                        <button onclick="window.resetYugiohSide('b')" class="mr-1 px-2 py-0.5 rounded bg-rose-600/45 hover:bg-rose-600/65 border border-rose-300/50 text-[9px] font-bold text-rose-100 shrink-0 cursor-pointer">Bリセット</button>
-                        ${renderYgCounters('b', yg.countersB, 'border-rose-400/35')}
+                        ${renderCountersGrid('b', yg.countersB, 'border-rose-400/35', 'resetYugiohSide')}
                     </div>
                 `;
                 els.subToolRow.classList.remove('hidden');
                 return;
             }
 
-            // 2. デュエマ（シールド大→下段カウンター→その下に水色ガラス）
+            els.lpPopover.classList.add('hidden');
+            lpPopoverTarget = null;
+
+            // 2. デュエマ
             if (title === 'dm') {
                 const d = state.tools.dm;
                 els.bandCenter.textContent = 'デュエマ';
@@ -1026,29 +1155,69 @@
                     <span class="text-xs font-bold text-rose-200 truncate">${state.nameB}</span>
                 `;
 
-                const renderDmCounters = (side, arr, borderClass) => arr.map((val, i) => `
-                    <div class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-950/75 border ${borderClass}">
-                        <button onclick="window.modDmCounter('${side}', ${i}, -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">-</button>
-                        <span class="w-3.5 text-center text-[10px] font-bold tabular-nums">${val}</span>
-                        <button onclick="window.modDmCounter('${side}', ${i}, 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[9px] leading-none flex items-center justify-center cursor-pointer">+</button>
-                    </div>
-                `).join('');
-
                 els.subToolBar.innerHTML = `
                     <div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-sky-950/70 border border-sky-400/40 backdrop-blur-md">
-                        ${renderDmCounters('a', d.countersA, 'border-sky-400/35')}
-                        <button onclick="window.resetDmCounters()" class="ml-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-500/60 text-[9px] font-bold text-slate-200 cursor-pointer">Cリセット</button>
+                        ${renderCountersGrid('a', d.countersA, 'border-sky-400/35', 'resetDmSideCounters')}
                     </div>
                     <div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-rose-950/70 border border-rose-400/40 backdrop-blur-md">
-                        ${renderDmCounters('b', d.countersB, 'border-rose-400/35')}
+                        ${renderCountersGrid('b', d.countersB, 'border-rose-400/35', 'resetDmSideCounters')}
                     </div>
                 `;
+
+                const renderManaPanel = (side, maxVal, availVal, borderClass, textClass) => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border ${borderClass} backdrop-blur-md">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-black ${textClass}">MAXマナ</span>
+                            <button onclick="window.modDmManaMax('${side}', -1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-sm font-black leading-none flex items-center justify-center cursor-pointer">-</button>
+                            <span class="text-xl font-black text-white tabular-nums w-6 text-center">${maxVal}</span>
+                            <button onclick="window.modDmManaMax('${side}', 1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-sm font-black leading-none flex items-center justify-center cursor-pointer">+</button>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-black text-emerald-300">使用可能</span>
+                            <button onclick="window.modDmManaAvail('${side}', -1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-sm font-black leading-none flex items-center justify-center cursor-pointer">-</button>
+                            <span class="text-xl font-black text-emerald-200 tabular-nums w-6 text-center">${availVal}</span>
+                            <button onclick="window.modDmManaAvail('${side}', 1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-sm font-black leading-none flex items-center justify-center cursor-pointer">+</button>
+                        </div>
+                    </div>
+                `;
+
+                els.dmManaRow.innerHTML = `
+                    ${renderManaPanel('a', d.manaMaxA, d.manaAvailA, 'border-sky-400/55', 'text-sky-300')}
+                    ${renderManaPanel('b', d.manaMaxB, d.manaAvailB, 'border-rose-400/55', 'text-rose-300')}
+                `;
+
                 els.subToolRow.classList.remove('hidden');
+                els.dmManaRow.classList.remove('hidden');
                 renderDmGlassRow(d.shieldA, d.shieldB);
                 return;
             }
 
-            // 3. デジカ
+            // 3. ポケカ（左右の端に大きめのサイドカウント・初期値6）
+            if (title === 'pokeca') {
+                const pk = state.tools.pokeca;
+                els.bandCenter.textContent = 'ポケカ';
+                els.bandA.innerHTML = `
+                    <div class="flex items-center gap-2 px-3.5 py-1 rounded-xl bg-slate-950/80 border border-sky-300/80 shadow shrink-0">
+                        <span class="text-xs font-black text-sky-300 tracking-wider">サイド</span>
+                        <button onclick="window.modPokecaSide('a', -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-base font-black leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-3xl font-black text-white tabular-nums w-8 text-center leading-none">${pk.sideA}</span>
+                        <button onclick="window.modPokecaSide('a', 1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-base font-black leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                    <span class="text-xs font-bold text-sky-200 truncate">${state.nameA}</span>
+                `;
+                els.bandB.innerHTML = `
+                    <span class="text-xs font-bold text-rose-200 truncate">${state.nameB}</span>
+                    <div class="flex items-center gap-2 px-3.5 py-1 rounded-xl bg-slate-950/80 border border-rose-300/80 shadow shrink-0">
+                        <span class="text-xs font-black text-rose-300 tracking-wider">サイド</span>
+                        <button onclick="window.modPokecaSide('b', -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-base font-black leading-none flex items-center justify-center cursor-pointer">-</button>
+                        <span class="text-3xl font-black text-white tabular-nums w-8 text-center leading-none">${pk.sideB}</span>
+                        <button onclick="window.modPokecaSide('b', 1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-base font-black leading-none flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                `;
+                return;
+            }
+
+            // 4. デジカ
             if (title === 'digimon') {
                 const dg = state.tools.digimon;
                 const zeroActive = dg.memory === 0 ? 'memory-active-zero' : 'bg-slate-950/80 text-amber-200 border-amber-300/60 hover:bg-amber-400/30';
@@ -1095,7 +1264,7 @@
                 return;
             }
 
-            // 4. ラブカ
+            // 5. ラブカ
             if (title === 'loveca') {
                 const lv = state.tools.loveca;
                 const isAFirst = state.firstPlayer === 'a';
@@ -1174,10 +1343,60 @@
                     </div>
                 `;
                 els.subToolRow.classList.remove('hidden');
+                return;
+            }
+
+            // 6. MTG（遊戯王と似たレイアウト・初期値20・増減プルダウンなし・20の下に+-1ボタン）
+            if (title === 'mtg') {
+                const mtg = state.tools.mtg;
+                els.bandCenter.textContent = 'MTG';
+                els.bandA.innerHTML = `
+                    <span class="text-xs font-bold text-sky-200 truncate">${state.nameA}</span>
+                    <div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border border-sky-400/65 shrink-0">
+                        <div class="flex items-baseline gap-1">
+                            <span class="text-[9px] font-bold text-sky-300">LIFE</span>
+                            <span class="text-xl font-black text-white tabular-nums leading-none">${mtg.lifeA}</span>
+                        </div>
+                        <div class="flex items-center gap-1 mt-0.5">
+                            <button onclick="window.modMtgLife('a', -1)" class="px-2 py-0.2 rounded bg-rose-600/40 hover:bg-rose-600/65 border border-rose-400/50 text-[10px] font-black text-rose-100 cursor-pointer">-1</button>
+                            <button onclick="window.modMtgLife('a', 1)" class="px-2 py-0.2 rounded bg-emerald-600/40 hover:bg-emerald-600/65 border border-emerald-400/50 text-[10px] font-black text-emerald-100 cursor-pointer">+1</button>
+                        </div>
+                    </div>
+                `;
+                els.bandB.innerHTML = `
+                    <div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border border-rose-400/65 shrink-0">
+                        <div class="flex items-baseline gap-1">
+                            <span class="text-[9px] font-bold text-rose-300">LIFE</span>
+                            <span class="text-xl font-black text-white tabular-nums leading-none">${mtg.lifeB}</span>
+                        </div>
+                        <div class="flex items-center gap-1 mt-0.5">
+                            <button onclick="window.modMtgLife('b', -1)" class="px-2 py-0.2 rounded bg-rose-600/40 hover:bg-rose-600/65 border border-rose-400/50 text-[10px] font-black text-rose-100 cursor-pointer">-1</button>
+                            <button onclick="window.modMtgLife('b', 1)" class="px-2 py-0.2 rounded bg-emerald-600/40 hover:bg-emerald-600/65 border border-emerald-400/50 text-[10px] font-black text-emerald-100 cursor-pointer">+1</button>
+                        </div>
+                    </div>
+                    <span class="text-xs font-bold text-rose-200 truncate">${state.nameB}</span>
+                `;
+
+                els.subToolBar.innerHTML = `
+                    <div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-sky-950/70 border border-sky-400/40 backdrop-blur-md">
+                        ${renderCountersGrid('a', mtg.countersA, 'border-sky-400/35', 'resetMtgSide')}
+                    </div>
+                    <div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-rose-950/70 border border-rose-400/40 backdrop-blur-md">
+                        ${renderCountersGrid('b', mtg.countersB, 'border-rose-400/35', 'resetMtgSide')}
+                    </div>
+                `;
+                els.subToolRow.classList.remove('hidden');
             }
         }
 
-        window.openLpPopover = (side) => {
+        // 遊戯王 LPポップオーバー
+        window.toggleLpPopover = (side) => {
+            const isOpen = !els.lpPopover.classList.contains('hidden');
+            if (isOpen && lpPopoverTarget === side) {
+                els.lpPopover.classList.add('hidden');
+                lpPopoverTarget = null;
+                return;
+            }
             lpPopoverTarget = side;
             els.lpPopoverTitle.textContent = `${side === 'a' ? state.nameA : state.nameB} のLP変更`;
             els.lpPopoverTitle.className = `text-[10px] font-bold ${side === 'a' ? 'text-sky-300' : 'text-rose-300'}`;
@@ -1195,52 +1414,87 @@
                 const before = state.tools.yugioh[key];
                 let lp = before;
                 if (op === 'add') lp += val;
-                if (op === 'sub') lp = Math.max(0, lp - val);
+                if (op === 'sub') lp = lp - val;
                 if (op === 'mul') lp *= val;
                 if (op === 'div') lp = Math.floor(lp / val);
                 state.tools.yugioh[key] = lp;
                 pushState();
                 addLog(`${lpPopoverTarget === 'a' ? state.nameA : state.nameB} LP: ${before} → <strong>${lp}</strong>`, lpPopoverTarget === 'a' ? 'text-sky-300' : 'text-rose-300');
+                if (lp <= 0) triggerVictory(lpPopoverTarget === 'a' ? 'b' : 'a');
             });
         });
 
-        els.lpPopoverClose.addEventListener('click', () => els.lpPopover.classList.add('hidden'));
+        els.lpPopoverClose.addEventListener('click', () => {
+            els.lpPopover.classList.add('hidden');
+            lpPopoverTarget = null;
+        });
 
-        window.modYugiohCounter = (side, i, d) => {
-            const k = side === 'a' ? 'countersA' : 'countersB';
-            state.tools.yugioh[k][i] = Math.max(0, state.tools.yugioh[k][i] + d);
+        window.modTitleCounter = (side, i, d) => {
+            const key = side === 'a' ? 'countersA' : 'countersB';
+            if (state.gameTitle === 'yugioh') state.tools.yugioh[key][i] = Math.max(0, state.tools.yugioh[key][i] + d);
+            else if (state.gameTitle === 'dm') state.tools.dm[key][i] = Math.max(0, state.tools.dm[key][i] + d);
+            else if (state.gameTitle === 'mtg') state.tools.mtg[key][i] = Math.max(0, state.tools.mtg[key][i] + d);
             pushState();
         };
         window.resetYugiohSide = (side) => {
-            if (side === 'a') {
-                state.tools.yugioh.countersA = [0, 0, 0, 0, 0];
-                addLog(`遊戯王：${state.nameA}のカウンターをリセットしました`, 'text-sky-300');
-            } else {
-                state.tools.yugioh.countersB = [0, 0, 0, 0, 0];
-                addLog(`遊戯王：${state.nameB}のカウンターをリセットしました`, 'text-rose-300');
-            }
+            state.tools.yugioh[side === 'a' ? 'countersA' : 'countersB'] = [0, 0, 0, 0, 0];
+            pushState();
+        };
+        window.resetDmSideCounters = (side) => {
+            state.tools.dm[side === 'a' ? 'countersA' : 'countersB'] = [0, 0, 0];
+            pushState();
+        };
+        window.resetMtgSide = (side) => {
+            state.tools.mtg[side === 'a' ? 'countersA' : 'countersB'] = [0, 0, 0, 0, 0];
             pushState();
         };
 
         window.modDmShield = (side, d) => {
             const key = side === 'a' ? 'shieldA' : 'shieldB';
-            state.tools.dm[key] = Math.max(0, state.tools.dm[key] + d);
+            const cur = state.tools.dm[key];
+            if (cur === 0 && d < 0) {
+                triggerVictory(side === 'a' ? 'b' : 'a');
+                return;
+            }
+            state.tools.dm[key] = Math.max(0, cur + d);
             pushState();
         };
-        window.modDmCounter = (side, i, d) => {
-            const k = side === 'a' ? 'countersA' : 'countersB';
-            state.tools.dm[k][i] = Math.max(0, state.tools.dm[k][i] + d);
+        window.modDmManaMax = (side, d) => {
+            const dm = state.tools.dm;
+            if (side === 'a') {
+                dm.manaMaxA = Math.max(0, dm.manaMaxA + d);
+                if (d > 0) dm.manaAvailA = Math.min(dm.manaMaxA, dm.manaAvailA + d);
+                else dm.manaAvailA = Math.min(dm.manaAvailA, dm.manaMaxA);
+            } else {
+                dm.manaMaxB = Math.max(0, dm.manaMaxB + d);
+                if (d > 0) dm.manaAvailB = Math.min(dm.manaMaxB, dm.manaAvailB + d);
+                else dm.manaAvailB = Math.min(dm.manaAvailB, dm.manaMaxB);
+            }
             pushState();
         };
-        window.resetDmCounters = () => {
-            state.tools.dm.countersA = [0, 0, 0];
-            state.tools.dm.countersB = [0, 0, 0];
+        window.modDmManaAvail = (side, d) => {
+            const dm = state.tools.dm;
+            if (side === 'a') dm.manaAvailA = Math.max(0, Math.min(dm.manaMaxA, dm.manaAvailA + d));
+            else dm.manaAvailB = Math.max(0, Math.min(dm.manaMaxB, dm.manaAvailB + d));
             pushState();
-            addLog('デュエマ：カウンターをリセットしました', 'text-slate-300');
+        };
+
+        window.modPokecaSide = (side, d) => {
+            const key = side === 'a' ? 'sideA' : 'sideB';
+            const next = Math.max(0, state.tools.pokeca[key] + d);
+            state.tools.pokeca[key] = next;
+            pushState();
+            if (next === 0) triggerVictory(side);
         };
 
         window.modDigimonSec = (side, d) => {
-            state.tools.digimon[side === 'a' ? 'secA' : 'secB'] = Math.max(0, state.tools.digimon[side === 'a' ? 'secA' : 'secB'] + d);
+            const key = side === 'a' ? 'secA' : 'secB';
+            const cur = state.tools.digimon[key];
+            if (cur === 0 && d < 0) {
+                triggerVictory(side === 'a' ? 'b' : 'a');
+                return;
+            }
+            state.tools.digimon[key] = Math.max(0, cur + d);
             pushState();
         };
         window.setDigimonMemory = (val) => {
@@ -1256,6 +1510,7 @@
             const k = side === 'a' ? 'notesA' : 'notesB';
             state.tools.loveca[k][i] = !state.tools.loveca[k][i];
             pushState();
+            if (state.tools.loveca[k].every(Boolean)) triggerVictory(side);
         };
         window.modLovecaHeart = (side, i, d) => {
             const k = side === 'a' ? 'heartsA' : 'heartsB';
@@ -1279,24 +1534,29 @@
             if (side === 'a') {
                 state.tools.loveca.heartsA = [0, 0, 0, 0, 0, 0];
                 state.tools.loveca.cyalumeA = 0;
-                addLog(`ラブカ：${state.nameA}のカウンターをリセットしました`, 'text-sky-300');
             } else {
                 state.tools.loveca.heartsB = [0, 0, 0, 0, 0, 0];
                 state.tools.loveca.cyalumeB = 0;
-                addLog(`ラブカ：${state.nameB}のカウンターをリセットしました`, 'text-rose-300');
             }
             pushState();
         };
         window.resetLovecaReq = () => {
             state.tools.loveca.reqHearts = [0, 0, 0, 0, 0, 0, 0];
             pushState();
-            addLog('ラブカ：必要数をリセットしました', 'text-amber-300');
         };
         window.toggleFirstOrder = () => {
             state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
             state.currentTurn = state.firstPlayer;
             pushState();
             showToast(`先攻を ${state.firstPlayer === 'a' ? state.nameA : state.nameB} に切り替えました`);
+        };
+
+        window.modMtgLife = (side, d) => {
+            const key = side === 'a' ? 'lifeA' : 'lifeB';
+            const next = state.tools.mtg[key] + d;
+            state.tools.mtg[key] = next;
+            pushState();
+            if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a');
         };
 
         function getDiceSvg(val) {
@@ -1319,14 +1579,35 @@
                 const winner = isA ? state.nameA : state.nameB;
                 showOverlay('先攻・後攻決定', `<div class="animate-coin w-20 h-20 rounded-full bg-gradient-to-br ${isA?'from-sky-400 to-indigo-600':'from-rose-400 to-red-600'} border-4 border-white/60 flex items-center justify-center"><span class="text-xl font-black text-white">先攻</span></div>`, `${winner} が先攻！`);
                 addLog(`先後自動決定 → <strong>${winner}</strong> が先攻`, 'text-amber-300');
+            } else if (act.type === 'match_start') {
+                showBannerOverlay('対戦開始！', 'start');
+                addLog('⚔️ <strong>対戦開始！</strong>', 'text-sky-300 font-bold');
+            } else if (act.type === 'victory') {
+                const winnerName = act.winner === 'a' ? state.nameA : state.nameB;
+                showBannerOverlay(`${winnerName}の勝利`, act.winner === 'a' ? 'win-a' : 'win-b');
             }
         }
 
         function switchTurn() {
             state.currentTurn = state.currentTurn === 'a' ? 'b' : 'a';
+            state.tools.dm.manaAvailA = state.tools.dm.manaMaxA;
+            state.tools.dm.manaAvailB = state.tools.dm.manaMaxB;
             pushState();
             addLog(`手番移動 → <strong>${state.currentTurn === 'a' ? state.nameA : state.nameB}</strong>`, state.currentTurn === 'a' ? 'text-sky-300' : 'text-rose-300');
         }
+
+        els.btnStartMatch.addEventListener('click', () => {
+            state.tools = createInitialTools();
+            state.currentTurn = state.firstPlayer;
+            victoryTriggered = false;
+            prevShieldA = state.tools.dm.shieldA;
+            prevShieldB = state.tools.dm.shieldB;
+            state.lastAction = { id: Date.now() + Math.random(), type: 'match_start' };
+            lastSeenActionId = state.lastAction.id;
+            showBannerOverlay('対戦開始！', 'start');
+            addLog('⚔️ <strong>対戦開始！</strong>', 'text-sky-300 font-bold');
+            pushState();
+        });
 
         els.btnSwitchTurn.addEventListener('click', switchTurn);
         els.btnAutoOrder.addEventListener('click', () => {
@@ -1355,6 +1636,7 @@
         });
         els.btnResetAll.addEventListener('click', () => {
             state.tools = createInitialTools();
+            victoryTriggered = false;
             prevShieldA = state.tools.dm.shieldA;
             prevShieldB = state.tools.dm.shieldB;
             pushState();
@@ -1378,6 +1660,7 @@
         });
         els.gameTitleSelect.addEventListener('change', (e) => {
             state.gameTitle = e.target.value;
+            victoryTriggered = false;
             pushState();
             addLog(`タイトル切替 → <strong>${e.target.options[e.target.selectedIndex].text}</strong>`, 'text-slate-200');
         });
@@ -1395,6 +1678,7 @@
             } else if (e.code === 'Escape') {
                 closeOverlay();
                 els.lpPopover.classList.add('hidden');
+                lpPopoverTarget = null;
             } else if (state.gameTitle === 'dm' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
                 e.preventDefault();
                 window.modDmShield(myRole, e.code === 'ArrowUp' ? 1 : -1);
