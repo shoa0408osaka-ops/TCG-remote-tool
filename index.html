@@ -84,14 +84,14 @@
         }
         .animate-coin { animation: coin-flip 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 
-        /* 対戦開始 / 勝利 オーバーレイ演出（約1秒でフェードアウト） */
+        /* 対戦開始 / 手番 / 勝利 / フェイズ オーバーレイ演出（約1秒でフェードアウト） */
         @keyframes banner-pop-fade {
             0% {
                 opacity: 0;
                 transform: scale(0.72) skewX(-6deg);
                 letter-spacing: 0.28em;
             }
-            22% {
+            20% {
                 opacity: 1;
                 transform: scale(1.06) skewX(-4deg);
                 letter-spacing: 0.08em;
@@ -108,25 +108,31 @@
             }
         }
         .animate-banner-overlay {
-            animation: banner-pop-fade 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: banner-pop-fade 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .banner-text-start {
             background: linear-gradient(180deg, #ffffff 0%, #7dd3fc 48%, #38bdf8 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            filter: drop-shadow(0 0 26px rgba(56, 189, 248, 0.85)) drop-shadow(0 6px 14px rgba(2, 6, 23, 0.95));
+            filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.9)) drop-shadow(0 8px 18px rgba(2, 6, 23, 0.98));
+        }
+        .banner-text-phase {
+            background: linear-gradient(180deg, #f8fafc 0%, #c4b5fd 52%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 24px rgba(129, 140, 248, 0.85)) drop-shadow(0 6px 16px rgba(2, 6, 23, 0.98));
         }
         .banner-text-win-a {
             background: linear-gradient(180deg, #fef08a 0%, #38bdf8 55%, #0284c7 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.9)) drop-shadow(0 6px 16px rgba(2, 6, 23, 0.95));
+            filter: drop-shadow(0 0 32px rgba(56, 189, 248, 0.95)) drop-shadow(0 8px 18px rgba(2, 6, 23, 0.98));
         }
         .banner-text-win-b {
             background: linear-gradient(180deg, #fef08a 0%, #fb7185 55%, #e11d48 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            filter: drop-shadow(0 0 28px rgba(251, 113, 133, 0.9)) drop-shadow(0 6px 16px rgba(2, 6, 23, 0.95));
+            filter: drop-shadow(0 0 32px rgba(251, 113, 133, 0.95)) drop-shadow(0 8px 18px rgba(2, 6, 23, 0.98));
         }
 
         /* デュエマ：カウンター行の下に置く水色ガラスシールド */
@@ -242,7 +248,7 @@
     <!-- メインエリア (左側 80%) -->
     <main id="main-stage" class="relative w-[80%] h-full bg-slate-925 overflow-hidden flex items-center justify-center transition-all duration-300 turn-glow-a">
 
-        <video id="opponent-video-main" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+        <video id="opponent-video-main" autoplay playsinline class="hidden w-full h-full object-contain bg-slate-950"></video>
 
         <div id="opponent-placeholder-main" class="w-full h-full playmat-grid flex flex-col items-center justify-center relative select-none">
             <div class="w-[82%] h-[70%] border border-dashed border-slate-700/60 rounded-2xl flex flex-col justify-between p-6 mt-14 relative">
@@ -267,11 +273,11 @@
             </div>
         </div>
 
-        <!-- 上部オーバーレイ帯（3カラム固定：青帯｜中央バッジ｜赤帯） -->
+        <!-- 上部オーバーレイ帯（3カラム固定：青帯｜中央タイトル（クリックでメモ）｜赤帯） -->
         <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
             <div id="top-band-shell" class="w-full min-h-[48px] grid grid-cols-[1fr_auto_1fr] items-stretch border-b border-white/15 pointer-events-auto shadow-sm">
                 <div id="band-a" class="flex items-center justify-between gap-2 px-3 py-1" style="background: rgba(2, 132, 199, 0.28);"></div>
-                <div id="band-center" class="flex items-center justify-center px-2.5 py-1 border-x border-white/15 bg-slate-950/75 text-[10px] font-bold tracking-widest text-white/90 whitespace-nowrap"></div>
+                <button id="band-center" type="button" title="クリックで初期手札・マリガンメモを表示" class="flex items-center justify-center px-3 py-1 border-x border-white/15 bg-slate-950/80 hover:bg-slate-900 text-[11px] font-black tracking-widest text-amber-200 whitespace-nowrap cursor-pointer transition"></button>
                 <div id="band-b" class="flex items-center justify-between gap-2 px-3 py-1" style="background: rgba(225, 29, 72, 0.28);"></div>
             </div>
 
@@ -281,11 +287,25 @@
                 <div id="dm-mana-row" class="hidden pointer-events-auto w-full grid grid-cols-2 gap-2"></div>
             </div>
 
+            <!-- フェイズバー（カウンター列の下に左からフェイズの流れを表記・クリック移動可） -->
+            <div id="phase-strip-row" class="hidden w-full px-2 mt-1 pointer-events-auto">
+                <div id="phase-strip" class="w-full flex items-center justify-center gap-1 flex-wrap px-2 py-1 rounded-xl bg-slate-950/85 border border-white/15 backdrop-blur-md"></div>
+            </div>
+
             <!-- デュエマ用：カウンター行の下に置く水色ガラスシールド -->
             <div id="dm-glass-row" class="hidden w-full flex items-center justify-between px-3 pointer-events-none mt-1.5">
                 <div id="dm-glass-left" class="flex items-center gap-1.5 flex-wrap"></div>
                 <div id="dm-glass-right" class="flex items-center gap-1.5 flex-wrap justify-end"></div>
             </div>
+        </div>
+
+        <!-- タイトルメモ ポップオーバー -->
+        <div id="title-memo-popover" class="hidden absolute top-[62px] left-1/2 -translate-x-1/2 z-40 w-[420px] max-w-[90vw] p-3.5 rounded-2xl bg-slate-900/95 border border-amber-400/50 backdrop-blur-md shadow-2xl">
+            <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-700/80">
+                <span id="memo-title" class="text-xs font-black text-amber-300 tracking-wider">タイトルメモ</span>
+                <button id="memo-close" type="button" class="text-slate-400 hover:text-white text-sm leading-none px-1 cursor-pointer">×</button>
+            </div>
+            <p id="memo-body" class="text-xs text-slate-100 leading-relaxed whitespace-pre-line"></p>
         </div>
 
         <!-- 左下：手番バッジ＆先攻後攻ステータス -->
@@ -305,7 +325,7 @@
         <div class="absolute bottom-3 right-3 z-20 pointer-events-none">
             <div class="px-2.5 py-1 rounded-lg bg-slate-900/65 border border-slate-700/50 backdrop-blur-md text-[10px] text-slate-300 flex items-center gap-1.5">
                 <kbd class="px-1 rounded bg-slate-800 border border-slate-600 text-slate-100 font-mono text-[9px] font-bold">Space</kbd>
-                <span>手番</span>
+                <span id="shortcut-space-desc">手番</span>
                 <span id="shortcut-extra" class="text-slate-400"></span>
             </div>
         </div>
@@ -326,55 +346,40 @@
             </div>
         </div>
 
-        <!-- 対戦開始 / 勝利 オーバーレイ（ポップアップ枠なし・約1秒でフェードアウト） -->
-        <div id="banner-overlay" class="hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
-            <div id="banner-text" class="text-5xl md:text-6xl font-black tracking-wider px-8 py-4 rounded-2xl border-y-2 border-white/30 bg-slate-950/45 backdrop-blur-[2px]"></div>
+        <!-- 対戦開始 / 手番 / 勝利 / フェイズ オーバーレイ（約1秒でフェードアウト・一回り大きく） -->
+        <div id="banner-overlay" class="hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center px-6">
+            <div id="banner-text" class="text-6xl md:text-7xl font-black tracking-wider px-10 py-5 rounded-3xl border-y-2 border-white/35 bg-slate-950/50 backdrop-blur-[2px] text-center"></div>
         </div>
 
         <!-- 中央オーバーレイ（ダイス・コイントス・先後決定） -->
         <div id="animation-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center cursor-pointer" title="クリックで閉じる">
-            <div class="flex flex-col items-center justify-center gap-3 p-7 rounded-3xl bg-slate-900/90 border border-slate-600/80 shadow-2xl min-w-[240px]">
-                <span id="anim-title" class="text-[11px] font-bold tracking-widest uppercase text-slate-400">RESULT</span>
-                <div id="anim-visual" class="w-28 h-28 flex items-center justify-center"></div>
-                <div id="anim-result-text" class="text-xl font-black text-white tracking-wide"></div>
-                <span class="text-[10px] text-slate-400">クリックまたは数秒で閉じます</span>
+            <div class="flex flex-col items-center justify-center gap-3 p-8 rounded-3xl bg-slate-900/90 border border-slate-600/80 shadow-2xl min-w-[260px]">
+                <span id="anim-title" class="text-xs font-bold tracking-widest uppercase text-slate-400">RESULT</span>
+                <div id="anim-visual" class="w-32 h-32 flex items-center justify-center"></div>
+                <div id="anim-result-text" class="text-3xl font-black text-white tracking-wide"></div>
+                <span class="text-[11px] text-slate-400">クリックまたは数秒で閉じます</span>
             </div>
         </div>
     </main>
 
     <!-- 右サイドバー (右側 20%) -->
-    <aside class="w-[20%] min-w-[225px] max-w-[320px] h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between p-2 gap-2 overflow-hidden">
+    <aside class="w-[20%] min-w-[235px] max-w-[330px] h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between p-2 gap-2 overflow-hidden">
 
-        <div class="flex flex-col gap-1.5 shrink-0">
-            <div id="mini-box-a" class="relative w-full h-[9.5vh] min-h-[64px] rounded-lg overflow-hidden bg-slate-950 border-2 border-sky-500/80 shadow">
-                <video id="video-mini-a" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
-                <div id="placeholder-mini-a" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
-                    <span class="text-[9px] font-medium">カメラ待機中</span>
+        <!-- 右上：自分の画面のみを表示（切れずに映るよう調整） -->
+        <div class="shrink-0">
+            <div id="self-cam-box" class="relative w-full h-[18vh] min-h-[120px] max-h-[180px] rounded-lg overflow-hidden bg-slate-950 border-2 border-sky-500/80 shadow flex items-center justify-center">
+                <video id="video-self" autoplay playsinline muted class="hidden w-full h-full object-contain bg-slate-950 mirror-video"></video>
+                <div id="placeholder-self" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
+                    <span class="text-[10px] font-medium">自分のカメラ待機中</span>
                 </div>
-                <div class="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-sky-950/85 border border-sky-500/40 text-[9px] font-bold text-sky-200 flex items-center gap-1 max-w-[68%] truncate">
-                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span>
-                    <span id="mini-name-a" class="truncate">プレイヤーA</span>
+                <div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-slate-950/85 border border-white/15 text-[9px] font-bold text-white flex items-center gap-1.5 max-w-[68%] truncate">
+                    <span id="self-role-dot" class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span>
+                    <span id="self-cam-name" class="truncate">プレイヤーA</span>
                 </div>
-                <span id="mini-order-a" class="absolute top-1 right-1 px-1 py-0.2 rounded bg-amber-500/25 border border-amber-400/50 text-[8px] font-bold text-amber-300">先攻</span>
-                <div id="controls-mini-a" class="hidden absolute bottom-1 right-1 flex gap-1">
-                    <button id="btn-cam-a" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">カメラON</button>
-                    <button id="btn-mic-a" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">🎤</button>
-                </div>
-            </div>
-
-            <div id="mini-box-b" class="relative w-full h-[9.5vh] min-h-[64px] rounded-lg overflow-hidden bg-slate-950 border-2 border-rose-500/80 shadow">
-                <video id="video-mini-b" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
-                <div id="placeholder-mini-b" class="w-full h-full flex flex-col items-center justify-center text-slate-500 playmat-grid">
-                    <span class="text-[9px] font-medium">カメラ待機中</span>
-                </div>
-                <div class="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-rose-950/85 border border-rose-500/40 text-[9px] font-bold text-rose-200 flex items-center gap-1 max-w-[68%] truncate">
-                    <span class="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"></span>
-                    <span id="mini-name-b" class="truncate">プレイヤーB</span>
-                </div>
-                <span id="mini-order-b" class="absolute top-1 right-1 px-1 py-0.2 rounded bg-slate-800/90 text-[8px] font-bold text-slate-300">後攻</span>
-                <div id="controls-mini-b" class="hidden absolute bottom-1 right-1 flex gap-1">
-                    <button id="btn-cam-b" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">カメラON</button>
-                    <button id="btn-mic-b" class="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[8px] font-bold text-white cursor-pointer">🎤</button>
+                <span id="self-cam-order" class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/50 text-[8px] font-bold text-amber-300">先攻</span>
+                <div class="absolute bottom-1.5 right-1.5 flex gap-1">
+                    <button id="btn-cam-self" type="button" class="px-2 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">カメラON</button>
+                    <button id="btn-mic-self" type="button" class="px-1.5 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">🎤</button>
                 </div>
             </div>
         </div>
@@ -415,6 +420,11 @@
                     対戦開始
                 </button>
 
+                <div class="flex items-center gap-1.5 px-0.5">
+                    <button id="btn-toggle-se" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-emerald-300 cursor-pointer shrink-0">SE: ON</button>
+                    <input id="se-volume-slider" type="range" min="0" max="1" step="0.05" value="0.5" class="flex-1 h-1 accent-sky-400 cursor-pointer" title="SE音量" />
+                </div>
+
                 <div class="grid grid-cols-2 gap-1">
                     <button id="btn-auto-order" class="py-1.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 text-[10px] font-bold cursor-pointer transition">先後自動決定</button>
                     <button id="btn-manual-order" class="py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-semibold cursor-pointer transition">先後手動切替</button>
@@ -422,7 +432,6 @@
 
                 <button id="btn-switch-turn" class="w-full py-1.5 rounded bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white text-[11px] font-bold shadow transition flex items-center justify-center gap-1 cursor-pointer">
                     <span>手番を移動</span>
-                    <kbd class="px-1 rounded bg-sky-800/80 text-[8px] font-mono">Space</kbd>
                 </button>
 
                 <div class="grid grid-cols-2 gap-1">
@@ -489,6 +498,41 @@
             }
         }
 
+        const PHASES = {
+            yugioh: [
+                'ドローフェイズ',
+                'スタンバイフェイズ',
+                'メインフェイズ',
+                'バトルフェイズ',
+                'メインフェイズ２',
+                'エンドフェイズ'
+            ],
+            loveca: [
+                '先攻メインフェイズ',
+                '後攻メインフェイズ',
+                '先攻ライブフェイズ',
+                '後攻ライブフェイズ'
+            ],
+            mtg: [
+                'アンタップ・ステップ',
+                'アップキープ・ステップ',
+                'ドロー・ステップ',
+                'メインフェイズ',
+                'バトルフェイズ',
+                'メインフェイズ２',
+                'エンドフェイズ'
+            ]
+        };
+
+        const TITLE_MEMOS = {
+            yugioh: { title: '遊戯王 メモ', body: '初期手札５枚\n先攻ドロー・マリガンなし' },
+            dm:     { title: 'デュエマ メモ', body: '初期手札５枚\n先攻ドロー・マリガンなし' },
+            pokeca: { title: 'ポケカ メモ', body: '初期手札７枚\n先攻ドローあり、手札にたねポケモンがない場合すべて戻して引き直し' },
+            digimon:{ title: 'デジカ メモ', body: '初期手札５枚\n先攻ドローなし\nマリガンあり（すべて戻してシャッフルし引き直し）' },
+            loveca: { title: 'ラブカ メモ', body: '初期手札６枚\n先攻ドローあり\nマリガンあり（任意の枚数山下において引き直し、その後シャッフル）' },
+            mtg:    { title: 'MTG メモ', body: '初期手札７枚\n先攻ドローなし\nマリガンあり（すべて戻してシャッフルし引き直し、マリガンした回数分手札をデッキの下におく）' }
+        };
+
         const HEART_COLORS = [
             { id: 'pink',   label: 'ピンク', hex: '#ec4899' },
             { id: 'green',  label: '緑',     hex: '#22c55e' },
@@ -504,6 +548,7 @@
                 lpB: 8000,
                 countersA: [0, 0, 0, 0, 0],
                 countersB: [0, 0, 0, 0, 0],
+                phaseIndex: 0,
             },
             dm: {
                 shieldA: 5,
@@ -529,12 +574,14 @@
                 cyalumeB: 0,
                 reqHearts: [0, 0, 0, 0, 0, 0, 0],
                 compareTarget: 'a',
+                phaseIndex: 0,
             },
             mtg: {
                 lifeA: 20,
                 lifeB: 20,
                 countersA: [0, 0, 0, 0, 0],
                 countersB: [0, 0, 0, 0, 0],
+                phaseIndex: 0,
             }
         });
 
@@ -556,12 +603,18 @@
         let lastSeenActionId = null;
         let overlayTimer = null;
         let bannerTimer = null;
+        let bannerChainTimer = null;
         let lpPopoverTarget = null;
         let prevShieldA = 5;
         let prevShieldB = 5;
         let victoryTriggered = false;
         let peerDisconnectLogged = false;
         let remoteStreamConnected = false;
+
+        // SE (Web Audio API)
+        let audioCtx = null;
+        let isSeEnabled = true;
+        let seVolume = 0.5;
 
         let peer = null;
         let selfStream = null;
@@ -586,9 +639,16 @@
             subToolRow: document.getElementById('sub-tool-row'),
             subToolBar: document.getElementById('sub-tool-bar'),
             dmManaRow: document.getElementById('dm-mana-row'),
+            phaseStripRow: document.getElementById('phase-strip-row'),
+            phaseStrip: document.getElementById('phase-strip'),
             dmGlassRow: document.getElementById('dm-glass-row'),
             dmGlassLeft: document.getElementById('dm-glass-left'),
             dmGlassRight: document.getElementById('dm-glass-right'),
+
+            memoPopover: document.getElementById('title-memo-popover'),
+            memoTitle: document.getElementById('memo-title'),
+            memoBody: document.getElementById('memo-body'),
+            memoClose: document.getElementById('memo-close'),
 
             turnBadge: document.getElementById('turn-badge'),
             turnDot: document.getElementById('turn-dot'),
@@ -597,23 +657,17 @@
             badgeNameB: document.getElementById('badge-name-b'),
             badgeOrderA: document.getElementById('badge-order-a'),
             badgeOrderB: document.getElementById('badge-order-b'),
+            shortcutSpaceDesc: document.getElementById('shortcut-space-desc'),
             shortcutExtra: document.getElementById('shortcut-extra'),
 
-            videoMiniA: document.getElementById('video-mini-a'),
-            placeholderMiniA: document.getElementById('placeholder-mini-a'),
-            miniNameA: document.getElementById('mini-name-a'),
-            miniOrderA: document.getElementById('mini-order-a'),
-            controlsMiniA: document.getElementById('controls-mini-a'),
-            btnCamA: document.getElementById('btn-cam-a'),
-            btnMicA: document.getElementById('btn-mic-a'),
-
-            videoMiniB: document.getElementById('video-mini-b'),
-            placeholderMiniB: document.getElementById('placeholder-mini-b'),
-            miniNameB: document.getElementById('mini-name-b'),
-            miniOrderB: document.getElementById('mini-order-b'),
-            controlsMiniB: document.getElementById('controls-mini-b'),
-            btnCamB: document.getElementById('btn-cam-b'),
-            btnMicB: document.getElementById('btn-mic-b'),
+            selfCamBox: document.getElementById('self-cam-box'),
+            videoSelf: document.getElementById('video-self'),
+            placeholderSelf: document.getElementById('placeholder-self'),
+            selfRoleDot: document.getElementById('self-role-dot'),
+            selfCamName: document.getElementById('self-cam-name'),
+            selfCamOrder: document.getElementById('self-cam-order'),
+            btnCamSelf: document.getElementById('btn-cam-self'),
+            btnMicSelf: document.getElementById('btn-mic-self'),
 
             roomIdDisplay: document.getElementById('room-id-display'),
             syncStatusBadge: document.getElementById('sync-status-badge'),
@@ -624,6 +678,8 @@
             gameTitleSelect: document.getElementById('game-title-select'),
 
             btnStartMatch: document.getElementById('btn-start-match'),
+            btnToggleSe: document.getElementById('btn-toggle-se'),
+            seVolumeSlider: document.getElementById('se-volume-slider'),
             btnAutoOrder: document.getElementById('btn-auto-order'),
             btnManualOrder: document.getElementById('btn-manual-order'),
             btnSwitchTurn: document.getElementById('btn-switch-turn'),
@@ -647,6 +703,61 @@
             btnClearLog: document.getElementById('btn-clear-log'),
             toast: document.getElementById('toast')
         };
+
+        // ===== SE (Web Audio API) =====
+        async function ensureAudioCtx() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) audioCtx = new AudioCtx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                try { await audioCtx.resume(); } catch {}
+            }
+            return audioCtx;
+        }
+
+        async function playTone(freq, startOffset, duration, type = 'triangle', volMul = 1.0) {
+            const ctx = await ensureAudioCtx();
+            if (!ctx || !isSeEnabled || seVolume <= 0) return;
+            const now = ctx.currentTime + startOffset;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(seVolume * volMul, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        }
+
+        function playStartSE() {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                playTone(f, i * 0.065, 0.28, 'sawtooth', 0.45);
+                playTone(f * 0.5, i * 0.065, 0.22, 'triangle', 0.35);
+            });
+            playTone(1567.98, 0.26, 0.35, 'sine', 0.3);
+        }
+
+        function playTurnSE() {
+            playTone(587.33, 0.0, 0.12, 'triangle', 0.55);
+            playTone(880.0, 0.09, 0.18, 'sine', 0.45);
+        }
+
+        function playPhaseSE() {
+            playTone(783.99, 0.0, 0.09, 'sine', 0.35);
+        }
+
+        function playVictorySE() {
+            playTone(523.25, 0.00, 0.14, 'triangle', 0.65);
+            playTone(523.25, 0.14, 0.14, 'triangle', 0.65);
+            playTone(659.25, 0.28, 0.16, 'triangle', 0.75);
+            [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+                playTone(f, 0.46, 0.75, 'triangle', 0.48);
+            });
+        }
 
         function showToast(msg) {
             els.toast.textContent = msg;
@@ -679,21 +790,42 @@
             els.syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`;
         }
 
-        function showBannerOverlay(text, mode = 'start') {
+        function showBannerOverlay(text, mode = 'start', withSe = true) {
             if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
+            if (withSe) {
+                if (mode === 'start') playStartSE();
+                else if (mode === 'turn-a' || mode === 'turn-b') playTurnSE();
+                else if (mode === 'phase') playPhaseSE();
+                else if (mode === 'win-a' || mode === 'win-b') playVictorySE();
+            }
+
             els.bannerOverlay.classList.remove('hidden');
-            els.bannerText.className = 'text-5xl md:text-6xl font-black tracking-wider px-8 py-4 rounded-2xl border-y-2 border-white/30 bg-slate-950/45 backdrop-blur-[2px] animate-banner-overlay ';
+            els.bannerText.classList.remove('animate-banner-overlay');
+            els.bannerText.className = 'text-6xl md:text-7xl font-black tracking-wider px-10 py-5 rounded-3xl border-y-2 border-white/35 bg-slate-950/50 backdrop-blur-[2px] text-center ';
             if (mode === 'win-a') els.bannerText.className += 'banner-text-win-a';
             else if (mode === 'win-b') els.bannerText.className += 'banner-text-win-b';
+            else if (mode === 'phase') els.bannerText.className += 'banner-text-phase';
             else els.bannerText.className += 'banner-text-start';
             els.bannerText.textContent = text;
 
-            // アニメーション再発火用リフロー
             void els.bannerText.offsetWidth;
+            els.bannerText.classList.add('animate-banner-overlay');
+
             bannerTimer = setTimeout(() => {
                 els.bannerOverlay.classList.add('hidden');
                 els.bannerText.classList.remove('animate-banner-overlay');
-            }, 1150);
+            }, 1050);
+        }
+
+        function showTurnThenPhase(turnSide, phaseText) {
+            if (bannerChainTimer) { clearTimeout(bannerChainTimer); bannerChainTimer = null; }
+            const turnName = turnSide === 'a' ? state.nameA : state.nameB;
+            showBannerOverlay(`${turnName}のターン`, turnSide === 'a' ? 'turn-a' : 'turn-b', true);
+            if (phaseText) {
+                bannerChainTimer = setTimeout(() => {
+                    showBannerOverlay(phaseText, 'phase', false);
+                }, 980);
+            }
         }
 
         function triggerVictory(winnerSide) {
@@ -703,7 +835,7 @@
             const act = { id: Date.now() + Math.random(), type: 'victory', winner: winnerSide };
             state.lastAction = act;
             lastSeenActionId = act.id;
-            showBannerOverlay(`${winnerName}の勝利`, winnerSide === 'a' ? 'win-a' : 'win-b');
+            showBannerOverlay(`${winnerName}の勝利`, winnerSide === 'a' ? 'win-a' : 'win-b', true);
             addLog(`🏆 <strong>${winnerName}の勝利</strong>`, winnerSide === 'a' ? 'text-sky-300 font-bold' : 'text-rose-300 font-bold');
             pushState();
         }
@@ -737,6 +869,7 @@
                     ...(rawTools.yugioh || {}),
                     countersA: Array.isArray(rawTools.yugioh?.countersA) ? rawTools.yugioh.countersA.slice(0, 5).concat([0,0,0,0,0]).slice(0, 5) : base.yugioh.countersA,
                     countersB: Array.isArray(rawTools.yugioh?.countersB) ? rawTools.yugioh.countersB.slice(0, 5).concat([0,0,0,0,0]).slice(0, 5) : base.yugioh.countersB,
+                    phaseIndex: Number(rawTools.yugioh?.phaseIndex ?? 0),
                 },
                 dm: {
                     ...base.dm,
@@ -748,10 +881,7 @@
                     countersA: Array.isArray(rawTools.dm?.countersA) ? rawTools.dm.countersA.slice(0, 3).concat([0,0,0]).slice(0, 3) : base.dm.countersA,
                     countersB: Array.isArray(rawTools.dm?.countersB) ? rawTools.dm.countersB.slice(0, 3).concat([0,0,0]).slice(0, 3) : base.dm.countersB,
                 },
-                pokeca: {
-                    ...base.pokeca,
-                    ...(rawTools.pokeca || {}),
-                },
+                pokeca: { ...base.pokeca, ...(rawTools.pokeca || {}) },
                 digimon: { ...base.digimon, ...(rawTools.digimon || {}) },
                 loveca: {
                     ...base.loveca,
@@ -761,12 +891,14 @@
                     heartsA: Array.isArray(rawTools.loveca?.heartsA) ? rawTools.loveca.heartsA : base.loveca.heartsA,
                     heartsB: Array.isArray(rawTools.loveca?.heartsB) ? rawTools.loveca.heartsB : base.loveca.heartsB,
                     reqHearts: Array.isArray(rawTools.loveca?.reqHearts) ? rawTools.loveca.reqHearts : base.loveca.reqHearts,
+                    phaseIndex: Number(rawTools.loveca?.phaseIndex ?? 0),
                 },
                 mtg: {
                     ...base.mtg,
                     ...(rawTools.mtg || {}),
                     countersA: Array.isArray(rawTools.mtg?.countersA) ? rawTools.mtg.countersA.slice(0, 5).concat([0,0,0,0,0]).slice(0, 5) : base.mtg.countersA,
                     countersB: Array.isArray(rawTools.mtg?.countersB) ? rawTools.mtg.countersB.slice(0, 5).concat([0,0,0,0,0]).slice(0, 5) : base.mtg.countersB,
+                    phaseIndex: Number(rawTools.mtg?.phaseIndex ?? 0),
                 }
             };
         }
@@ -790,15 +922,9 @@
             els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole === 'a' ? 'A' : 'B'}）`;
             els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
 
-            if (myRole === 'a') {
-                els.controlsMiniA.classList.remove('hidden');
-                els.controlsMiniB.classList.add('hidden');
-                els.videoMiniA.classList.add('mirror-video');
-            } else {
-                els.controlsMiniB.classList.remove('hidden');
-                els.controlsMiniA.classList.add('hidden');
-                els.videoMiniB.classList.add('mirror-video');
-            }
+            els.selfCamBox.className = `relative w-full h-[18vh] min-h-[120px] max-h-[180px] rounded-lg overflow-hidden bg-slate-950 border-2 shadow flex items-center justify-center ${myRole === 'a' ? 'border-sky-500/80' : 'border-rose-500/80'}`;
+            els.selfRoleDot.className = `w-1.5 h-1.5 rounded-full shrink-0 ${myRole === 'a' ? 'bg-sky-400' : 'bg-rose-400'}`;
+
             prevShieldA = state.tools.dm.shieldA;
             prevShieldB = state.tools.dm.shieldB;
             renderAll();
@@ -830,6 +956,7 @@
         }
 
         els.btnCreateRoom.addEventListener('click', async () => {
+            await ensureAudioCtx();
             els.modalStatus.textContent = 'ルームを作成中...';
             myRole = 'a';
             roomId = generateRoomId();
@@ -852,6 +979,7 @@
         });
 
         els.btnJoinRoom.addEventListener('click', async () => {
+            await ensureAudioCtx();
             const inputId = els.joinRoomInput.value.trim().toUpperCase();
             if (!inputId) {
                 els.modalStatus.textContent = 'ルームIDを入力してください。';
@@ -882,7 +1010,8 @@
             addLog(`ルーム <strong>${roomId}</strong> に参加しました（プレイヤーB）`, 'text-rose-300');
         });
 
-        els.btnLocalMode.addEventListener('click', () => {
+        els.btnLocalMode.addEventListener('click', async () => {
+            await ensureAudioCtx();
             myRole = 'a';
             roomId = 'LOCAL';
             isOnline = false;
@@ -927,11 +1056,6 @@
                 els.opponentVideoMain.srcObject = remoteStream;
                 els.opponentVideoMain.classList.remove('hidden');
                 els.opponentPlaceholderMain.classList.add('hidden');
-                const oppVideo = myRole === 'a' ? els.videoMiniB : els.videoMiniA;
-                const oppPlaceholder = myRole === 'a' ? els.placeholderMiniB : els.placeholderMiniA;
-                oppVideo.srcObject = remoteStream;
-                oppVideo.classList.remove('hidden');
-                oppPlaceholder.classList.add('hidden');
                 addLog('対戦相手の映像に接続しました', 'text-emerald-300');
             });
             call.on('close', () => {
@@ -960,26 +1084,23 @@
         }
 
         async function toggleSelfCamera() {
-            const videoEl = myRole === 'a' ? els.videoMiniA : els.videoMiniB;
-            const placeholderEl = myRole === 'a' ? els.placeholderMiniA : els.placeholderMiniB;
-            const btnEl = myRole === 'a' ? els.btnCamA : els.btnCamB;
-
+            await ensureAudioCtx();
             if (selfStream) {
                 selfStream.getTracks().forEach(t => t.stop());
                 selfStream = null;
-                videoEl.srcObject = null;
-                videoEl.classList.add('hidden');
-                placeholderEl.classList.remove('hidden');
-                btnEl.textContent = 'カメラON';
+                els.videoSelf.srcObject = null;
+                els.videoSelf.classList.add('hidden');
+                els.placeholderSelf.classList.remove('hidden');
+                els.btnCamSelf.textContent = 'カメラON';
                 if (activeCall) { activeCall.close(); activeCall = null; }
                 return;
             }
             try {
                 selfStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                videoEl.srcObject = selfStream;
-                videoEl.classList.remove('hidden');
-                placeholderEl.classList.add('hidden');
-                btnEl.textContent = 'カメラOFF';
+                els.videoSelf.srcObject = selfStream;
+                els.videoSelf.classList.remove('hidden');
+                els.placeholderSelf.classList.add('hidden');
+                els.btnCamSelf.textContent = 'カメラOFF';
                 tryCallOpponent();
                 addLog('自分のカメラをONにしました', 'text-emerald-300');
             } catch {
@@ -992,15 +1113,12 @@
             if (selfStream) {
                 selfStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
             }
-            const btn = myRole === 'a' ? els.btnMicA : els.btnMicB;
-            btn.textContent = isMicMuted ? '🔇' : '🎤';
+            els.btnMicSelf.textContent = isMicMuted ? '🔇' : '🎤';
             showToast(isMicMuted ? 'マイクをミュートにしました' : 'マイクのミュートを解除しました');
         }
 
-        els.btnCamA.addEventListener('click', toggleSelfCamera);
-        els.btnCamB.addEventListener('click', toggleSelfCamera);
-        els.btnMicA.addEventListener('click', toggleSelfMic);
-        els.btnMicB.addEventListener('click', toggleSelfMic);
+        els.btnCamSelf.addEventListener('click', toggleSelfCamera);
+        els.btnMicSelf.addEventListener('click', toggleSelfMic);
 
         function renderAll() {
             renderCommonState();
@@ -1010,18 +1128,15 @@
         function renderCommonState() {
             els.badgeNameA.textContent = state.nameA;
             els.badgeNameB.textContent = state.nameB;
-            els.miniNameA.textContent = state.nameA;
-            els.miniNameB.textContent = state.nameB;
+            els.selfCamName.textContent = myRole === 'a' ? state.nameA : state.nameB;
             els.gameTitleSelect.value = state.gameTitle;
 
             const isAFirst = state.firstPlayer === 'a';
             els.badgeOrderA.textContent = isAFirst ? '先攻' : '後攻';
             els.badgeOrderB.textContent = isAFirst ? '後攻' : '先攻';
-            els.miniOrderA.textContent = isAFirst ? '先攻' : '後攻';
-            els.miniOrderB.textContent = isAFirst ? '後攻' : '先攻';
-
-            els.miniOrderA.className = `absolute top-1 right-1 px-1 py-0.2 rounded text-[8px] font-bold ${isAFirst ? 'bg-amber-500/25 border border-amber-400/50 text-amber-300' : 'bg-slate-800/90 text-slate-300'}`;
-            els.miniOrderB.className = `absolute top-1 right-1 px-1 py-0.2 rounded text-[8px] font-bold ${!isAFirst ? 'bg-amber-500/25 border border-amber-400/50 text-amber-300' : 'bg-slate-800/90 text-slate-300'}`;
+            const myOrderText = (myRole === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻';
+            els.selfCamOrder.textContent = myOrderText;
+            els.selfCamOrder.className = `absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[8px] font-bold ${myOrderText === '先攻' ? 'bg-amber-500/25 border border-amber-400/50 text-amber-300' : 'bg-slate-800/90 text-slate-300'}`;
 
             const isATurn = state.currentTurn === 'a';
             els.mainStage.classList.toggle('turn-glow-a', isATurn);
@@ -1030,13 +1145,32 @@
             els.turnDot.className = `w-2.5 h-2.5 rounded-full animate-ping ${isATurn ? 'bg-sky-400' : 'bg-rose-400'}`;
             els.turnLabel.textContent = `${isATurn ? state.nameA : state.nameB} のターン`;
 
-            if (state.gameTitle === 'dm') {
-                els.shortcutExtra.textContent = ' / ↑↓ シールド';
-            } else if (state.gameTitle === 'digimon') {
-                els.shortcutExtra.textContent = ' / ←→ メモリー';
+            if (state.gameTitle === 'yugioh' || state.gameTitle === 'loveca' || state.gameTitle === 'mtg') {
+                els.shortcutSpaceDesc.textContent = 'フェイズ進行';
             } else {
-                els.shortcutExtra.textContent = '';
+                els.shortcutSpaceDesc.textContent = '手番';
             }
+
+            if (state.gameTitle === 'dm') els.shortcutExtra.textContent = ' / ↑↓ シールド';
+            else if (state.gameTitle === 'digimon') els.shortcutExtra.textContent = ' / ←→ メモリー';
+            else els.shortcutExtra.textContent = '';
+        }
+
+        function renderPhaseStrip(title, currentIdx) {
+            const list = PHASES[title];
+            if (!list) {
+                els.phaseStripRow.classList.add('hidden');
+                return;
+            }
+            els.phaseStrip.innerHTML = list.map((label, idx) => {
+                const active = idx === currentIdx;
+                const cls = active
+                    ? 'bg-indigo-500 text-white border-indigo-200 shadow-[0_0_10px_rgba(129,140,248,0.85)] scale-105'
+                    : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white';
+                const arrow = idx < list.length - 1 ? '<span class="text-slate-500 text-[10px] font-bold">→</span>' : '';
+                return `<button type="button" onclick="window.jumpToPhase('${title}', ${idx})" class="px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${cls}">${label}</button>${arrow}`;
+            }).join('');
+            els.phaseStripRow.classList.remove('hidden');
         }
 
         function renderDmGlassRow(shieldA, shieldB) {
@@ -1083,9 +1217,10 @@
             const keepPopoverOpen = title === 'yugioh' && lpPopoverTarget !== null && !els.lpPopover.classList.contains('hidden');
             els.subToolRow.classList.add('hidden');
             els.dmManaRow.classList.add('hidden');
+            els.phaseStripRow.classList.add('hidden');
             els.dmGlassRow.classList.add('hidden');
             els.bandA.innerHTML = '';
-            els.bandCenter.innerHTML = '';
+            els.bandCenter.textContent = '';
             els.bandB.innerHTML = '';
 
             // 1. 遊戯王
@@ -1126,6 +1261,7 @@
                     </div>
                 `;
                 els.subToolRow.classList.remove('hidden');
+                renderPhaseStrip('yugioh', yg.phaseIndex);
                 return;
             }
 
@@ -1192,7 +1328,7 @@
                 return;
             }
 
-            // 3. ポケカ（左右の端に大きめのサイドカウント・初期値6）
+            // 3. ポケカ
             if (title === 'pokeca') {
                 const pk = state.tools.pokeca;
                 els.bandCenter.textContent = 'ポケカ';
@@ -1221,7 +1357,7 @@
             if (title === 'digimon') {
                 const dg = state.tools.digimon;
                 const zeroActive = dg.memory === 0 ? 'memory-active-zero' : 'bg-slate-950/80 text-amber-200 border-amber-300/60 hover:bg-amber-400/30';
-                els.bandCenter.innerHTML = `<button onclick="window.setDigimonMemory(0)" class="w-7 h-7 rounded-full border text-xs font-black flex items-center justify-center transition-all cursor-pointer ${zeroActive}">0</button>`;
+                els.bandCenter.textContent = 'デジカ';
 
                 const circlesA = [];
                 for (let i = 10; i >= 1; i--) {
@@ -1256,7 +1392,7 @@
                 els.subToolBar.innerHTML = `
                     <div class="col-span-2 flex items-center justify-center gap-3 px-3 py-1 rounded-xl bg-slate-950/75 border border-white/15 backdrop-blur-md">
                         <button onclick="window.stepDigimonMemory(1)" class="px-2.5 py-0.5 rounded bg-sky-500/30 hover:bg-sky-500/50 border border-sky-400/50 text-[10px] font-bold text-sky-100 cursor-pointer">◀ ${state.nameA}側</button>
-                        <span class="text-[10px] font-bold text-slate-300">デジカ メモリー（← / → キー対応）</span>
+                        <button onclick="window.setDigimonMemory(0)" class="px-2 py-0.5 rounded border text-[10px] font-black cursor-pointer ${zeroActive}">MEM: ${dg.memory}</button>
                         <button onclick="window.stepDigimonMemory(-1)" class="px-2.5 py-0.5 rounded bg-rose-500/30 hover:bg-rose-500/50 border border-rose-400/50 text-[10px] font-bold text-rose-100 cursor-pointer">${state.nameB}側 ▶</button>
                     </div>
                 `;
@@ -1268,6 +1404,7 @@
             if (title === 'loveca') {
                 const lv = state.tools.loveca;
                 const isAFirst = state.firstPlayer === 'a';
+                els.bandCenter.textContent = 'ラブカ';
 
                 const notesBlock = (side, arr, activeColor) => `
                     <div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25 shrink-0">
@@ -1278,7 +1415,6 @@
                     </div>
                 `;
 
-                els.bandCenter.innerHTML = `<button onclick="window.toggleFirstOrder()" class="px-2.5 py-1 rounded bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300/60 text-[10px] font-black text-amber-200 cursor-pointer">先攻/後攻切替</button>`;
                 els.bandA.innerHTML = `<span class="text-xs font-bold text-sky-200 truncate">${state.nameA}</span>${notesBlock('a', lv.notesA, 'text-sky-300 drop-shadow-[0_0_4px_rgba(56,189,248,0.9)]')}`;
                 els.bandB.innerHTML = `${notesBlock('b', lv.notesB, 'text-rose-300 drop-shadow-[0_0_4px_rgba(251,113,133,0.9)]')}<span class="text-xs font-bold text-rose-200 truncate">${state.nameB}</span>`;
 
@@ -1343,10 +1479,11 @@
                     </div>
                 `;
                 els.subToolRow.classList.remove('hidden');
+                renderPhaseStrip('loveca', lv.phaseIndex);
                 return;
             }
 
-            // 6. MTG（遊戯王と似たレイアウト・初期値20・増減プルダウンなし・20の下に+-1ボタン）
+            // 6. MTG
             if (title === 'mtg') {
                 const mtg = state.tools.mtg;
                 els.bandCenter.textContent = 'MTG';
@@ -1386,7 +1523,91 @@
                     </div>
                 `;
                 els.subToolRow.classList.remove('hidden');
+                renderPhaseStrip('mtg', mtg.phaseIndex);
             }
+        }
+
+        // 中央タイトルクリックでメモ表示
+        els.bandCenter.addEventListener('click', () => {
+            const info = TITLE_MEMOS[state.gameTitle];
+            if (!info) return;
+            const isOpen = !els.memoPopover.classList.contains('hidden');
+            if (isOpen && els.memoTitle.textContent === info.title) {
+                els.memoPopover.classList.add('hidden');
+                return;
+            }
+            els.memoTitle.textContent = info.title;
+            els.memoBody.textContent = info.body;
+            els.memoPopover.classList.remove('hidden');
+        });
+        els.memoClose.addEventListener('click', () => els.memoPopover.classList.add('hidden'));
+
+        // フェイズ移動（クリック＆スペース）
+        window.jumpToPhase = (title, idx) => {
+            const list = PHASES[title];
+            if (!list) return;
+            const clamped = ((idx % list.length) + list.length) % list.length;
+            state.tools[title].phaseIndex = clamped;
+            const phaseLabel = list[clamped];
+            state.lastAction = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
+            lastSeenActionId = state.lastAction.id;
+            showBannerOverlay(phaseLabel, 'phase', true);
+            addLog(`フェイズ → <strong>${phaseLabel}</strong>`, 'text-indigo-300');
+            pushState();
+        };
+
+        function advancePhaseOrTurn() {
+            const title = state.gameTitle;
+            if (title === 'yugioh') {
+                const list = PHASES.yugioh;
+                const nextIdx = state.tools.yugioh.phaseIndex + 1;
+                if (nextIdx >= list.length) {
+                    state.tools.yugioh.phaseIndex = 0;
+                    state.currentTurn = state.currentTurn === 'a' ? 'b' : 'a';
+                    const act = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.currentTurn, phase: list[0] };
+                    state.lastAction = act;
+                    lastSeenActionId = act.id;
+                    showTurnThenPhase(state.currentTurn, list[0]);
+                    addLog(`手番移動 → <strong>${state.currentTurn === 'a' ? state.nameA : state.nameB}</strong>（${list[0]}）`, 'text-sky-300');
+                    pushState();
+                } else {
+                    window.jumpToPhase('yugioh', nextIdx);
+                }
+                return;
+            }
+
+            if (title === 'mtg') {
+                const list = PHASES.mtg;
+                const nextIdx = state.tools.mtg.phaseIndex + 1;
+                if (nextIdx >= list.length) {
+                    state.tools.mtg.phaseIndex = 0;
+                    state.currentTurn = state.currentTurn === 'a' ? 'b' : 'a';
+                    const act = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.currentTurn, phase: list[0] };
+                    state.lastAction = act;
+                    lastSeenActionId = act.id;
+                    showTurnThenPhase(state.currentTurn, list[0]);
+                    addLog(`手番移動 → <strong>${state.currentTurn === 'a' ? state.nameA : state.nameB}</strong>（${list[0]}）`, 'text-sky-300');
+                    pushState();
+                } else {
+                    window.jumpToPhase('mtg', nextIdx);
+                }
+                return;
+            }
+
+            if (title === 'loveca') {
+                const list = PHASES.loveca;
+                const nextIdx = (state.tools.loveca.phaseIndex + 1) % list.length;
+                state.tools.loveca.phaseIndex = nextIdx;
+                const phaseLabel = list[nextIdx];
+                state.lastAction = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
+                lastSeenActionId = state.lastAction.id;
+                showBannerOverlay(phaseLabel, 'phase', true);
+                addLog(`ラブカ：<strong>${phaseLabel}</strong>`, 'text-indigo-300');
+                pushState();
+                return;
+            }
+
+            switchTurn();
         }
 
         // 遊戯王 LPポップオーバー
@@ -1463,12 +1684,10 @@
             const dm = state.tools.dm;
             if (side === 'a') {
                 dm.manaMaxA = Math.max(0, dm.manaMaxA + d);
-                if (d > 0) dm.manaAvailA = Math.min(dm.manaMaxA, dm.manaAvailA + d);
-                else dm.manaAvailA = Math.min(dm.manaAvailA, dm.manaMaxA);
+                dm.manaAvailA = d > 0 ? Math.min(dm.manaMaxA, dm.manaAvailA + d) : Math.min(dm.manaAvailA, dm.manaMaxA);
             } else {
                 dm.manaMaxB = Math.max(0, dm.manaMaxB + d);
-                if (d > 0) dm.manaAvailB = Math.min(dm.manaMaxB, dm.manaAvailB + d);
-                else dm.manaAvailB = Math.min(dm.manaAvailB, dm.manaMaxB);
+                dm.manaAvailB = d > 0 ? Math.min(dm.manaMaxB, dm.manaAvailB + d) : Math.min(dm.manaAvailB, dm.manaMaxB);
             }
             pushState();
         };
@@ -1531,24 +1750,25 @@
             pushState();
         };
         window.resetLovecaSide = (side) => {
-            if (side === 'a') {
-                state.tools.loveca.heartsA = [0, 0, 0, 0, 0, 0];
-                state.tools.loveca.cyalumeA = 0;
-            } else {
-                state.tools.loveca.heartsB = [0, 0, 0, 0, 0, 0];
-                state.tools.loveca.cyalumeB = 0;
-            }
+            if (side === 'a') { state.tools.loveca.heartsA = [0,0,0,0,0,0]; state.tools.loveca.cyalumeA = 0; }
+            else { state.tools.loveca.heartsB = [0,0,0,0,0,0]; state.tools.loveca.cyalumeB = 0; }
             pushState();
         };
         window.resetLovecaReq = () => {
-            state.tools.loveca.reqHearts = [0, 0, 0, 0, 0, 0, 0];
+            state.tools.loveca.reqHearts = [0,0,0,0,0,0,0];
             pushState();
         };
         window.toggleFirstOrder = () => {
             state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
             state.currentTurn = state.firstPlayer;
+            state.tools.loveca.phaseIndex = 0; // 先攻メインフェイズへ移行
+            const firstName = state.firstPlayer === 'a' ? state.nameA : state.nameB;
+            const act = { id: Date.now() + Math.random(), type: 'order_turn', turn: state.firstPlayer };
+            state.lastAction = act;
+            lastSeenActionId = act.id;
+            showBannerOverlay(`${firstName}のターン`, state.firstPlayer === 'a' ? 'turn-a' : 'turn-b', true);
+            addLog(`先攻切替 → <strong>${firstName}</strong>（先攻メインフェイズ）`, 'text-amber-300');
             pushState();
-            showToast(`先攻を ${state.firstPlayer === 'a' ? state.nameA : state.nameB} に切り替えました`);
         };
 
         window.modMtgLife = (side, d) => {
@@ -1580,11 +1800,21 @@
                 showOverlay('先攻・後攻決定', `<div class="animate-coin w-20 h-20 rounded-full bg-gradient-to-br ${isA?'from-sky-400 to-indigo-600':'from-rose-400 to-red-600'} border-4 border-white/60 flex items-center justify-center"><span class="text-xl font-black text-white">先攻</span></div>`, `${winner} が先攻！`);
                 addLog(`先後自動決定 → <strong>${winner}</strong> が先攻`, 'text-amber-300');
             } else if (act.type === 'match_start') {
-                showBannerOverlay('対戦開始！', 'start');
+                showBannerOverlay('対戦開始！', 'start', true);
                 addLog('⚔️ <strong>対戦開始！</strong>', 'text-sky-300 font-bold');
+            } else if (act.type === 'turn') {
+                const name = act.turn === 'a' ? state.nameA : state.nameB;
+                showBannerOverlay(`${name}のターン`, act.turn === 'a' ? 'turn-a' : 'turn-b', true);
+            } else if (act.type === 'turn_phase') {
+                showTurnThenPhase(act.turn, act.phase);
+            } else if (act.type === 'order_turn') {
+                const name = act.turn === 'a' ? state.nameA : state.nameB;
+                showBannerOverlay(`${name}のターン`, act.turn === 'a' ? 'turn-a' : 'turn-b', true);
+            } else if (act.type === 'phase') {
+                showBannerOverlay(act.phase, 'phase', true);
             } else if (act.type === 'victory') {
                 const winnerName = act.winner === 'a' ? state.nameA : state.nameB;
-                showBannerOverlay(`${winnerName}の勝利`, act.winner === 'a' ? 'win-a' : 'win-b');
+                showBannerOverlay(`${winnerName}の勝利`, act.winner === 'a' ? 'win-a' : 'win-b', true);
             }
         }
 
@@ -1592,11 +1822,32 @@
             state.currentTurn = state.currentTurn === 'a' ? 'b' : 'a';
             state.tools.dm.manaAvailA = state.tools.dm.manaMaxA;
             state.tools.dm.manaAvailB = state.tools.dm.manaMaxB;
+
+            if (state.gameTitle === 'yugioh') {
+                state.tools.yugioh.phaseIndex = 0;
+                const phaseLabel = PHASES.yugioh[0];
+                state.lastAction = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.currentTurn, phase: phaseLabel };
+                lastSeenActionId = state.lastAction.id;
+                showTurnThenPhase(state.currentTurn, phaseLabel);
+            } else if (state.gameTitle === 'mtg') {
+                state.tools.mtg.phaseIndex = 0;
+                const phaseLabel = PHASES.mtg[0];
+                state.lastAction = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.currentTurn, phase: phaseLabel };
+                lastSeenActionId = state.lastAction.id;
+                showTurnThenPhase(state.currentTurn, phaseLabel);
+            } else {
+                state.lastAction = { id: Date.now() + Math.random(), type: 'turn', turn: state.currentTurn };
+                lastSeenActionId = state.lastAction.id;
+                const name = state.currentTurn === 'a' ? state.nameA : state.nameB;
+                showBannerOverlay(`${name}のターン`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b', true);
+            }
+
             pushState();
             addLog(`手番移動 → <strong>${state.currentTurn === 'a' ? state.nameA : state.nameB}</strong>`, state.currentTurn === 'a' ? 'text-sky-300' : 'text-rose-300');
         }
 
-        els.btnStartMatch.addEventListener('click', () => {
+        els.btnStartMatch.addEventListener('click', async () => {
+            await ensureAudioCtx();
             state.tools = createInitialTools();
             state.currentTurn = state.firstPlayer;
             victoryTriggered = false;
@@ -1604,13 +1855,25 @@
             prevShieldB = state.tools.dm.shieldB;
             state.lastAction = { id: Date.now() + Math.random(), type: 'match_start' };
             lastSeenActionId = state.lastAction.id;
-            showBannerOverlay('対戦開始！', 'start');
+            showBannerOverlay('対戦開始！', 'start', true);
             addLog('⚔️ <strong>対戦開始！</strong>', 'text-sky-300 font-bold');
             pushState();
         });
 
-        els.btnSwitchTurn.addEventListener('click', switchTurn);
-        els.btnAutoOrder.addEventListener('click', () => {
+        els.btnToggleSe.addEventListener('click', async () => {
+            await ensureAudioCtx();
+            isSeEnabled = !isSeEnabled;
+            els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF';
+            els.btnToggleSe.classList.toggle('text-emerald-300', isSeEnabled);
+            els.btnToggleSe.classList.toggle('text-slate-500', !isSeEnabled);
+        });
+        els.seVolumeSlider.addEventListener('input', (e) => {
+            seVolume = Number(e.target.value);
+        });
+
+        els.btnSwitchTurn.addEventListener('click', async () => { await ensureAudioCtx(); switchTurn(); });
+        els.btnAutoOrder.addEventListener('click', async () => {
+            await ensureAudioCtx();
             const first = Math.random() < 0.5 ? 'a' : 'b';
             state.firstPlayer = first;
             state.currentTurn = first;
@@ -1619,15 +1882,17 @@
             triggerSharedAnimation(state.lastAction);
             pushState();
         });
-        els.btnManualOrder.addEventListener('click', window.toggleFirstOrder);
-        els.btnRollDice.addEventListener('click', () => {
+        els.btnManualOrder.addEventListener('click', async () => { await ensureAudioCtx(); window.toggleFirstOrder(); });
+        els.btnRollDice.addEventListener('click', async () => {
+            await ensureAudioCtx();
             const val = Math.floor(Math.random() * 6) + 1;
             state.lastAction = { id: Date.now() + Math.random(), type: 'dice', value: val };
             lastSeenActionId = state.lastAction.id;
             triggerSharedAnimation(state.lastAction);
             pushState();
         });
-        els.btnFlipCoin.addEventListener('click', () => {
+        els.btnFlipCoin.addEventListener('click', async () => {
+            await ensureAudioCtx();
             const val = Math.random() < 0.5 ? 'heads' : 'tails';
             state.lastAction = { id: Date.now() + Math.random(), type: 'coin', value: val };
             lastSeenActionId = state.lastAction.id;
@@ -1661,23 +1926,26 @@
         els.gameTitleSelect.addEventListener('change', (e) => {
             state.gameTitle = e.target.value;
             victoryTriggered = false;
+            els.memoPopover.classList.add('hidden');
             pushState();
             addLog(`タイトル切替 → <strong>${e.target.options[e.target.selectedIndex].text}</strong>`, 'text-slate-200');
         });
         els.overlay.addEventListener('click', closeOverlay);
         els.btnClearLog.addEventListener('click', () => { els.actionLog.innerHTML = ''; });
 
-        window.addEventListener('keydown', (e) => {
+        window.addEventListener('keydown', async (e) => {
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             if (!els.roomModal.classList.contains('hidden')) return;
 
             if (e.code === 'Space') {
                 e.preventDefault();
-                switchTurn();
+                await ensureAudioCtx();
+                advancePhaseOrTurn();
             } else if (e.code === 'Escape') {
                 closeOverlay();
                 els.lpPopover.classList.add('hidden');
+                els.memoPopover.classList.add('hidden');
                 lpPopoverTarget = null;
             } else if (state.gameTitle === 'dm' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
                 e.preventDefault();
