@@ -289,7 +289,10 @@
 
             <!-- フェイズバー（カウンター列の下に左からフェイズの流れを表記・クリック移動可） -->
             <div id="phase-strip-row" class="hidden w-full px-2 mt-1 pointer-events-auto">
-                <div id="phase-strip" class="w-full flex items-center justify-center gap-1 flex-wrap px-2 py-1 rounded-xl bg-slate-950/85 border border-white/15 backdrop-blur-md"></div>
+                <div class="w-full flex items-center justify-center gap-2 flex-wrap px-2 py-1 rounded-xl bg-slate-950/85 border border-white/15 backdrop-blur-md">
+                    <div id="phase-strip" class="flex items-center justify-center gap-1 flex-wrap"></div>
+                    <div id="phase-extra-actions" class="flex items-center gap-1"></div>
+                </div>
             </div>
 
             <!-- デュエマ用：カウンター行の下に置く水色ガラスシールド -->
@@ -308,13 +311,13 @@
             <p id="memo-body" class="text-xs text-slate-100 leading-relaxed whitespace-pre-line"></p>
         </div>
 
-        <!-- 左下：手番バッジ＆先攻後攻ステータス -->
+        <!-- 左下：手番バッジ＆先攻後攻ステータス（手番文字を一回り大きく） -->
         <div class="absolute bottom-3 left-3 z-20 flex items-center gap-2 pointer-events-none">
-            <div id="turn-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-500/25 border border-sky-400/70 backdrop-blur-md shadow transition-all duration-300">
-                <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping"></span>
-                <span id="turn-label" class="text-xs font-black text-white tracking-wide">プレイヤーA のターン</span>
+            <div id="turn-badge" class="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-sky-500/25 border border-sky-400/70 backdrop-blur-md shadow-lg transition-all duration-300">
+                <span id="turn-dot" class="w-3 h-3 rounded-full bg-sky-400 animate-ping"></span>
+                <span id="turn-label" class="text-base font-black text-white tracking-wide">プレイヤーA のターン</span>
             </div>
-            <div class="px-2.5 py-1 rounded-lg bg-slate-900/70 border border-slate-700/60 backdrop-blur-md text-[10px] flex items-center gap-1.5">
+            <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-700/60 backdrop-blur-md text-[10px] flex items-center gap-1.5">
                 <span class="text-sky-300 font-bold" id="badge-name-a">プレイヤーA</span>:<span id="badge-order-a" class="font-bold text-amber-300">先攻</span>
                 <span class="text-slate-600">|</span>
                 <span class="text-rose-300 font-bold" id="badge-name-b">プレイヤーB</span>:<span id="badge-order-b" class="font-bold text-slate-300">後攻</span>
@@ -346,7 +349,7 @@
             </div>
         </div>
 
-        <!-- 対戦開始 / 手番 / 勝利 / フェイズ オーバーレイ（約1秒でフェードアウト・一回り大きく） -->
+        <!-- 対戦開始 / 手番 / 勝利 / フェイズ オーバーレイ -->
         <div id="banner-overlay" class="hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center px-6">
             <div id="banner-text" class="text-6xl md:text-7xl font-black tracking-wider px-10 py-5 rounded-3xl border-y-2 border-white/35 bg-slate-950/50 backdrop-blur-[2px] text-center"></div>
         </div>
@@ -365,7 +368,7 @@
     <!-- 右サイドバー (右側 20%) -->
     <aside class="w-[20%] min-w-[235px] max-w-[330px] h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between p-2 gap-2 overflow-hidden">
 
-        <!-- 右上：自分の画面のみを表示（切れずに映るよう調整） -->
+        <!-- 右上：自分の画面のみを表示 -->
         <div class="shrink-0">
             <div id="self-cam-box" class="relative w-full h-[18vh] min-h-[120px] max-h-[180px] rounded-lg overflow-hidden bg-slate-950 border-2 border-sky-500/80 shadow flex items-center justify-center">
                 <video id="video-self" autoplay playsinline muted class="hidden w-full h-full object-contain bg-slate-950 mirror-video"></video>
@@ -508,10 +511,10 @@
                 'エンドフェイズ'
             ],
             loveca: [
-                '先攻メインフェイズ',
-                '後攻メインフェイズ',
-                '先攻ライブフェイズ',
-                '後攻ライブフェイズ'
+                { label: '先攻 メインフェイズ', side: 'first' },
+                { label: '後攻 メインフェイズ', side: 'second' },
+                { label: '先攻 ライブフェイズ', side: 'first' },
+                { label: '後攻 ライブフェイズ', side: 'second' }
             ],
             mtg: [
                 'アンタップ・ステップ',
@@ -560,10 +563,7 @@
                 countersA: [0, 0, 0],
                 countersB: [0, 0, 0],
             },
-            pokeca: {
-                sideA: 6,
-                sideB: 6,
-            },
+            pokeca: { sideA: 6, sideB: 6 },
             digimon: { secA: 5, secB: 5, memory: 0 },
             loveca: {
                 notesA: [false, false, false],
@@ -611,7 +611,6 @@
         let peerDisconnectLogged = false;
         let remoteStreamConnected = false;
 
-        // SE (Web Audio API)
         let audioCtx = null;
         let isSeEnabled = true;
         let seVolume = 0.5;
@@ -641,6 +640,7 @@
             dmManaRow: document.getElementById('dm-mana-row'),
             phaseStripRow: document.getElementById('phase-strip-row'),
             phaseStrip: document.getElementById('phase-strip'),
+            phaseExtraActions: document.getElementById('phase-extra-actions'),
             dmGlassRow: document.getElementById('dm-glass-row'),
             dmGlassLeft: document.getElementById('dm-glass-left'),
             dmGlassRight: document.getElementById('dm-glass-right'),
@@ -704,7 +704,15 @@
             toast: document.getElementById('toast')
         };
 
-        // ===== SE (Web Audio API) =====
+        function getSecondPlayer() {
+            return state.firstPlayer === 'a' ? 'b' : 'a';
+        }
+
+        function getLovecaTurnForPhase(idx) {
+            const item = PHASES.loveca[idx] || PHASES.loveca[0];
+            return item.side === 'first' ? state.firstPlayer : getSecondPlayer();
+        }
+
         async function ensureAudioCtx() {
             if (!audioCtx) {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1141,8 +1149,8 @@
             const isATurn = state.currentTurn === 'a';
             els.mainStage.classList.toggle('turn-glow-a', isATurn);
             els.mainStage.classList.toggle('turn-glow-b', !isATurn);
-            els.turnBadge.className = `flex items-center gap-2 px-3 py-1.5 rounded-lg backdrop-blur-md shadow transition-all duration-300 ${isATurn ? 'bg-sky-500/25 border border-sky-400/70' : 'bg-rose-500/25 border border-rose-400/70'}`;
-            els.turnDot.className = `w-2.5 h-2.5 rounded-full animate-ping ${isATurn ? 'bg-sky-400' : 'bg-rose-400'}`;
+            els.turnBadge.className = `flex items-center gap-2.5 px-4 py-2 rounded-xl backdrop-blur-md shadow-lg transition-all duration-300 ${isATurn ? 'bg-sky-500/25 border border-sky-400/70' : 'bg-rose-500/25 border border-rose-400/70'}`;
+            els.turnDot.className = `w-3 h-3 rounded-full animate-ping ${isATurn ? 'bg-sky-400' : 'bg-rose-400'}`;
             els.turnLabel.textContent = `${isATurn ? state.nameA : state.nameB} のターン`;
 
             if (state.gameTitle === 'yugioh' || state.gameTitle === 'loveca' || state.gameTitle === 'mtg') {
@@ -1160,9 +1168,11 @@
             const list = PHASES[title];
             if (!list) {
                 els.phaseStripRow.classList.add('hidden');
+                els.phaseExtraActions.innerHTML = '';
                 return;
             }
-            els.phaseStrip.innerHTML = list.map((label, idx) => {
+            els.phaseStrip.innerHTML = list.map((item, idx) => {
+                const label = typeof item === 'string' ? item : item.label;
                 const active = idx === currentIdx;
                 const cls = active
                     ? 'bg-indigo-500 text-white border-indigo-200 shadow-[0_0_10px_rgba(129,140,248,0.85)] scale-105'
@@ -1170,6 +1180,16 @@
                 const arrow = idx < list.length - 1 ? '<span class="text-slate-500 text-[10px] font-bold">→</span>' : '';
                 return `<button type="button" onclick="window.jumpToPhase('${title}', ${idx})" class="px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${cls}">${label}</button>${arrow}`;
             }).join('');
+
+            if (title === 'loveca') {
+                els.phaseExtraActions.innerHTML = `
+                    <button type="button" onclick="window.toggleFirstOrder()" class="px-2.5 py-0.5 rounded-md bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300/60 text-[10px] font-black text-amber-200 cursor-pointer shrink-0">
+                        先攻後攻切り替え
+                    </button>
+                `;
+            } else {
+                els.phaseExtraActions.innerHTML = '';
+            }
             els.phaseStripRow.classList.remove('hidden');
         }
 
@@ -1527,7 +1547,6 @@
             }
         }
 
-        // 中央タイトルクリックでメモ表示
         els.bandCenter.addEventListener('click', () => {
             const info = TITLE_MEMOS[state.gameTitle];
             if (!info) return;
@@ -1542,12 +1561,32 @@
         });
         els.memoClose.addEventListener('click', () => els.memoPopover.classList.add('hidden'));
 
-        // フェイズ移動（クリック＆スペース）
-        window.jumpToPhase = (title, idx) => {
+        window.jumpToPhase = async (title, idx) => {
+            await ensureAudioCtx();
             const list = PHASES[title];
             if (!list) return;
             const clamped = ((idx % list.length) + list.length) % list.length;
             state.tools[title].phaseIndex = clamped;
+
+            if (title === 'loveca') {
+                const prevTurn = state.currentTurn;
+                const nextTurn = getLovecaTurnForPhase(clamped);
+                const phaseLabel = list[clamped].label;
+                state.currentTurn = nextTurn;
+                if (prevTurn !== nextTurn) {
+                    state.lastAction = { id: Date.now() + Math.random(), type: 'turn_phase', turn: nextTurn, phase: phaseLabel };
+                    lastSeenActionId = state.lastAction.id;
+                    showTurnThenPhase(nextTurn, phaseLabel);
+                } else {
+                    state.lastAction = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
+                    lastSeenActionId = state.lastAction.id;
+                    showBannerOverlay(phaseLabel, 'phase', true);
+                }
+                addLog(`ラブカ：<strong>${phaseLabel}</strong>`, nextTurn === 'a' ? 'text-sky-300' : 'text-rose-300');
+                pushState();
+                return;
+            }
+
             const phaseLabel = list[clamped];
             state.lastAction = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
             lastSeenActionId = state.lastAction.id;
@@ -1598,11 +1637,20 @@
                 const list = PHASES.loveca;
                 const nextIdx = (state.tools.loveca.phaseIndex + 1) % list.length;
                 state.tools.loveca.phaseIndex = nextIdx;
-                const phaseLabel = list[nextIdx];
-                state.lastAction = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
-                lastSeenActionId = state.lastAction.id;
-                showBannerOverlay(phaseLabel, 'phase', true);
-                addLog(`ラブカ：<strong>${phaseLabel}</strong>`, 'text-indigo-300');
+                const prevTurn = state.currentTurn;
+                const nextTurn = getLovecaTurnForPhase(nextIdx);
+                const phaseLabel = list[nextIdx].label;
+                state.currentTurn = nextTurn;
+                if (prevTurn !== nextTurn) {
+                    state.lastAction = { id: Date.now() + Math.random(), type: 'turn_phase', turn: nextTurn, phase: phaseLabel };
+                    lastSeenActionId = state.lastAction.id;
+                    showTurnThenPhase(nextTurn, phaseLabel);
+                } else {
+                    state.lastAction = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
+                    lastSeenActionId = state.lastAction.id;
+                    showBannerOverlay(phaseLabel, 'phase', true);
+                }
+                addLog(`ラブカ：<strong>${phaseLabel}</strong>`, nextTurn === 'a' ? 'text-sky-300' : 'text-rose-300');
                 pushState();
                 return;
             }
@@ -1610,7 +1658,6 @@
             switchTurn();
         }
 
-        // 遊戯王 LPポップオーバー
         window.toggleLpPopover = (side) => {
             const isOpen = !els.lpPopover.classList.contains('hidden');
             if (isOpen && lpPopoverTarget === side) {
@@ -1758,16 +1805,18 @@
             state.tools.loveca.reqHearts = [0,0,0,0,0,0,0];
             pushState();
         };
-        window.toggleFirstOrder = () => {
+        window.toggleFirstOrder = async () => {
+            await ensureAudioCtx();
             state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
             state.currentTurn = state.firstPlayer;
-            state.tools.loveca.phaseIndex = 0; // 先攻メインフェイズへ移行
+            state.tools.loveca.phaseIndex = 0;
             const firstName = state.firstPlayer === 'a' ? state.nameA : state.nameB;
-            const act = { id: Date.now() + Math.random(), type: 'order_turn', turn: state.firstPlayer };
+            const phaseLabel = PHASES.loveca[0].label;
+            const act = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.firstPlayer, phase: phaseLabel };
             state.lastAction = act;
             lastSeenActionId = act.id;
-            showBannerOverlay(`${firstName}のターン`, state.firstPlayer === 'a' ? 'turn-a' : 'turn-b', true);
-            addLog(`先攻切替 → <strong>${firstName}</strong>（先攻メインフェイズ）`, 'text-amber-300');
+            showTurnThenPhase(state.firstPlayer, phaseLabel);
+            addLog(`先攻切替 → <strong>${firstName}</strong>（${phaseLabel}）`, 'text-amber-300');
             pushState();
         };
 
@@ -1807,9 +1856,6 @@
                 showBannerOverlay(`${name}のターン`, act.turn === 'a' ? 'turn-a' : 'turn-b', true);
             } else if (act.type === 'turn_phase') {
                 showTurnThenPhase(act.turn, act.phase);
-            } else if (act.type === 'order_turn') {
-                const name = act.turn === 'a' ? state.nameA : state.nameB;
-                showBannerOverlay(`${name}のターン`, act.turn === 'a' ? 'turn-a' : 'turn-b', true);
             } else if (act.type === 'phase') {
                 showBannerOverlay(act.phase, 'phase', true);
             } else if (act.type === 'victory') {
@@ -1832,6 +1878,13 @@
             } else if (state.gameTitle === 'mtg') {
                 state.tools.mtg.phaseIndex = 0;
                 const phaseLabel = PHASES.mtg[0];
+                state.lastAction = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.currentTurn, phase: phaseLabel };
+                lastSeenActionId = state.lastAction.id;
+                showTurnThenPhase(state.currentTurn, phaseLabel);
+            } else if (state.gameTitle === 'loveca') {
+                state.firstPlayer = state.currentTurn;
+                state.tools.loveca.phaseIndex = 0;
+                const phaseLabel = PHASES.loveca[0].label;
                 state.lastAction = { id: Date.now() + Math.random(), type: 'turn_phase', turn: state.currentTurn, phase: phaseLabel };
                 lastSeenActionId = state.lastAction.id;
                 showTurnThenPhase(state.currentTurn, phaseLabel);
@@ -1877,12 +1930,25 @@
             const first = Math.random() < 0.5 ? 'a' : 'b';
             state.firstPlayer = first;
             state.currentTurn = first;
+            state.tools.loveca.phaseIndex = 0;
             state.lastAction = { id: Date.now() + Math.random(), type: 'order', value: first };
             lastSeenActionId = state.lastAction.id;
             triggerSharedAnimation(state.lastAction);
             pushState();
         });
-        els.btnManualOrder.addEventListener('click', async () => { await ensureAudioCtx(); window.toggleFirstOrder(); });
+        els.btnManualOrder.addEventListener('click', async () => {
+            await ensureAudioCtx();
+            state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
+            state.currentTurn = state.firstPlayer;
+            state.tools.loveca.phaseIndex = 0;
+            const firstName = state.firstPlayer === 'a' ? state.nameA : state.nameB;
+            const act = { id: Date.now() + Math.random(), type: 'turn', turn: state.firstPlayer };
+            state.lastAction = act;
+            lastSeenActionId = act.id;
+            showBannerOverlay(`${firstName}のターン`, state.firstPlayer === 'a' ? 'turn-a' : 'turn-b', true);
+            addLog(`先攻切替 → <strong>${firstName}</strong>`, 'text-amber-300');
+            pushState();
+        });
         els.btnRollDice.addEventListener('click', async () => {
             await ensureAudioCtx();
             const val = Math.floor(Math.random() * 6) + 1;
