@@ -565,7 +565,7 @@
             dm: { shieldA: 5, shieldB: 5, manaMaxA: 0, manaAvailA: 0, manaMaxB: 0, manaAvailB: 0, countersA: [0,0,0], countersB: [0,0,0] },
             pokeca: { sideA: 6, sideB: 6 },
             digimon: { secA: 5, secB: 5, memory: 0 },
-            loveca: { notesA: [false,false,false], notesB: [false,false,false], heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, phaseIndex: 0 },
+            loveca: { noteCountA: 0, noteCountB: 0, heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, phaseIndex: 0 },
             mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
             nijisanji: { litA: [false,false,false,false,false,false,false], litB: [false,false,false,false,false,false,false], phaseIndex: 0 }
         });
@@ -985,10 +985,10 @@
             }
             if (title === 'loveca') {
                 const lv = state.tools.loveca, isAFirst = state.firstPlayer === 'a';
-                const notesBlock = (side, arr, cfg) => `<div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25"><div class="flex items-center gap-1">${arr.map((on, i) => `<button onclick="window.toggleLovecaNote('${side}', ${i})" class="text-base leading-none cursor-pointer" style="color:${on ? cfg.border : '#0f172a'}">♪</button>`).join('')}</div><span class="text-[11px] font-black ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span></div>`;
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${notesBlock('a', lv.notesA, cfgA)}`;
-                els.bandB.innerHTML = `${notesBlock('b', lv.notesB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
-                const renderHearts = (side, arr, cy) => `<div class="flex items-center gap-1 flex-wrap">${arr.map((val, i) => `<div class="flex flex-col items-center leading-none gap-0.5"><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none cursor-pointer" style="color:${HEART_COLORS[i].hex}">♥</button><div class="flex items-center gap-0.5 bg-slate-950/75 rounded px-1 py-0.5 border border-white/15"><button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${val}</span><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] cursor-pointer">+</button></div></div>`).join('')}<div class="flex flex-col items-center leading-none gap-0.5 pl-1 border-l border-white/20"><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black text-fuchsia-300 cursor-pointer">ペンラ</button><div class="flex items-center gap-0.5 bg-fuchsia-950/75 rounded px-1 py-0.5 border border-fuchsia-400/40"><button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${cy}</span><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] cursor-pointer">+</button></div></div></div>`;
+                const notesBlock = (side, count, cfg) => `<div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25"><div class="flex items-center gap-1"><button onclick="window.modLovecaNotes('${side}', -1)" class="w-5 h-5 rounded bg-slate-900/90 text-xs font-black text-white cursor-pointer">-</button><span class="text-sm font-black px-1 tabular-nums" style="color:${cfg.border}">♪ ${count}/3</span><button onclick="window.modLovecaNotes('${side}', 1)" class="w-5 h-5 rounded bg-slate-900/90 text-xs font-black text-white cursor-pointer">+</button></div><span class="text-[11px] font-black ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span></div>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${notesBlock('a', lv.noteCountA, cfgA)}`;
+                els.bandB.innerHTML = `${notesBlock('b', lv.noteCountB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                const renderHearts = (side, arr, cy) => `<div class="flex items-center gap-1 flex-wrap"><span class="text-[9px] font-bold text-slate-300 mr-0.5">必要♥</span>${arr.map((val, i) => `<div class="flex flex-col items-center leading-none gap-0.5"><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none cursor-pointer" style="color:${HEART_COLORS[i].hex}">♥</button><div class="flex items-center gap-0.5 bg-slate-950/75 rounded px-1 py-0.5 border border-white/15"><button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${val}</span><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] cursor-pointer">+</button></div></div>`).join('')}<div class="flex flex-col items-center leading-none gap-0.5 pl-1 border-l border-white/20"><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black text-fuchsia-300 cursor-pointer">ペンラ</button><div class="flex items-center gap-0.5 bg-fuchsia-950/75 rounded px-1 py-0.5 border border-fuchsia-400/40"><button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${cy}</span><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] cursor-pointer">+</button></div></div></div>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderHearts('a', lv.heartsA, lv.cyalumeA)}<button onclick="window.resetLovecaSide('a')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Aリセット</button></div><div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}"><button onclick="window.resetLovecaSide('b')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Bリセット</button>${renderHearts('b', lv.heartsB, lv.cyalumeB)}</div>`;
                 els.subToolRow.classList.remove('hidden'); renderPhaseStrip('loveca', lv.phaseIndex); return;
             }
@@ -1003,14 +1003,16 @@
 
         function resetYugiohChain() { state.tools.yugioh.chainCount = 1; state.tools.yugioh.noChainA = false; state.tools.yugioh.noChainB = false; }
         window.toggleNijiSquare = (side, idx) => { const arr = state.tools.nijisanji[side === 'a' ? 'litA' : 'litB']; arr[idx] = !arr[idx]; playPhaseSE(); pushState(); if (arr.every(Boolean)) triggerVictory(side === 'a' ? 'b' : 'a'); };
-        window.toggleLovecaNote = (side, i) => {
-            const k = side === 'a' ? 'notesA' : 'notesB';
-            const wasOn = state.tools.loveca[k][i];
-            state.tools.loveca[k][i] = !wasOn;
-            const cA = state.tools.loveca.notesA.filter(Boolean).length;
-            const cB = state.tools.loveca.notesB.filter(Boolean).length;
+        window.modLovecaNotes = (side, delta) => {
+            const lv = state.tools.loveca;
+            const key = side === 'a' ? 'noteCountA' : 'noteCountB';
+            const prev = lv[key];
+            const next = Math.max(0, Math.min(3, prev + delta));
+            lv[key] = next;
+            const cA = lv.noteCountA;
+            const cB = lv.noteCountB;
             pushState();
-            if (!wasOn) {
+            if (next > prev) {
                 const msg = `${state.nameA} ${cA} ー ${cB} ${state.nameB}`;
                 const act = { id: Date.now() + Math.random(), type: 'banner', msg, mode: 'phase' };
                 state.lastAction = act; lastSeenActionId = act.id;
@@ -1036,7 +1038,7 @@
         window.modLovecaCyalume = (side, d) => { const k = side === 'a' ? 'cyalumeA' : 'cyalumeB'; state.tools.loveca[k] = Math.max(0, state.tools.loveca[k] + d); pushState(); };
         window.resetLovecaSide = (side) => { if (side === 'a') { state.tools.loveca.heartsA = [0,0,0,0,0,0]; state.tools.loveca.cyalumeA = 0; } else { state.tools.loveca.heartsB = [0,0,0,0,0,0]; state.tools.loveca.cyalumeB = 0; } pushState(); };
         window.toggleFirstOrder = () => { state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a'; state.currentTurn = state.firstPlayer; state.tools.loveca.phaseIndex = 0; const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB; const act = { id: Date.now() + Math.random(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum }; state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState(); };
-        window.modMtgLife = (side, d) => { const k = side === 'a' ? 'lifeA' : 'lifeB'; const next = state.tools.mtg[k] + d; state.tools.mtg[k] = next; pushState(); if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a'); };
+        window.modMtgLife = (side, d) => { const k = side === 'a' ? 'lifeA' : 'lifeB'; const next = Math.max(0, state.tools.mtg[k] + d); state.tools.mtg[k] = next; pushState(); if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a'); };
 
         window.jumpToPhase = (title, idx) => {
             const list = PHASES[title]; if (!list) return;
