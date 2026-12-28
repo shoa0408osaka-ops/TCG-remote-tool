@@ -53,23 +53,13 @@
         }
 
         @keyframes pulse-border-a {
-            0%, 100% {
-                box-shadow: inset 0 0 0 3px var(--p-a-glow), inset 0 0 28px var(--p-a-glow-soft);
-            }
-            50% {
-                box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--p-a-glow) 48%, transparent), inset 0 0 12px rgba(255, 255, 255, 0.08);
-            }
+            0%, 100% { box-shadow: inset 0 0 0 3px var(--p-a-glow), inset 0 0 28px var(--p-a-glow-soft); }
+            50% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--p-a-glow) 48%, transparent), inset 0 0 12px rgba(255, 255, 255, 0.08); }
         }
-
         @keyframes pulse-border-b {
-            0%, 100% {
-                box-shadow: inset 0 0 0 3px var(--p-b-glow), inset 0 0 28px var(--p-b-glow-soft);
-            }
-            50% {
-                box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--p-b-glow) 48%, transparent), inset 0 0 12px rgba(255, 255, 255, 0.08);
-            }
+            0%, 100% { box-shadow: inset 0 0 0 3px var(--p-b-glow), inset 0 0 28px var(--p-b-glow-soft); }
+            50% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--p-b-glow) 48%, transparent), inset 0 0 12px rgba(255, 255, 255, 0.08); }
         }
-
         .turn-glow-a { animation: pulse-border-a 2.2s ease-in-out infinite; }
         .turn-glow-b { animation: pulse-border-b 2.2s ease-in-out infinite; }
 
@@ -92,29 +82,13 @@
         .animate-coin { animation: coin-flip 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 
         @keyframes banner-pop-fade {
-            0% {
-                opacity: 0;
-                transform: scale(0.72) skewX(-6deg);
-                letter-spacing: 0.28em;
-            }
-            20% {
-                opacity: 1;
-                transform: scale(1.06) skewX(-4deg);
-                letter-spacing: 0.08em;
-            }
-            65% {
-                opacity: 1;
-                transform: scale(1) skewX(-2deg);
-                letter-spacing: 0.06em;
-            }
-            100% {
-                opacity: 0;
-                transform: scale(1.12) skewX(0deg);
-                letter-spacing: 0.16em;
-            }
+            0% { opacity: 0; transform: scale(0.72) skewX(-6deg); letter-spacing: 0.24em; }
+            20% { opacity: 1; transform: scale(1.05) skewX(-3deg); letter-spacing: 0.08em; }
+            70% { opacity: 1; transform: scale(1) skewX(-2deg); letter-spacing: 0.06em; }
+            100% { opacity: 0; transform: scale(1.1) skewX(0deg); letter-spacing: 0.14em; }
         }
         .animate-banner-overlay {
-            animation: banner-pop-fade 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: banner-pop-fade 1.0s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .banner-text-phase {
             background: linear-gradient(180deg, #f8fafc 0%, #c4b5fd 52%, #818cf8 100%);
@@ -165,16 +139,8 @@
             cursor: pointer;
         }
         .niji-square:hover { transform: scale(1.08); }
-        .niji-square.is-lit {
-            opacity: 1;
-            border-color: #ffffff;
-            filter: brightness(1.18);
-            transform: scale(1.06);
-        }
-        .niji-square.is-dim {
-            opacity: 0.28;
-            filter: saturate(0.65);
-        }
+        .niji-square.is-lit { opacity: 1; border-color: #ffffff; filter: brightness(1.18); transform: scale(1.06); }
+        .niji-square.is-dim { opacity: 0.28; filter: saturate(0.65); }
 
         .thin-scroll::-webkit-scrollbar { width: 3px; }
         .thin-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
@@ -186,29 +152,19 @@
                 linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
             background-size: 40px 40px;
         }
-
         .mirror-video { transform: scaleX(-1); }
 
         .memory-active-a {
-            background: rgba(14, 165, 233, 0.95) !important;
-            color: #ffffff !important;
-            border-color: #e0f2fe !important;
-            box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), 0 0 4px #ffffff;
-            transform: scale(1.16);
+            background: rgba(14, 165, 233, 0.95) !important; color: #ffffff !important; border-color: #e0f2fe !important;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), 0 0 4px #ffffff; transform: scale(1.16);
         }
         .memory-active-b {
-            background: rgba(244, 63, 94, 0.95) !important;
-            color: #ffffff !important;
-            border-color: #ffe4e6 !important;
-            box-shadow: 0 0 12px rgba(251, 113, 133, 0.95), 0 0 4px #ffffff;
-            transform: scale(1.16);
+            background: rgba(244, 63, 94, 0.95) !important; color: #ffffff !important; border-color: #ffe4e6 !important;
+            box-shadow: 0 0 12px rgba(251, 113, 133, 0.95), 0 0 4px #ffffff; transform: scale(1.16);
         }
         .memory-active-zero {
-            background: rgba(250, 204, 21, 0.95) !important;
-            color: #0f172a !important;
-            border-color: #fef9c3 !important;
-            box-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 4px #ffffff;
-            transform: scale(1.16);
+            background: rgba(250, 204, 21, 0.95) !important; color: #0f172a !important; border-color: #fef9c3 !important;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 4px #ffffff; transform: scale(1.16);
         }
     </style>
 </head>
@@ -222,33 +178,89 @@
                 <h1 class="text-xl font-black text-white tracking-wide">カードゲームリモート対戦ツール</h1>
                 <p class="text-xs text-slate-400 mt-1">ルームを作成または参加して、リアルタイムで対戦を開始します。</p>
             </div>
-
             <button id="btn-create-room" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
                 <span>ルームを作成する（プレイヤーA）</span>
             </button>
-
             <div class="relative flex items-center justify-center">
                 <div class="border-t border-slate-800 w-full"></div>
                 <span class="bg-slate-900 px-3 text-[10px] text-slate-500 font-bold shrink-0">または</span>
                 <div class="border-t border-slate-800 w-full"></div>
             </div>
-
             <div class="flex flex-col gap-2">
                 <label for="join-room-input" class="text-[11px] font-bold text-slate-300">ルームIDを入力して参加（プレイヤーB）</label>
                 <div class="flex gap-2">
                     <input id="join-room-input" type="text" maxlength="10" placeholder="例: ABC123" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-rose-500" />
-                    <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition cursor-pointer shrink-0">
-                        参加する
-                    </button>
+                    <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition cursor-pointer shrink-0">参加する</button>
+                </div>
+            </div>
+            <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
+                <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">1人でテストする（ローカルモード）</button>
+                <p id="modal-status" class="text-[11px] text-center text-slate-400 min-h-[16px]"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 対戦設定ポップアップモーダル -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-600/90 shadow-2xl p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5">
+                <h2 class="text-base font-black text-white tracking-wide">対戦設定</h2>
+                <button id="btn-close-settings" type="button" class="text-slate-400 hover:text-white text-lg leading-none px-1 cursor-pointer">×</button>
+            </div>
+
+            <!-- タイトル設定 -->
+            <div class="flex flex-col gap-1.5">
+                <label for="game-title-select" class="text-xs font-bold text-slate-300">タイトル設定</label>
+                <select id="game-title-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-bold text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer">
+                    <option value="yugioh">遊戯王</option>
+                    <option value="dm">デュエマ</option>
+                    <option value="pokeca">ポケカ</option>
+                    <option value="digimon">デジカ</option>
+                    <option value="loveca">ラブカ</option>
+                    <option value="mtg">MTG</option>
+                    <option value="nijisanji">にじさんじ</option>
+                </select>
+            </div>
+
+            <!-- マッチ設定 -->
+            <div class="flex flex-col gap-1.5">
+                <span class="text-xs font-bold text-slate-300">マッチ設定</span>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-match-format="BO1" class="match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition">BO1</button>
+                    <button type="button" data-match-format="BO3" class="match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition">BO3 (2先)</button>
+                    <button type="button" data-match-format="BO5" class="match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition">BO5 (3先)</button>
                 </div>
             </div>
 
-            <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
-                <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">
-                    1人でテストする（ローカルモード）
-                </button>
-                <p id="modal-status" class="text-[11px] text-center text-slate-400 min-h-[16px]"></p>
+            <!-- 制限時間設定 -->
+            <div class="flex flex-col gap-2">
+                <span class="text-xs font-bold text-slate-300">制限時間設定</span>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" data-timer-mode="countup" class="timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition">カウントアップ</button>
+                    <button type="button" data-timer-mode="countdown" class="timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition">カウントダウン</button>
+                    <button type="button" data-timer-mode="stopwatch" class="timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition">ストップウォッチ</button>
+                    <button type="button" data-timer-mode="chess" class="timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition">チェスクロック</button>
+                </div>
+
+                <!-- 持ち時間入力（カウントアップ以外で表示） -->
+                <div id="time-limit-fields" class="hidden bg-slate-950/75 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-slate-300">持ち時間 (min : sec)</span>
+                        <div class="flex items-center gap-1">
+                            <input id="setting-time-min" type="number" min="0" max="99" value="20" class="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center text-xs font-mono font-bold text-white" />
+                            <span class="text-slate-400 font-bold">:</span>
+                            <input id="setting-time-sec" type="number" min="0" max="59" value="0" class="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center text-xs font-mono font-bold text-white" />
+                        </div>
+                    </div>
+                    <!-- 秒読み（チェスクロック選択時のみ表示） -->
+                    <div id="byoyomi-field" class="hidden flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800">
+                        <span class="text-[11px] font-bold text-amber-300">秒読み (sec)</span>
+                        <input id="setting-byoyomi-sec" type="number" min="0" max="120" value="30" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center text-xs font-mono font-bold text-white" />
+                    </div>
+                </div>
             </div>
+
+            <button id="btn-apply-settings" type="button" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs tracking-wider cursor-pointer transition">設定を反映して閉じる</button>
         </div>
     </div>
 
@@ -280,7 +292,7 @@
             </div>
         </div>
 
-        <!-- 上部オーバーレイ帯（3カラム固定：A帯｜中央タイトル｜B帯） -->
+        <!-- 上部オーバーレイ帯 -->
         <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
             <div id="top-band-shell" class="w-full min-h-[52px] grid grid-cols-[1fr_auto_1fr] items-stretch border-b border-white/15 pointer-events-auto shadow-sm">
                 <div id="band-a" class="flex items-center justify-between gap-2 px-3 py-1"></div>
@@ -315,28 +327,48 @@
             <p id="memo-body" class="text-xs text-slate-100 leading-relaxed whitespace-pre-line"></p>
         </div>
 
-        <!-- 左下：手番バッジ＆経過ターン数＆先攻後攻ステータス -->
-        <div class="absolute bottom-3 left-3 z-20 flex items-center gap-2 pointer-events-none flex-wrap">
-            <div id="turn-badge" class="flex items-center gap-2.5 px-4 py-2 rounded-xl backdrop-blur-md shadow-lg transition-all duration-300">
-                <span id="turn-dot" class="w-3 h-3 rounded-full animate-ping"></span>
-                <span id="turn-label" class="text-base font-black tracking-wide">プレイヤーA のターン</span>
-            </div>
-            <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700/70 backdrop-blur-md text-[11px] flex items-center gap-2">
-                <span id="badge-name-a" class="font-bold">プレイヤーA</span>:<span id="badge-order-a" class="font-bold text-amber-300">先攻</span><span id="badge-turns-a" class="font-mono font-black text-white">(T0)</span>
-                <span class="text-slate-600">|</span>
-                <span id="badge-name-b" class="font-bold">プレイヤーB</span>:<span id="badge-order-b" class="font-bold text-slate-300">後攻</span><span id="badge-turns-b" class="font-mono font-black text-white">(T0)</span>
-            </div>
+        <!-- 下部中央：BO3/BO5 勝利数カウントウィンドウ -->
+        <div id="match-score-window" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-xl bg-slate-950/85 border border-amber-400/40 backdrop-blur-md shadow-lg flex items-center gap-3">
+            <span id="score-name-a" class="text-xs font-bold">プレイヤーA</span>
+            <span class="font-mono text-lg font-black text-amber-300 tracking-widest"><span id="score-win-a">0</span> - <span id="score-win-b">0</span></span>
+            <span id="score-name-b" class="text-xs font-bold">プレイヤーB</span>
         </div>
 
-        <!-- 右下：経過時間タイマー＆ショートカットヒント -->
-        <div class="absolute bottom-3 right-3 z-20 flex items-center gap-2">
+        <!-- 左下：手番バッジ＆先攻後攻＆目立たない設定表示 -->
+        <div class="absolute bottom-3 left-3 z-20 flex flex-col gap-1 pointer-events-none">
+            <div class="flex items-center gap-2 flex-wrap">
+                <div id="turn-badge" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl backdrop-blur-md shadow-lg transition-all duration-300">
+                    <span id="turn-dot" class="w-2.5 h-2.5 rounded-full animate-ping"></span>
+                    <span id="turn-label" class="text-sm font-black tracking-wide">プレイヤーA のターン</span>
+                </div>
+                <div class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-slate-700/70 backdrop-blur-md text-[10px] flex items-center gap-1.5">
+                    <span id="badge-name-a" class="font-bold">プレイヤーA</span>:<span id="badge-order-a" class="font-bold text-amber-300">先攻</span><span id="badge-turns-a" class="font-mono font-black text-white">(T0)</span>
+                    <span class="text-slate-600">|</span>
+                    <span id="badge-name-b" class="font-bold">プレイヤーB</span>:<span id="badge-order-b" class="font-bold text-slate-300">後攻</span><span id="badge-turns-b" class="font-mono font-black text-white">(T0)</span>
+                </div>
+            </div>
+            <!-- 目立たない現在の設定表示 -->
+            <div id="subtle-settings-info" class="text-[9px] text-slate-400/80 px-1 tracking-wide">BO1 / カウントアップ / 遊戯王</div>
+        </div>
+
+        <!-- 右下：制限時間・経過時間タイマー -->
+        <div class="absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
+            <!-- 共有タイマー（カウントアップ／カウントダウン） -->
             <button id="match-timer-btn" type="button" title="クリックで一時停止 / 再開" class="px-3 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-600/80 backdrop-blur-md shadow-lg flex items-center gap-1.5 cursor-pointer transition">
                 <span id="match-timer-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
                 <span id="match-timer-text" class="font-mono text-sm font-black tracking-wider text-white tabular-nums">00:00</span>
             </button>
-            <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/65 border border-slate-700/50 backdrop-blur-md text-[10px] text-slate-300 flex items-center gap-1.5 pointer-events-none">
-                <kbd class="px-1 rounded bg-slate-800 border border-slate-600 text-slate-100 font-mono text-[9px] font-bold">Space</kbd>
-                <span id="shortcut-space-desc">手番</span>
+            <!-- 個別タイマー（ストップウォッチ／チェスクロック） -->
+            <div id="dual-timer-box" class="hidden flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/85 border border-slate-600/80 backdrop-blur-md shadow-lg text-xs font-mono font-black">
+                <span id="timer-a-label" class="text-[10px]">A</span>
+                <span id="timer-a-text" class="text-white tabular-nums">20:00</span>
+                <span class="text-slate-600">|</span>
+                <span id="timer-b-label" class="text-[10px]">B</span>
+                <span id="timer-b-text" class="text-white tabular-nums">20:00</span>
+            </div>
+            <div class="px-2 py-1.5 rounded-lg bg-slate-900/65 border border-slate-700/50 backdrop-blur-md text-[9px] text-slate-300 flex items-center gap-1 pointer-events-none">
+                <kbd class="px-1 rounded bg-slate-800 border border-slate-600 text-slate-100 font-mono text-[8px] font-bold">Space</kbd>
+                <span id="shortcut-space-desc">進行</span>
                 <span id="shortcut-extra" class="text-slate-400"></span>
             </div>
         </div>
@@ -357,12 +389,18 @@
             </div>
         </div>
 
-        <!-- 対戦開始 / 手番 / ターン数 / 勝利 / フェイズ オーバーレイ -->
+        <!-- 一時バナーオーバーレイ -->
         <div id="banner-overlay" class="hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center px-6">
             <div id="banner-text" class="text-6xl md:text-7xl font-black tracking-wider px-10 py-5 rounded-3xl border-y-2 border-white/35 bg-slate-950/60 backdrop-blur-[2px] text-center"></div>
         </div>
 
-        <!-- 中央オーバーレイ（ダイス・コイントス・先後決定） -->
+        <!-- 固定メッセージオーバーレイ（勝利／タイムアップ用：クリックorキーで閉じる） -->
+        <div id="persistent-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex flex-col items-center justify-center gap-4 px-6 cursor-pointer">
+            <div id="persistent-text" class="text-5xl md:text-7xl font-black tracking-wider px-10 py-6 rounded-3xl border-y-2 border-white/40 bg-slate-950/75 text-center shadow-2xl"></div>
+            <span class="text-xs text-slate-300 tracking-wide">画面をクリック または 何かしらのキーを押すと閉じます</span>
+        </div>
+
+        <!-- ダイス・コイン・先後オーバーレイ -->
         <div id="animation-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center cursor-pointer" title="クリックで閉じる">
             <div class="flex flex-col items-center justify-center gap-3 p-8 rounded-3xl bg-slate-900/90 border border-slate-600/80 shadow-2xl min-w-[260px]">
                 <span id="anim-title" class="text-xs font-bold tracking-widest uppercase text-slate-400">RESULT</span>
@@ -376,7 +414,7 @@
     <!-- 右サイドバー (右側 20%) -->
     <aside class="w-[20%] min-w-[235px] max-w-[330px] h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between p-2 gap-2 overflow-hidden">
 
-        <!-- 右上：自分の画面のみを表示 -->
+        <!-- 右上：自分の画面のみ -->
         <div class="shrink-0">
             <div id="self-cam-box" class="relative w-full h-[18vh] min-h-[120px] max-h-[180px] rounded-lg overflow-hidden bg-slate-950 border-2 border-sky-500/80 shadow flex items-center justify-center">
                 <video id="video-self" autoplay playsinline muted class="hidden w-full h-full object-contain bg-slate-950 mirror-video"></video>
@@ -409,60 +447,42 @@
                 </div>
             </div>
 
+            <!-- 自分の名前 & 自分専用のプレイヤーカラー（サンプル丸ボタン） -->
             <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0 flex flex-col gap-1.5">
                 <div>
                     <label for="self-name-input" id="self-name-label" class="block text-[9px] font-bold text-slate-400 mb-0.5">自分の名前</label>
                     <input id="self-name-input" type="text" value="プレイヤーA" placeholder="名前を入力" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-sky-500" />
                 </div>
-                <div class="grid grid-cols-2 gap-1">
-                    <div>
-                        <label for="color-select-a" class="block text-[8px] font-bold text-slate-400 mb-0.5">Aカラー</label>
-                        <select id="color-select-a" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-bold text-slate-100 cursor-pointer"></select>
-                    </div>
-                    <div>
-                        <label for="color-select-b" class="block text-[8px] font-bold text-slate-400 mb-0.5">Bカラー</label>
-                        <select id="color-select-b" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[10px] font-bold text-slate-100 cursor-pointer"></select>
-                    </div>
+                <div>
+                    <span class="block text-[9px] font-bold text-slate-400 mb-1">自分のカラー</span>
+                    <div id="self-color-swatches" class="flex items-center justify-between gap-1.5 px-1"></div>
                 </div>
             </div>
 
-            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0">
-                <label for="game-title-select" class="block text-[9px] font-bold text-slate-400 mb-0.5">カードゲームタイトル</label>
-                <select id="game-title-select" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] font-bold text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer">
-                    <option value="yugioh">遊戯王</option>
-                    <option value="dm">デュエマ</option>
-                    <option value="pokeca">ポケカ</option>
-                    <option value="digimon">デジカ</option>
-                    <option value="loveca">ラブカ</option>
-                    <option value="mtg">MTG</option>
-                    <option value="nijisanji">にじさんじ</option>
-                </select>
-            </div>
+            <!-- 対戦設定ボタン -->
+            <button id="btn-open-settings" type="button" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-[11px] font-bold shadow cursor-pointer transition shrink-0">
+                対戦設定
+            </button>
 
             <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 shrink-0 flex flex-col gap-1.5">
                 <button id="btn-start-match" class="w-full py-1.5 rounded-lg bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 hover:brightness-110 active:scale-[0.98] text-white text-[11px] font-black tracking-wider shadow-lg cursor-pointer transition">
                     対戦開始
                 </button>
-
                 <div class="flex items-center gap-1.5 px-0.5">
                     <button id="btn-toggle-se" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-emerald-300 cursor-pointer shrink-0">SE: ON</button>
                     <input id="se-volume-slider" type="range" min="0" max="1" step="0.05" value="0.5" class="flex-1 h-1 accent-sky-400 cursor-pointer" title="SE音量" />
                 </div>
-
                 <div class="grid grid-cols-2 gap-1">
                     <button id="btn-auto-order" class="py-1.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 text-[10px] font-bold cursor-pointer transition">先後自動決定</button>
                     <button id="btn-manual-order" class="py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10px] font-semibold cursor-pointer transition">先後手動切替</button>
                 </div>
-
                 <button id="btn-switch-turn" class="w-full py-1.5 rounded bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white text-[11px] font-bold shadow transition flex items-center justify-center gap-1 cursor-pointer">
                     <span>手番を移動</span>
                 </button>
-
                 <div class="grid grid-cols-2 gap-1">
                     <button id="btn-roll-dice" class="py-1.5 rounded bg-indigo-600/90 hover:bg-indigo-500 text-white text-[10px] font-bold cursor-pointer transition">6面ダイス</button>
                     <button id="btn-flip-coin" class="py-1.5 rounded bg-amber-600/90 hover:bg-amber-500 text-white text-[10px] font-bold cursor-pointer transition">コイントス</button>
                 </div>
-
                 <button id="btn-reset-all" class="w-full py-1 rounded bg-rose-900/40 hover:bg-rose-800/60 border border-rose-700/60 text-rose-200 text-[10px] font-bold cursor-pointer transition">
                     数値を初期値にリセット
                 </button>
@@ -488,11 +508,7 @@
         import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = 'tcg-remote-tool';
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let roomDocRef = null;
-        let unsubscribeRoom = null;
+        let db = null, auth = null, currentUser = null, roomDocRef = null, unsubscribeRoom = null;
 
         const firebaseConfig = {
             apiKey: "AIzaSyDVuWudEnZZB4YHJrUIKEZIz95v7CtWYYk",
@@ -505,39 +521,44 @@
         };
 
         const PLAYER_COLORS = {
-            sky:     { label: 'スカイ',     bandBg: 'rgba(2, 132, 199, 0.34)',   border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.92)',  soft: 'rgba(56, 189, 248, 0.32)',  text: '#7dd3fc', badgeBg: 'rgba(14, 165, 233, 0.28)',  gradient: 'linear-gradient(180deg, #ffffff 0%, #7dd3fc 50%, #0284c7 100%)' },
-            rose:    { label: 'ローズ',     bandBg: 'rgba(225, 29, 72, 0.34)',   border: '#fb7185', glow: 'rgba(251, 113, 133, 0.92)', soft: 'rgba(251, 113, 133, 0.32)', text: '#fda4af', badgeBg: 'rgba(244, 63, 94, 0.28)',   gradient: 'linear-gradient(180deg, #fff1f2 0%, #fda4af 50%, #e11d48 100%)' },
-            emerald: { label: 'エメラルド', bandBg: 'rgba(5, 150, 105, 0.34)',   border: '#34d399', glow: 'rgba(52, 211, 153, 0.92)',  soft: 'rgba(52, 211, 153, 0.32)',  text: '#6ee7b7', badgeBg: 'rgba(16, 185, 129, 0.28)',  gradient: 'linear-gradient(180deg, #ecfdf5 0%, #6ee7b7 50%, #059669 100%)' },
-            amber:   { label: 'アンバー',   bandBg: 'rgba(217, 119, 6, 0.36)',   border: '#fbbf24', glow: 'rgba(251, 191, 36, 0.92)',  soft: 'rgba(251, 191, 36, 0.32)',  text: '#fde68a', badgeBg: 'rgba(245, 158, 11, 0.28)',  gradient: 'linear-gradient(180deg, #fffbeb 0%, #fde68a 50%, #d97706 100%)' },
-            violet:  { label: 'バイオレット', bandBg: 'rgba(124, 58, 237, 0.35)', border: '#a78bfa', glow: 'rgba(167, 139, 250, 0.92)', soft: 'rgba(167, 139, 250, 0.32)', text: '#ddd6fe', badgeBg: 'rgba(139, 92, 246, 0.28)',  gradient: 'linear-gradient(180deg, #f5f3ff 0%, #ddd6fe 50%, #7c3aed 100%)' },
-            cyan:    { label: 'シアン',     bandBg: 'rgba(8, 145, 178, 0.35)',   border: '#22d3ee', glow: 'rgba(34, 211, 238, 0.92)',  soft: 'rgba(34, 211, 238, 0.32)',  text: '#a5f3fc', badgeBg: 'rgba(6, 182, 212, 0.28)',   gradient: 'linear-gradient(180deg, #ecfeff 0%, #a5f3fc 50%, #0891b2 100%)' },
+            sky:     { hex: '#38bdf8', bandBg: 'rgba(2, 132, 199, 0.34)',   border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.92)',  soft: 'rgba(56, 189, 248, 0.32)',  text: '#7dd3fc', badgeBg: 'rgba(14, 165, 233, 0.28)',  gradient: 'linear-gradient(180deg, #ffffff 0%, #7dd3fc 50%, #0284c7 100%)' },
+            rose:    { hex: '#fb7185', bandBg: 'rgba(225, 29, 72, 0.34)',   border: '#fb7185', glow: 'rgba(251, 113, 133, 0.92)', soft: 'rgba(251, 113, 133, 0.32)', text: '#fda4af', badgeBg: 'rgba(244, 63, 94, 0.28)',   gradient: 'linear-gradient(180deg, #fff1f2 0%, #fda4af 50%, #e11d48 100%)' },
+            emerald: { hex: '#34d399', bandBg: 'rgba(5, 150, 105, 0.34)',   border: '#34d399', glow: 'rgba(52, 211, 153, 0.92)',  soft: 'rgba(52, 211, 153, 0.32)',  text: '#6ee7b7', badgeBg: 'rgba(16, 185, 129, 0.28)',  gradient: 'linear-gradient(180deg, #ecfdf5 0%, #6ee7b7 50%, #059669 100%)' },
+            amber:   { hex: '#fbbf24', bandBg: 'rgba(217, 119, 6, 0.36)',   border: '#fbbf24', glow: 'rgba(251, 191, 36, 0.92)',  soft: 'rgba(251, 191, 36, 0.32)',  text: '#fde68a', badgeBg: 'rgba(245, 158, 11, 0.28)',  gradient: 'linear-gradient(180deg, #fffbeb 0%, #fde68a 50%, #d97706 100%)' },
+            violet:  { hex: '#a78bfa', bandBg: 'rgba(124, 58, 237, 0.35)', border: '#a78bfa', glow: 'rgba(167, 139, 250, 0.92)', soft: 'rgba(167, 139, 250, 0.32)', text: '#ddd6fe', badgeBg: 'rgba(139, 92, 246, 0.28)',  gradient: 'linear-gradient(180deg, #f5f3ff 0%, #ddd6fe 50%, #7c3aed 100%)' },
+            cyan:    { hex: '#22d3ee', bandBg: 'rgba(8, 145, 178, 0.35)',   border: '#22d3ee', glow: 'rgba(34, 211, 238, 0.92)',  soft: 'rgba(34, 211, 238, 0.32)',  text: '#a5f3fc', badgeBg: 'rgba(6, 182, 212, 0.28)',   gradient: 'linear-gradient(180deg, #ecfeff 0%, #a5f3fc 50%, #0891b2 100%)' },
+        };
+
+        const TITLE_LABELS = {
+            yugioh: '遊戯王', dm: 'デュエマ', pokeca: 'ポケカ',
+            digimon: 'デジカ', loveca: 'ラブカ', mtg: 'MTG', nijisanji: 'にじさんじ'
+        };
+
+        const TIMER_MODE_LABELS = {
+            countup: 'カウントアップ', countdown: 'カウントダウン',
+            stopwatch: 'ストップウォッチ', chess: 'チェスクロック'
         };
 
         const NIJI_COLORS = [
-            { id: 'red',    label: '赤',     hex: '#ef4444' },
-            { id: 'orange', label: '橙',     hex: '#f97316' },
-            { id: 'yellow', label: '黄',     hex: '#eab308' },
-            { id: 'green',  label: '緑',     hex: '#22c55e' },
-            { id: 'cyan',   label: '水色',   hex: '#06b6d4' },
-            { id: 'blue',   label: '青',     hex: '#3b82f6' },
-            { id: 'purple', label: '紫',     hex: '#a855f7' },
+            { id: 'red', label: '赤', hex: '#ef4444' },
+            { id: 'orange', label: '橙', hex: '#f97316' },
+            { id: 'yellow', label: '黄', hex: '#eab308' },
+            { id: 'green', label: '緑', hex: '#22c55e' },
+            { id: 'cyan', label: '水色', hex: '#06b6d4' },
+            { id: 'blue', label: '青', hex: '#3b82f6' },
+            { id: 'purple', label: '紫', hex: '#a855f7' },
         ];
 
         const PHASES = {
-            yugioh: [
-                'ドローフェイズ', 'スタンバイフェイズ', 'メインフェイズ',
-                'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'
-            ],
+            yugioh: ['ドローフェイズ', 'スタンバイフェイズ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
             loveca: [
                 { label: '先攻 メインフェイズ', side: 'first' },
                 { label: '後攻 メインフェイズ', side: 'second' },
                 { label: '先攻 ライブフェイズ', side: 'first' },
                 { label: '後攻 ライブフェイズ', side: 'second' }
             ],
-            mtg: [
-                'アンタップ・ステップ', 'アップキープ・ステップ', 'ドロー・ステップ',
-                'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'
-            ]
+            mtg: ['アンタップ・ステップ', 'アップキープ・ステップ', 'ドロー・ステップ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
+            nijisanji: ['スタートフェイズ', 'メインフェイズ', 'アクションフェイズ', 'セットフェイズ', 'エンドフェイズ']
         };
 
         const TITLE_MEMOS = {
@@ -547,20 +568,20 @@
             digimon:   { title: 'デジカ メモ',    body: '初期手札５枚\n先攻ドローなし\nマリガンあり（すべて戻してシャッフルし引き直し）' },
             loveca:    { title: 'ラブカ メモ',    body: '初期手札６枚\n先攻ドローあり\nマリガンあり（任意の枚数山下において引き直し、その後シャッフル）' },
             mtg:       { title: 'MTG メモ',       body: '初期手札７枚\n先攻ドローなし\nマリガンあり（すべて戻してシャッフルし引き直し、マリガンした回数分手札をデッキの下におく）' },
-            nijisanji: { title: 'にじさんじ メモ', body: '赤・橙・黄・緑・水色・青・紫の7色を点灯\n相手の7色をすべて点灯させたプレイヤーが勝利' }
+            nijisanji: { title: 'にじさんじ メモ', body: '初期手札 先攻5枚 / 後攻7枚\n1ターン目のドローはお互いになし\nマリガンあり（すべて戻してシャッフルし引き直し）' }
         };
 
         const HEART_COLORS = [
-            { id: 'pink',   label: 'ピンク', hex: '#ec4899' },
-            { id: 'green',  label: '緑',     hex: '#22c55e' },
-            { id: 'cyan',   label: '水色',   hex: '#06b6d4' },
-            { id: 'red',    label: '赤',     hex: '#ef4444' },
-            { id: 'yellow', label: '黄',     hex: '#eab308' },
-            { id: 'purple', label: '紫',     hex: '#a855f7' },
+            { id: 'pink', label: 'ピンク', hex: '#ec4899' }, { id: 'green', label: '緑', hex: '#22c55e' },
+            { id: 'cyan', label: '水色', hex: '#06b6d4' },   { id: 'red', label: '赤', hex: '#ef4444' },
+            { id: 'yellow', label: '黄', hex: '#eab308' },   { id: 'purple', label: '紫', hex: '#a855f7' },
         ];
 
         const createInitialTools = () => ({
-            yugioh: { lpA: 8000, lpB: 8000, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
+            yugioh: {
+                lpA: 8000, lpB: 8000, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0,
+                chainCount: 1, noChainA: false, noChainB: false
+            },
             dm: { shieldA: 5, shieldB: 5, manaMaxA: 0, manaAvailA: 0, manaMaxB: 0, manaAvailB: 0, countersA: [0,0,0], countersB: [0,0,0] },
             pokeca: { sideA: 6, sideB: 6 },
             digimon: { secA: 5, secB: 5, memory: 0 },
@@ -573,7 +594,8 @@
             mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
             nijisanji: {
                 litA: [false,false,false,false,false,false,false],
-                litB: [false,false,false,false,false,false,false]
+                litB: [false,false,false,false,false,false,false],
+                phaseIndex: 0
             }
         });
 
@@ -587,40 +609,32 @@
             turnCountA: 0,
             turnCountB: 0,
             gameTitle: 'yugioh',
+            matchFormat: 'BO1',
+            matchWinsA: 0,
+            matchWinsB: 0,
+            timerMode: 'countup',
+            timeLimitSec: 1200,
+            byoyomiSec: 30,
+            timerSharedSec: 0,
+            timerASec: 1200,
+            timerBSec: 1200,
+            timerRunning: true,
             tools: createInitialTools(),
             lastAction: null,
             updatedAt: Date.now()
         });
 
         let state = createDefaultState();
-        let myRole = 'a';
-        let roomId = null;
-        let isOnline = false;
-        let lastSeenActionId = null;
-        let overlayTimer = null;
-        let bannerTimer = null;
-        let bannerChainTimer = null;
-        let lpPopoverTarget = null;
-        let prevShieldA = 5;
-        let prevShieldB = 5;
-        let victoryTriggered = false;
-        let peerDisconnectLogged = false;
-        let remoteStreamConnected = false;
-
-        // 経過時間タイマー (min:sec)
-        let timerMin = 0;
-        let timerSec = 0;
-        let timerRunning = false;
+        let myRole = 'a', roomId = null, isOnline = false, lastSeenActionId = null;
+        let overlayTimer = null, bannerTimer = null, bannerChainTimer = null;
+        let lpPopoverTarget = null, prevShieldA = 5, prevShieldB = 5;
+        let victoryTriggered = false, timeUpTriggered = false;
+        let peerDisconnectLogged = false, remoteStreamConnected = false;
         let timerInterval = null;
+        let draftMatchFormat = 'BO1', draftTimerMode = 'countup';
 
-        let audioCtx = null;
-        let isSeEnabled = true;
-        let seVolume = 0.5;
-
-        let peer = null;
-        let selfStream = null;
-        let isMicMuted = false;
-        let activeCall = null;
+        let audioCtx = null, isSeEnabled = true, seVolume = 0.5;
+        let peer = null, selfStream = null, isMicMuted = false, activeCall = null;
 
         const els = {
             roomModal: document.getElementById('room-modal'),
@@ -630,10 +644,20 @@
             joinRoomInput: document.getElementById('join-room-input'),
             btnLocalMode: document.getElementById('btn-local-mode'),
 
+            settingsModal: document.getElementById('settings-modal'),
+            btnOpenSettings: document.getElementById('btn-open-settings'),
+            btnCloseSettings: document.getElementById('btn-close-settings'),
+            btnApplySettings: document.getElementById('btn-apply-settings'),
+            gameTitleSelect: document.getElementById('game-title-select'),
+            timeLimitFields: document.getElementById('time-limit-fields'),
+            byoyomiField: document.getElementById('byoyomi-field'),
+            settingTimeMin: document.getElementById('setting-time-min'),
+            settingTimeSec: document.getElementById('setting-time-sec'),
+            settingByoyomiSec: document.getElementById('setting-byoyomi-sec'),
+
             mainStage: document.getElementById('main-stage'),
             opponentVideoMain: document.getElementById('opponent-video-main'),
             opponentPlaceholderMain: document.getElementById('opponent-placeholder-main'),
-
             bandA: document.getElementById('band-a'),
             bandCenter: document.getElementById('band-center'),
             bandB: document.getElementById('band-b'),
@@ -652,6 +676,12 @@
             memoBody: document.getElementById('memo-body'),
             memoClose: document.getElementById('memo-close'),
 
+            matchScoreWindow: document.getElementById('match-score-window'),
+            scoreNameA: document.getElementById('score-name-a'),
+            scoreNameB: document.getElementById('score-name-b'),
+            scoreWinA: document.getElementById('score-win-a'),
+            scoreWinB: document.getElementById('score-win-b'),
+
             turnBadge: document.getElementById('turn-badge'),
             turnDot: document.getElementById('turn-dot'),
             turnLabel: document.getElementById('turn-label'),
@@ -661,12 +691,18 @@
             badgeOrderB: document.getElementById('badge-order-b'),
             badgeTurnsA: document.getElementById('badge-turns-a'),
             badgeTurnsB: document.getElementById('badge-turns-b'),
+            subtleSettingsInfo: document.getElementById('subtle-settings-info'),
             shortcutSpaceDesc: document.getElementById('shortcut-space-desc'),
             shortcutExtra: document.getElementById('shortcut-extra'),
 
             matchTimerBtn: document.getElementById('match-timer-btn'),
             matchTimerDot: document.getElementById('match-timer-dot'),
             matchTimerText: document.getElementById('match-timer-text'),
+            dualTimerBox: document.getElementById('dual-timer-box'),
+            timerALabel: document.getElementById('timer-a-label'),
+            timerBLabel: document.getElementById('timer-b-label'),
+            timerAText: document.getElementById('timer-a-text'),
+            timerBText: document.getElementById('timer-b-text'),
 
             selfCamBox: document.getElementById('self-cam-box'),
             videoSelf: document.getElementById('video-self'),
@@ -680,12 +716,9 @@
             roomIdDisplay: document.getElementById('room-id-display'),
             syncStatusBadge: document.getElementById('sync-status-badge'),
             btnCopyRoom: document.getElementById('btn-copy-room'),
-
             selfNameLabel: document.getElementById('self-name-label'),
             selfNameInput: document.getElementById('self-name-input'),
-            colorSelectA: document.getElementById('color-select-a'),
-            colorSelectB: document.getElementById('color-select-b'),
-            gameTitleSelect: document.getElementById('game-title-select'),
+            selfColorSwatches: document.getElementById('self-color-swatches'),
 
             btnStartMatch: document.getElementById('btn-start-match'),
             btnToggleSe: document.getElementById('btn-toggle-se'),
@@ -703,200 +736,133 @@
 
             bannerOverlay: document.getElementById('banner-overlay'),
             bannerText: document.getElementById('banner-text'),
+            persistentOverlay: document.getElementById('persistent-overlay'),
+            persistentText: document.getElementById('persistent-text'),
 
             overlay: document.getElementById('animation-overlay'),
             animTitle: document.getElementById('anim-title'),
             animVisual: document.getElementById('anim-visual'),
             animResultText: document.getElementById('anim-result-text'),
-
             actionLog: document.getElementById('action-log'),
             btnClearLog: document.getElementById('btn-clear-log'),
             toast: document.getElementById('toast')
         };
-
-        // カラーセレクト初期化
-        Object.entries(PLAYER_COLORS).forEach(([key, cfg]) => {
-            const optA = document.createElement('option');
-            optA.value = key;
-            optA.textContent = cfg.label;
-            els.colorSelectA.appendChild(optA);
-
-            const optB = document.createElement('option');
-            optB.value = key;
-            optB.textContent = cfg.label;
-            els.colorSelectB.appendChild(optB);
-        });
 
         function getColorCfg(side) {
             const key = side === 'a' ? state.colorA : state.colorB;
             return PLAYER_COLORS[key] || (side === 'a' ? PLAYER_COLORS.sky : PLAYER_COLORS.rose);
         }
 
-        function getSecondPlayer() {
-            return state.firstPlayer === 'a' ? 'b' : 'a';
+        function formatMMSS(totalSec) {
+            const s = Math.max(0, Math.floor(totalSec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${String(Math.min(m, 99)).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
         }
 
-        function getLovecaTurnForPhase(idx) {
-            const item = PHASES.loveca[idx] || PHASES.loveca[0];
-            return item.side === 'first' ? state.firstPlayer : getSecondPlayer();
+        function renderColorSwatches() {
+            const myColor = myRole === 'a' ? state.colorA : state.colorB;
+            els.selfColorSwatches.innerHTML = Object.entries(PLAYER_COLORS).map(([key, cfg]) => {
+                const selected = key === myColor;
+                return `<button type="button" onclick="window.setMyColor('${key}')" title="" class="w-6 h-6 rounded-full cursor-pointer transition ${selected ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'}" style="background:${cfg.hex};"></button>`;
+            }).join('');
         }
 
-        // ===== 経過時間タイマー =====
-        function renderTimer() {
-            els.matchTimerText.textContent = `${String(timerMin).padStart(2, '0')}:${String(timerSec).padStart(2, '0')}`;
-            els.matchTimerDot.className = `w-2 h-2 rounded-full ${timerRunning ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
-        }
+        window.setMyColor = (key) => {
+            if (!PLAYER_COLORS[key]) return;
+            if (myRole === 'a') state.colorA = key;
+            else state.colorB = key;
+            pushState();
+        };
 
-        function startMatchTimerFromZero() {
-            timerMin = 0;
-            timerSec = 0;
-            timerRunning = true;
+        function startTimerLoop() {
             if (timerInterval) clearInterval(timerInterval);
             timerInterval = setInterval(() => {
-                if (!timerRunning) return;
-                timerSec += 1;
-                if (timerSec >= 60) {
-                    timerSec = 0;
-                    timerMin += 1;
+                if (!state.timerRunning || timeUpTriggered) return;
+                if (state.timerMode === 'countup') {
+                    state.timerSharedSec += 1;
+                    if (state.timerSharedSec >= 6000) state.timerSharedSec = 0;
+                    renderTimerUI();
+                } else if (state.timerMode === 'countdown') {
+                    if (state.timerSharedSec > 0) {
+                        state.timerSharedSec -= 1;
+                        renderTimerUI();
+                        if (state.timerSharedSec === 0) triggerTimeUp(null);
+                    }
+                } else if (state.timerMode === 'stopwatch' || state.timerMode === 'chess') {
+                    if (state.currentTurn === 'a') {
+                        if (state.timerASec > 0) {
+                            state.timerASec -= 1;
+                            renderTimerUI();
+                            if (state.timerASec === 0) triggerTimeUp('b');
+                        }
+                    } else {
+                        if (state.timerBSec > 0) {
+                            state.timerBSec -= 1;
+                            renderTimerUI();
+                            if (state.timerBSec === 0) triggerTimeUp('a');
+                        }
+                    }
                 }
-                if (timerMin > 99) {
-                    timerMin = 0;
-                    timerSec = 0;
-                }
-                renderTimer();
             }, 1000);
-            renderTimer();
+        }
+
+        function renderTimerUI() {
+            if (state.timerMode === 'countup' || state.timerMode === 'countdown') {
+                els.matchTimerBtn.classList.remove('hidden');
+                els.dualTimerBox.classList.add('hidden');
+                els.matchTimerText.textContent = formatMMSS(state.timerSharedSec);
+                els.matchTimerDot.className = `w-2 h-2 rounded-full ${state.timerRunning ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+            } else {
+                els.matchTimerBtn.classList.add('hidden');
+                els.dualTimerBox.classList.remove('hidden');
+                const cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
+                els.timerALabel.style.color = cfgA.text;
+                els.timerBLabel.style.color = cfgB.text;
+                els.timerAText.textContent = formatMMSS(state.timerASec);
+                els.timerBText.textContent = formatMMSS(state.timerBSec);
+                els.timerAText.className = `tabular-nums ${state.currentTurn === 'a' ? 'text-amber-300' : 'text-slate-300'}`;
+                els.timerBText.className = `tabular-nums ${state.currentTurn === 'b' ? 'text-amber-300' : 'text-slate-300'}`;
+            }
         }
 
         els.matchTimerBtn.addEventListener('click', () => {
-            if (!timerInterval && timerMin === 0 && timerSec === 0 && !timerRunning) {
-                startMatchTimerFromZero();
-                return;
-            }
-            timerRunning = !timerRunning;
-            renderTimer();
-            showToast(timerRunning ? '経過時間を再開しました' : '経過時間を一時停止しました');
+            state.timerRunning = !state.timerRunning;
+            renderTimerUI();
+            pushState();
         });
 
-        async function initFirebase() {
-            try {
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-                return !!currentUser;
-            } catch (e) {
-                console.warn('Firebase init fallback to local:', e);
-                return false;
-            }
-        }
-
-        async function ensureAudioCtx() {
-            if (!audioCtx) {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (AudioCtx) audioCtx = new AudioCtx();
-            }
-            if (audioCtx && audioCtx.state === 'suspended') {
-                try { await audioCtx.resume(); } catch {}
-            }
-            return audioCtx;
-        }
-
-        async function playTone(freq, startOffset, duration, type = 'triangle', volMul = 1.0) {
-            const ctx = await ensureAudioCtx();
-            if (!ctx || !isSeEnabled || seVolume <= 0) return;
-            const now = ctx.currentTime + startOffset;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, now);
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(seVolume * volMul, now + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + duration + 0.02);
-        }
-
-        function playStartSE() {
-            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-                playTone(f, i * 0.065, 0.28, 'sawtooth', 0.45);
-                playTone(f * 0.5, i * 0.065, 0.22, 'triangle', 0.35);
-            });
-            playTone(1567.98, 0.26, 0.35, 'sine', 0.3);
-        }
-        function playTurnSE() {
-            playTone(587.33, 0.0, 0.12, 'triangle', 0.55);
-            playTone(880.0, 0.09, 0.18, 'sine', 0.45);
-        }
-        function playPhaseSE() {
-            playTone(783.99, 0.0, 0.09, 'sine', 0.35);
-        }
-        function playVictorySE() {
-            playTone(523.25, 0.00, 0.14, 'triangle', 0.65);
-            playTone(523.25, 0.14, 0.14, 'triangle', 0.65);
-            playTone(659.25, 0.28, 0.16, 'triangle', 0.75);
-            [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
-                playTone(f, 0.46, 0.75, 'triangle', 0.48);
-            });
-        }
-
-        function showToast(msg) {
-            els.toast.textContent = msg;
-            els.toast.classList.remove('opacity-0');
-            els.toast.classList.add('opacity-100');
-            setTimeout(() => {
-                els.toast.classList.remove('opacity-100');
-                els.toast.classList.add('opacity-0');
-            }, 2200);
-        }
-
-        function addLog(html, color = 'text-slate-300') {
-            const d = new Date();
-            const t = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
-            const li = document.createElement('li');
-            li.className = `flex items-start gap-1 py-0.5 border-b border-slate-800/50 ${color}`;
-            li.innerHTML = `<span class="text-[8px] text-slate-500 font-mono shrink-0 mt-0.5">${t}</span><span class="leading-tight">${html}</span>`;
-            els.actionLog.prepend(li);
-        }
-
-        function logDisconnect(reasonText) {
-            if (peerDisconnectLogged) return;
-            peerDisconnectLogged = true;
-            addLog(`接続が切れました（${reasonText}）`, 'text-rose-400 font-bold');
-            setSyncBadge('切断', 'text-rose-400', 'bg-rose-400');
-        }
-
-        function setSyncBadge(text, colorClass, dotClass) {
-            els.syncStatusBadge.className = `text-[9px] font-bold flex items-center gap-1 ${colorClass}`;
-            els.syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`;
-        }
-
-        function applyBannerColorStyle(el, mode) {
-            el.style.background = '';
-            el.style.webkitBackgroundClip = '';
-            el.style.webkitTextFillColor = '';
-            el.style.filter = '';
-            el.className = 'text-6xl md:text-7xl font-black tracking-wider px-10 py-5 rounded-3xl border-y-2 border-white/35 bg-slate-950/60 backdrop-blur-[2px] text-center ';
-
+        function applyGradientStyle(el, mode) {
+            el.style.background = ''; el.style.webkitBackgroundClip = ''; el.style.webkitTextFillColor = ''; el.style.filter = '';
             if (mode === 'phase') {
-                el.className += 'banner-text-phase';
+                el.style.background = 'linear-gradient(180deg, #f8fafc 0%, #c4b5fd 52%, #818cf8 100%)';
+                el.style.webkitBackgroundClip = 'text'; el.style.webkitTextFillColor = 'transparent';
+                el.style.filter = 'drop-shadow(0 0 24px rgba(129,140,248,0.85))';
                 return;
             }
             const cfg = (mode === 'turn-b' || mode === 'win-b') ? getColorCfg('b') : getColorCfg('a');
             el.style.background = cfg.gradient;
-            el.style.webkitBackgroundClip = 'text';
-            el.style.webkitTextFillColor = 'transparent';
-            el.style.filter = `drop-shadow(0 0 28px ${cfg.glow}) drop-shadow(0 8px 18px rgba(2, 6, 23, 0.98))`;
+            el.style.webkitBackgroundClip = 'text'; el.style.webkitTextFillColor = 'transparent';
+            el.style.filter = `drop-shadow(0 0 28px ${cfg.glow}) drop-shadow(0 8px 18px rgba(2,6,23,0.98))`;
         }
 
+        function showPersistentMessage(text, mode = 'win-a', withSe = true) {
+            if (bannerChainTimer) { clearTimeout(bannerChainTimer); bannerChainTimer = null; }
+            if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
+            els.bannerOverlay.classList.add('hidden');
+            if (withSe) playVictorySE();
+            applyGradientStyle(els.persistentText, mode);
+            els.persistentText.textContent = text;
+            els.persistentOverlay.classList.remove('hidden');
+        }
+
+        function hidePersistentMessage() {
+            els.persistentOverlay.classList.add('hidden');
+        }
+        els.persistentOverlay.addEventListener('click', hidePersistentMessage);
+
         function showBannerOverlay(text, mode = 'start', withSe = true) {
+            if (!els.persistentOverlay.classList.contains('hidden')) return;
             if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
             if (withSe) {
                 if (mode === 'start') playStartSE();
@@ -904,22 +870,20 @@
                 else if (mode === 'phase') playPhaseSE();
                 else if (mode === 'win-a' || mode === 'win-b') playVictorySE();
             }
-
             els.bannerOverlay.classList.remove('hidden');
             els.bannerText.classList.remove('animate-banner-overlay');
-            applyBannerColorStyle(els.bannerText, mode);
+            applyGradientStyle(els.bannerText, mode);
             els.bannerText.textContent = text;
-
             void els.bannerText.offsetWidth;
             els.bannerText.classList.add('animate-banner-overlay');
-
             bannerTimer = setTimeout(() => {
                 els.bannerOverlay.classList.add('hidden');
                 els.bannerText.classList.remove('animate-banner-overlay');
-            }, 1050);
+            }, 1000);
         }
 
         function showTurnThenSubBanner(turnSide, subText, subMode = 'phase') {
+            if (victoryTriggered || !els.persistentOverlay.classList.contains('hidden')) return;
             if (bannerChainTimer) { clearTimeout(bannerChainTimer); bannerChainTimer = null; }
             const turnName = turnSide === 'a' ? state.nameA : state.nameB;
             showBannerOverlay(`${turnName}のターン`, turnSide === 'a' ? 'turn-a' : 'turn-b', true);
@@ -930,78 +894,174 @@
             }
         }
 
-        function triggerVictory(winnerSide) {
-            if (victoryTriggered) return;
-            victoryTriggered = true;
-            const winnerName = winnerSide === 'a' ? state.nameA : state.nameB;
-            const act = { id: Date.now() + Math.random(), type: 'victory', winner: winnerSide };
-            state.lastAction = act;
-            lastSeenActionId = act.id;
-            showBannerOverlay(`${winnerName}の勝利`, winnerSide === 'a' ? 'win-a' : 'win-b', true);
-            addLog(`🏆 <strong>${winnerName}の勝利</strong>`, 'text-amber-300 font-bold');
+        function triggerTimeUp(winnerSide) {
+            if (timeUpTriggered) return;
+            timeUpTriggered = true;
+            state.timerRunning = false;
+            const msg = winnerSide
+                ? `タイムアップ！ ${winnerSide === 'a' ? state.nameA : state.nameB}の勝利`
+                : 'タイムアップ！';
+            const mode = winnerSide ? (winnerSide === 'a' ? 'win-a' : 'win-b') : 'phase';
+            const act = { id: Date.now() + Math.random(), type: 'timeup', msg, mode };
+            state.lastAction = act; lastSeenActionId = act.id;
+            showPersistentMessage(msg, mode, true);
+            addLog(`⏰ <strong>${msg}</strong>`, 'text-rose-300 font-bold');
             pushState();
         }
 
-        function closeOverlay() {
-            if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; }
-            els.overlay.classList.add('hidden');
+        function triggerVictory(winnerSide) {
+            if (victoryTriggered) return;
+            victoryTriggered = true;
+            if (state.matchFormat === 'BO3' || state.matchFormat === 'BO5') {
+                if (winnerSide === 'a') state.matchWinsA += 1;
+                else state.matchWinsB += 1;
+            }
+            const targetWins = state.matchFormat === 'BO5' ? 3 : state.matchFormat === 'BO3' ? 2 : 1;
+            const wins = winnerSide === 'a' ? state.matchWinsA : state.matchWinsB;
+            const isMatchEnd = state.matchFormat === 'BO1' || wins >= targetWins;
+            const winnerName = winnerSide === 'a' ? state.nameA : state.nameB;
+            const msg = isMatchEnd
+                ? `${winnerName}の勝利`
+                : `${state.nameA} ${state.matchWinsA}-${state.matchWinsB} ${state.nameB}`;
+            const mode = winnerSide === 'a' ? 'win-a' : 'win-b';
+            const act = { id: Date.now() + Math.random(), type: 'victory', winner: winnerSide, msg };
+            state.lastAction = act; lastSeenActionId = act.id;
+            showPersistentMessage(msg, mode, true);
+            addLog(`🏆 <strong>${msg}</strong>`, 'text-amber-300 font-bold');
+            pushState();
         }
 
-        function showOverlay(title, visualHtml, resultText, ms = 2500) {
-            if (overlayTimer) clearTimeout(overlayTimer);
-            els.animTitle.textContent = title;
-            els.animVisual.innerHTML = visualHtml;
-            els.animResultText.textContent = resultText;
-            els.overlay.classList.remove('hidden');
-            overlayTimer = setTimeout(closeOverlay, ms);
+        // 対戦設定モーダル
+        function syncSettingsModalUI() {
+            els.gameTitleSelect.value = state.gameTitle;
+            document.querySelectorAll('.match-fmt-btn').forEach(btn => {
+                const active = btn.dataset.matchFormat === draftMatchFormat;
+                btn.className = `match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition ${active ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`;
+            });
+            document.querySelectorAll('.timer-mode-btn').forEach(btn => {
+                const active = btn.dataset.timerMode === draftTimerMode;
+                btn.className = `timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition ${active ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`;
+            });
+            els.timeLimitFields.classList.toggle('hidden', draftTimerMode === 'countup');
+            els.byoyomiField.classList.toggle('hidden', draftTimerMode !== 'chess');
         }
 
+        els.btnOpenSettings.addEventListener('click', () => {
+            draftMatchFormat = state.matchFormat;
+            draftTimerMode = state.timerMode;
+            els.settingTimeMin.value = Math.floor(state.timeLimitSec / 60);
+            els.settingTimeSec.value = state.timeLimitSec % 60;
+            els.settingByoyomiSec.value = state.byoyomiSec;
+            syncSettingsModalUI();
+            els.settingsModal.classList.remove('hidden');
+        });
+        els.btnCloseSettings.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+        document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.addEventListener('click', () => { draftMatchFormat = btn.dataset.matchFormat; syncSettingsModalUI(); }));
+        document.querySelectorAll('.timer-mode-btn').forEach(btn => btn.addEventListener('click', () => { draftTimerMode = btn.dataset.timerMode; syncSettingsModalUI(); }));
+
+        els.btnApplySettings.addEventListener('click', () => {
+            state.gameTitle = els.gameTitleSelect.value;
+            state.matchFormat = draftMatchFormat;
+            state.timerMode = draftTimerMode;
+            const mins = Math.max(0, Math.min(99, Number(els.settingTimeMin.value) || 0));
+            const secs = Math.max(0, Math.min(59, Number(els.settingTimeSec.value) || 0));
+            state.timeLimitSec = mins * 60 + secs;
+            state.byoyomiSec = Math.max(0, Math.min(120, Number(els.settingByoyomiSec.value) || 30));
+            timeUpTriggered = false;
+            if (state.timerMode === 'countup') state.timerSharedSec = 0;
+            else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
+            else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
+            state.timerRunning = true;
+            els.settingsModal.classList.add('hidden');
+            els.memoPopover.classList.add('hidden');
+            pushState();
+            showToast('対戦設定を反映しました');
+        });
+
+        async function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app); db = getFirestore(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+                else await signInAnonymously(auth);
+                currentUser = auth.currentUser;
+                return !!currentUser;
+            } catch { return false; }
+        }
+
+        async function ensureAudioCtx() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) audioCtx = new AudioCtx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch {} }
+            return audioCtx;
+        }
+        async function playTone(freq, startOffset, duration, type = 'triangle', volMul = 1.0) {
+            const ctx = await ensureAudioCtx();
+            if (!ctx || !isSeEnabled || seVolume <= 0) return;
+            const now = ctx.currentTime + startOffset;
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(seVolume * volMul, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now); osc.stop(now + duration + 0.02);
+        }
+        function playStartSE() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, i * 0.065, 0.28, 'sawtooth', 0.45)); }
+        function playTurnSE() { playTone(587.33, 0, 0.12, 'triangle', 0.55); playTone(880, 0.09, 0.18, 'sine', 0.45); }
+        function playPhaseSE() { playTone(783.99, 0, 0.09, 'sine', 0.35); }
+        function playVictorySE() { playTone(523.25, 0, 0.14, 'triangle', 0.65); playTone(659.25, 0.2, 0.16, 'triangle', 0.7); [523.25, 659.25, 783.99, 1046.5].forEach(f => playTone(f, 0.36, 0.65, 'triangle', 0.45)); }
+
+        function showToast(msg) {
+            els.toast.textContent = msg;
+            els.toast.classList.remove('opacity-0'); els.toast.classList.add('opacity-100');
+            setTimeout(() => { els.toast.classList.remove('opacity-100'); els.toast.classList.add('opacity-0'); }, 2000);
+        }
+        function addLog(html, color = 'text-slate-300') {
+            const d = new Date();
+            const t = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+            const li = document.createElement('li');
+            li.className = `flex items-start gap-1 py-0.5 border-b border-slate-800/50 ${color}`;
+            li.innerHTML = `<span class="text-[8px] text-slate-500 font-mono shrink-0 mt-0.5">${t}</span><span class="leading-tight">${html}</span>`;
+            els.actionLog.prepend(li);
+        }
+        function setSyncBadge(text, colorClass, dotClass) {
+            els.syncStatusBadge.className = `text-[9px] font-bold flex items-center gap-1 ${colorClass}`;
+            els.syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`;
+        }
         function generateRoomId() {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let id = '';
-            for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
-            return id;
+            return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
         }
-
         function normalizeTools(rawTools = {}) {
             const base = createInitialTools();
             return {
-                yugioh: { ...base.yugioh, ...(rawTools.yugioh || {}), countersA: Array.isArray(rawTools.yugioh?.countersA) ? rawTools.yugioh.countersA.slice(0,5).concat([0,0,0,0,0]).slice(0,5) : base.yugioh.countersA, countersB: Array.isArray(rawTools.yugioh?.countersB) ? rawTools.yugioh.countersB.slice(0,5).concat([0,0,0,0,0]).slice(0,5) : base.yugioh.countersB, phaseIndex: Number(rawTools.yugioh?.phaseIndex ?? 0) },
-                dm: { ...base.dm, ...(rawTools.dm || {}), countersA: Array.isArray(rawTools.dm?.countersA) ? rawTools.dm.countersA.slice(0,3).concat([0,0,0]).slice(0,3) : base.dm.countersA, countersB: Array.isArray(rawTools.dm?.countersB) ? rawTools.dm.countersB.slice(0,3).concat([0,0,0]).slice(0,3) : base.dm.countersB },
+                yugioh: { ...base.yugioh, ...(rawTools.yugioh || {}) },
+                dm: { ...base.dm, ...(rawTools.dm || {}) },
                 pokeca: { ...base.pokeca, ...(rawTools.pokeca || {}) },
                 digimon: { ...base.digimon, ...(rawTools.digimon || {}) },
-                loveca: { ...base.loveca, ...(rawTools.loveca || {}), phaseIndex: Number(rawTools.loveca?.phaseIndex ?? 0) },
-                mtg: { ...base.mtg, ...(rawTools.mtg || {}), countersA: Array.isArray(rawTools.mtg?.countersA) ? rawTools.mtg.countersA.slice(0,5).concat([0,0,0,0,0]).slice(0,5) : base.mtg.countersA, countersB: Array.isArray(rawTools.mtg?.countersB) ? rawTools.mtg.countersB.slice(0,5).concat([0,0,0,0,0]).slice(0,5) : base.mtg.countersB, phaseIndex: Number(rawTools.mtg?.phaseIndex ?? 0) },
-                nijisanji: {
-                    litA: Array.isArray(rawTools.nijisanji?.litA) ? rawTools.nijisanji.litA.slice(0,7).concat(Array(7).fill(false)).slice(0,7) : base.nijisanji.litA,
-                    litB: Array.isArray(rawTools.nijisanji?.litB) ? rawTools.nijisanji.litB.slice(0,7).concat(Array(7).fill(false)).slice(0,7) : base.nijisanji.litB,
-                }
+                loveca: { ...base.loveca, ...(rawTools.loveca || {}) },
+                mtg: { ...base.mtg, ...(rawTools.mtg || {}) },
+                nijisanji: { ...base.nijisanji, ...(rawTools.nijisanji || {}) }
             };
         }
-
         async function pushState() {
             state.updatedAt = Date.now();
             renderAll();
             if (isOnline && roomDocRef && currentUser) {
-                try {
-                    await setDoc(roomDocRef, state, { merge: true });
-                } catch (e) {
-                    console.error('Sync error:', e);
-                    logDisconnect('同期エラー');
-                }
+                try { await setDoc(roomDocRef, state, { merge: true }); } catch {}
             }
         }
-
         function enterAppUI() {
             els.roomModal.classList.add('hidden');
             els.roomIdDisplay.textContent = roomId || 'LOCAL';
             els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole === 'a' ? 'A' : 'B'}）`;
             els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
-            prevShieldA = state.tools.dm.shieldA;
-            prevShieldB = state.tools.dm.shieldB;
+            startTimerLoop();
             renderAll();
         }
-
         function startRoomListener() {
             if (!roomDocRef) return;
             if (unsubscribeRoom) unsubscribeRoom();
@@ -1009,181 +1069,109 @@
                 if (!snap.exists()) return;
                 const data = snap.data();
                 state = { ...createDefaultState(), ...data, tools: normalizeTools(data.tools || {}) };
-                if (document.activeElement !== els.selfNameInput) {
-                    els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
-                }
+                if (document.activeElement !== els.selfNameInput) els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
                 if (state.lastAction && state.lastAction.id && state.lastAction.id !== lastSeenActionId) {
                     lastSeenActionId = state.lastAction.id;
                     triggerSharedAnimation(state.lastAction);
                 }
                 renderAll();
-            }, (err) => {
-                console.error('Snapshot error:', err);
-                logDisconnect('DB購読停止');
             });
         }
 
         els.btnCreateRoom.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            els.modalStatus.textContent = 'ルームを作成中...';
-            myRole = 'a';
-            roomId = generateRoomId();
-            peerDisconnectLogged = false;
+            await ensureAudioCtx(); myRole = 'a'; roomId = generateRoomId();
             const ok = await initFirebase();
             if (ok && db) {
                 isOnline = true;
                 roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'tcg_rooms', roomId);
-                state = createDefaultState();
-                await setDoc(roomDocRef, state);
-                startRoomListener();
-                setSyncBadge('同期中(A)', 'text-emerald-400', 'bg-emerald-400');
-                initPeerConnection();
-            } else {
-                isOnline = false;
-                setSyncBadge('ローカル(A)', 'text-amber-300', 'bg-amber-300');
-            }
+                state = createDefaultState(); await setDoc(roomDocRef, state);
+                startRoomListener(); setSyncBadge('同期中(A)', 'text-emerald-400', 'bg-emerald-400'); initPeerConnection();
+            } else { isOnline = false; setSyncBadge('ローカル(A)', 'text-amber-300', 'bg-amber-300'); }
             enterAppUI();
-            addLog(`ルーム <strong>${roomId}</strong> を作成しました（プレイヤーA）`, 'text-sky-300');
         });
-
         els.btnJoinRoom.addEventListener('click', async () => {
             await ensureAudioCtx();
             const inputId = els.joinRoomInput.value.trim().toUpperCase();
             if (!inputId) { els.modalStatus.textContent = 'ルームIDを入力してください。'; return; }
-            els.modalStatus.textContent = `ルーム ${inputId} に接続中...`;
-            myRole = 'b';
-            roomId = inputId;
-            peerDisconnectLogged = false;
+            myRole = 'b'; roomId = inputId;
             const ok = await initFirebase();
             if (ok && db) {
                 isOnline = true;
                 roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'tcg_rooms', roomId);
                 const snap = await getDoc(roomDocRef);
-                if (snap.exists()) {
-                    const data = snap.data();
-                    state = { ...createDefaultState(), ...data, tools: normalizeTools(data.tools || {}) };
-                    lastSeenActionId = state.lastAction?.id || null;
-                }
-                startRoomListener();
-                setSyncBadge('同期中(B)', 'text-emerald-400', 'bg-emerald-400');
-                initPeerConnection();
-            } else {
-                isOnline = false;
-                setSyncBadge('ローカル(B)', 'text-amber-300', 'bg-amber-300');
-            }
+                if (snap.exists()) { const data = snap.data(); state = { ...createDefaultState(), ...data, tools: normalizeTools(data.tools || {}) }; lastSeenActionId = state.lastAction?.id || null; }
+                startRoomListener(); setSyncBadge('同期中(B)', 'text-emerald-400', 'bg-emerald-400'); initPeerConnection();
+            } else { isOnline = false; setSyncBadge('ローカル(B)', 'text-amber-300', 'bg-amber-300'); }
             enterAppUI();
-            addLog(`ルーム <strong>${roomId}</strong> に参加しました（プレイヤーB）`, 'text-rose-300');
         });
-
         els.btnLocalMode.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            myRole = 'a';
-            roomId = 'LOCAL';
-            isOnline = false;
-            setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300');
-            enterAppUI();
-            addLog('1人テスト（ローカルモード）で起動しました', 'text-amber-200');
+            await ensureAudioCtx(); myRole = 'a'; roomId = 'LOCAL'; isOnline = false;
+            setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300'); enterAppUI();
         });
 
         function initPeerConnection() {
             if (typeof Peer === 'undefined' || !roomId || roomId === 'LOCAL') return;
-            const myPeerId = `tcg-room-${roomId}-${myRole.toUpperCase()}`;
             try {
-                peer = new Peer(myPeerId);
-                peer.on('open', () => { peerDisconnectLogged = false; addLog('カメラ通信準備完了', 'text-slate-400'); });
+                peer = new Peer(`tcg-room-${roomId}-${myRole.toUpperCase()}`);
                 peer.on('call', (call) => { call.answer(selfStream || undefined); attachRemoteStream(call); });
-                peer.on('disconnected', () => logDisconnect('Peerサーバーから切断'));
-                peer.on('close', () => logDisconnect('Peer通信終了'));
-                peer.on('error', (err) => {
-                    if (err?.type === 'peer-unavailable' && remoteStreamConnected) { remoteStreamConnected = false; logDisconnect('対戦相手の通信が切断'); }
-                    else if (err?.type === 'network' || err?.type === 'server-error' || err?.type === 'socket-error') logDisconnect(`通信エラー(${err.type})`);
-                });
-            } catch (e) { console.warn('PeerJS init skipped:', e); }
+            } catch {}
         }
-
         function attachRemoteStream(call) {
             activeCall = call;
             call.on('stream', (remoteStream) => {
                 remoteStreamConnected = true;
-                peerDisconnectLogged = false;
                 els.opponentVideoMain.srcObject = remoteStream;
                 els.opponentVideoMain.classList.remove('hidden');
                 els.opponentPlaceholderMain.classList.add('hidden');
-                addLog('対戦相手の映像に接続しました', 'text-emerald-300');
             });
-            call.on('close', () => { if (remoteStreamConnected) { remoteStreamConnected = false; logDisconnect('対戦相手の映像切断'); } });
-            call.on('error', () => { if (remoteStreamConnected) { remoteStreamConnected = false; logDisconnect('映像通話エラー'); } });
         }
-
-        function tryCallOpponent() {
-            if (!peer || !selfStream || !roomId || roomId === 'LOCAL') return;
-            const targetPeerId = `tcg-room-${roomId}-${myRole === 'a' ? 'B' : 'A'}`;
-            try { const call = peer.call(targetPeerId, selfStream); if (call) attachRemoteStream(call); } catch {}
-        }
-
         async function toggleSelfCamera() {
             await ensureAudioCtx();
             if (selfStream) {
-                selfStream.getTracks().forEach(t => t.stop());
-                selfStream = null;
-                els.videoSelf.srcObject = null;
-                els.videoSelf.classList.add('hidden');
-                els.placeholderSelf.classList.remove('hidden');
-                els.btnCamSelf.textContent = 'カメラON';
-                if (activeCall) { activeCall.close(); activeCall = null; }
-                return;
+                selfStream.getTracks().forEach(t => t.stop()); selfStream = null;
+                els.videoSelf.classList.add('hidden'); els.placeholderSelf.classList.remove('hidden');
+                els.btnCamSelf.textContent = 'カメラON'; return;
             }
             try {
                 selfStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
                 els.videoSelf.srcObject = selfStream;
-                els.videoSelf.classList.remove('hidden');
-                els.placeholderSelf.classList.add('hidden');
+                els.videoSelf.classList.remove('hidden'); els.placeholderSelf.classList.add('hidden');
                 els.btnCamSelf.textContent = 'カメラOFF';
-                tryCallOpponent();
-                addLog('自分のカメラをONにしました', 'text-emerald-300');
-            } catch {
-                showToast('カメラ未接続・拒否のためプレースホルダーのまま動作します');
-            }
+                if (peer && roomId && roomId !== 'LOCAL') {
+                    const call = peer.call(`tcg-room-${roomId}-${myRole === 'a' ? 'B' : 'A'}`, selfStream);
+                    if (call) attachRemoteStream(call);
+                }
+            } catch { showToast('カメラ未接続のため待機します'); }
         }
-
-        function toggleSelfMic() {
+        els.btnCamSelf.addEventListener('click', toggleSelfCamera);
+        els.btnMicSelf.addEventListener('click', () => {
             isMicMuted = !isMicMuted;
             if (selfStream) selfStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
             els.btnMicSelf.textContent = isMicMuted ? '🔇' : '🎤';
-            showToast(isMicMuted ? 'マイクをミュートにしました' : 'マイクのミュートを解除しました');
-        }
-
-        els.btnCamSelf.addEventListener('click', toggleSelfCamera);
-        els.btnMicSelf.addEventListener('click', toggleSelfMic);
+        });
 
         function renderAll() {
             renderCommonState();
             renderTitleTools();
+            renderColorSwatches();
+            renderTimerUI();
         }
 
         function renderCommonState() {
-            const cfgA = getColorCfg('a');
-            const cfgB = getColorCfg('b');
-
+            const cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
             document.documentElement.style.setProperty('--p-a-glow', cfgA.glow);
             document.documentElement.style.setProperty('--p-a-glow-soft', cfgA.soft);
             document.documentElement.style.setProperty('--p-b-glow', cfgB.glow);
             document.documentElement.style.setProperty('--p-b-glow-soft', cfgB.soft);
 
-            els.colorSelectA.value = state.colorA;
-            els.colorSelectB.value = state.colorB;
             els.bandA.style.background = cfgA.bandBg;
             els.bandB.style.background = cfgB.bandBg;
 
-            els.badgeNameA.textContent = state.nameA;
-            els.badgeNameA.style.color = cfgA.text;
-            els.badgeNameB.textContent = state.nameB;
-            els.badgeNameB.style.color = cfgB.text;
+            els.badgeNameA.textContent = state.nameA; els.badgeNameA.style.color = cfgA.text;
+            els.badgeNameB.textContent = state.nameB; els.badgeNameB.style.color = cfgB.text;
             els.badgeTurnsA.textContent = `(T${state.turnCountA})`;
             els.badgeTurnsB.textContent = `(T${state.turnCountB})`;
-
             els.selfCamName.textContent = myRole === 'a' ? state.nameA : state.nameB;
-            els.gameTitleSelect.value = state.gameTitle;
 
             const myCfg = myRole === 'a' ? cfgA : cfgB;
             els.selfCamBox.style.borderColor = myCfg.border;
@@ -1192,444 +1180,198 @@
             const isAFirst = state.firstPlayer === 'a';
             els.badgeOrderA.textContent = isAFirst ? '先攻' : '後攻';
             els.badgeOrderB.textContent = isAFirst ? '後攻' : '先攻';
-            const myOrderText = (myRole === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻';
-            els.selfCamOrder.textContent = myOrderText;
+            els.selfCamOrder.textContent = (myRole === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻';
 
-            const isATurn = state.currentTurn === 'a';
-            const activeCfg = isATurn ? cfgA : cfgB;
+            const isATurn = state.currentTurn === 'a', activeCfg = isATurn ? cfgA : cfgB;
             els.mainStage.classList.toggle('turn-glow-a', isATurn);
             els.mainStage.classList.toggle('turn-glow-b', !isATurn);
             els.turnBadge.style.background = activeCfg.badgeBg;
             els.turnBadge.style.border = `1px solid ${activeCfg.border}`;
             els.turnDot.style.backgroundColor = activeCfg.border;
-            els.turnLabel.style.color = '#ffffff';
             els.turnLabel.textContent = `${isATurn ? state.nameA : state.nameB} のターン (T${isATurn ? state.turnCountA : state.turnCountB})`;
 
-            if (state.gameTitle === 'yugioh' || state.gameTitle === 'loveca' || state.gameTitle === 'mtg') {
-                els.shortcutSpaceDesc.textContent = 'フェイズ進行';
-            } else {
-                els.shortcutSpaceDesc.textContent = '手番';
-            }
-            if (state.gameTitle === 'dm') els.shortcutExtra.textContent = ' / ↑↓ シールド';
-            else if (state.gameTitle === 'digimon') els.shortcutExtra.textContent = ' / ←→ メモリー';
-            else els.shortcutExtra.textContent = '';
+            // BO3/BO5 勝利数ウィンドウ
+            const showScore = state.matchFormat === 'BO3' || state.matchFormat === 'BO5';
+            els.matchScoreWindow.classList.toggle('hidden', !showScore);
+            els.scoreNameA.textContent = state.nameA; els.scoreNameA.style.color = cfgA.text;
+            els.scoreNameB.textContent = state.nameB; els.scoreNameB.style.color = cfgB.text;
+            els.scoreWinA.textContent = state.matchWinsA;
+            els.scoreWinB.textContent = state.matchWinsB;
+
+            // 目立たない現在の設定表示
+            els.subtleSettingsInfo.textContent = `${state.matchFormat} / ${TIMER_MODE_LABELS[state.timerMode]} / ${TITLE_LABELS[state.gameTitle]}`;
         }
 
         function renderPhaseStrip(title, currentIdx) {
             const list = PHASES[title];
-            if (!list) {
-                els.phaseStripRow.classList.add('hidden');
-                els.phaseExtraActions.innerHTML = '';
-                return;
-            }
+            if (!list) { els.phaseStripRow.classList.add('hidden'); return; }
             els.phaseStrip.innerHTML = list.map((item, idx) => {
                 const label = typeof item === 'string' ? item : item.label;
                 const active = idx === currentIdx;
-                const cls = active
-                    ? 'bg-indigo-500 text-white border-indigo-200 shadow-[0_0_10px_rgba(129,140,248,0.85)] scale-105'
-                    : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white';
+                const cls = active ? 'bg-indigo-500 text-white border-indigo-200 scale-105' : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800';
                 const arrow = idx < list.length - 1 ? '<span class="text-slate-500 text-[10px] font-bold">→</span>' : '';
                 return `<button type="button" onclick="window.jumpToPhase('${title}', ${idx})" class="px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${cls}">${label}</button>${arrow}`;
             }).join('');
-
-            if (title === 'loveca') {
-                els.phaseExtraActions.innerHTML = `<button type="button" onclick="window.toggleFirstOrder()" class="px-2.5 py-0.5 rounded-md bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300/60 text-[10px] font-black text-amber-200 cursor-pointer shrink-0">先攻後攻切り替え</button>`;
-            } else {
-                els.phaseExtraActions.innerHTML = '';
-            }
+            els.phaseExtraActions.innerHTML = title === 'loveca'
+                ? `<button type="button" onclick="window.toggleFirstOrder()" class="px-2.5 py-0.5 rounded-md bg-amber-500/30 border border-amber-300/60 text-[10px] font-black text-amber-200 cursor-pointer">先攻後攻切り替え</button>`
+                : '';
             els.phaseStripRow.classList.remove('hidden');
         }
 
-        function renderDmGlassRow(shieldA, shieldB) {
-            const diffA = prevShieldA - shieldA;
-            const diffB = prevShieldB - shieldB;
-            const buildGlass = (count, breakingCount) => {
-                let html = '';
-                for (let i = 0; i < Math.min(count, 8); i++) html += `<div class="glass-shield-strip"></div>`;
-                for (let i = 0; i < Math.min(Math.max(breakingCount, 0), 4); i++) html += `<div class="glass-shield-strip glass-shield-breaking"></div>`;
-                return html;
-            };
-            els.dmGlassLeft.innerHTML = buildGlass(shieldA, diffA);
-            els.dmGlassRight.innerHTML = buildGlass(shieldB, diffB);
-            els.dmGlassRow.classList.remove('hidden');
-            if (diffA > 0 || diffB > 0) setTimeout(() => els.dmGlassRow.querySelectorAll('.glass-shield-breaking').forEach(el => el.remove()), 500);
-            prevShieldA = shieldA;
-            prevShieldB = shieldB;
-        }
-
-        function renderCountersGrid(side, arr, borderClass, resetFnName) {
-            const items = arr.map((val, i) => `
-                <div class="flex items-center gap-0.5 px-1 py-0.5 rounded bg-slate-950/75 border ${borderClass}">
-                    <button onclick="window.modTitleCounter('${side}', ${i}, -1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] leading-none flex items-center justify-center cursor-pointer">-</button>
-                    <span class="w-4 text-center text-[11px] font-bold tabular-nums">${val}</span>
-                    <button onclick="window.modTitleCounter('${side}', ${i}, 1)" class="w-4 h-4 rounded bg-slate-800 hover:bg-slate-700 text-[10px] leading-none flex items-center justify-center cursor-pointer">+</button>
-                </div>
-            `).join('');
-            const resetBtn = `<button onclick="window.${resetFnName}('${side}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-white/25 text-[9px] font-bold text-white shrink-0 cursor-pointer">${side.toUpperCase()}リセット</button>`;
-            return side === 'a' ? `${items}${resetBtn}` : `${resetBtn}${items}`;
-        }
-
         function renderTitleTools() {
-            const title = state.gameTitle;
-            const cfgA = getColorCfg('a');
-            const cfgB = getColorCfg('b');
-            const keepPopoverOpen = title === 'yugioh' && lpPopoverTarget !== null && !els.lpPopover.classList.contains('hidden');
-            els.subToolRow.classList.add('hidden');
-            els.dmManaRow.classList.add('hidden');
-            els.phaseStripRow.classList.add('hidden');
-            els.dmGlassRow.classList.add('hidden');
-            els.bandA.innerHTML = '';
-            els.bandCenter.textContent = '';
-            els.bandB.innerHTML = '';
+            const title = state.gameTitle, cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
+            els.subToolRow.classList.add('hidden'); els.dmManaRow.classList.add('hidden');
+            els.phaseStripRow.classList.add('hidden'); els.dmGlassRow.classList.add('hidden');
+            els.bandA.innerHTML = ''; els.bandCenter.textContent = TITLE_LABELS[title] || ''; els.bandB.innerHTML = '';
 
-            // 7. にじさんじ
             if (title === 'nijisanji') {
                 const nj = state.tools.nijisanji;
-                els.bandCenter.textContent = 'にじさんじ';
-                const buildSquares = (side, arr) => NIJI_COLORS.map((c, i) => {
-                    const lit = !!arr[i];
-                    return `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" title="${c.label}" class="niji-square ${lit ? 'is-lit' : 'is-dim'}" style="background:${c.hex}; box-shadow:${lit ? `0 0 14px ${c.hex}` : 'none'};"></button>`;
-                }).join('');
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5 shrink-0">${buildSquares('a', nj.litA)}</div>`;
-                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 shrink-0">${buildSquares('b', nj.litB)}</div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                const buildSq = (side, arr) => NIJI_COLORS.map((c, i) => `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" class="niji-square ${arr[i] ? 'is-lit' : 'is-dim'}" style="background:${c.hex}; box-shadow:${arr[i] ? `0 0 14px ${c.hex}` : 'none'};"></button>`).join('');
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5">${buildSq('a', nj.litA)}</div>`;
+                els.bandB.innerHTML = `<div class="flex items-center gap-1.5">${buildSq('b', nj.litB)}</div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                renderPhaseStrip('nijisanji', nj.phaseIndex);
                 return;
             }
-
-            // 1. 遊戯王
             if (title === 'yugioh') {
                 const yg = state.tools.yugioh;
-                els.bandCenter.textContent = '遊戯王';
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><button onclick="window.toggleLpPopover('a')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer shrink-0" style="border-color:${cfgA.border}"><span class="text-[10px] font-bold" style="color:${cfgA.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpA}</span></button>`;
-                els.bandB.innerHTML = `<button onclick="window.toggleLpPopover('b')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer shrink-0" style="border-color:${cfgB.border}"><span class="text-[10px] font-bold" style="color:${cfgB.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpB}</span></button><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
-                if (keepPopoverOpen) {
-                    els.lpPopoverTitle.textContent = `${lpPopoverTarget === 'a' ? state.nameA : state.nameB} のLP変更`;
-                    els.lpPopover.style.left = lpPopoverTarget === 'a' ? '12px' : 'auto';
-                    els.lpPopover.style.right = lpPopoverTarget === 'b' ? '12px' : 'auto';
-                    els.lpPopover.classList.remove('hidden');
-                } else {
-                    els.lpPopover.classList.add('hidden');
-                }
-                els.subToolBar.innerHTML = `
-                    <div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border backdrop-blur-md" style="border-color:${cfgA.border}">${renderCountersGrid('a', yg.countersA, 'border-white/20', 'resetYugiohSide')}</div>
-                    <div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border backdrop-blur-md" style="border-color:${cfgB.border}">${renderCountersGrid('b', yg.countersB, 'border-white/20', 'resetYugiohSide')}</div>
-                `;
-                els.subToolRow.classList.remove('hidden');
+                const ncA = yg.noChainA ? `<span class="text-[9px] font-black text-amber-300 leading-none">チェーンなし</span>` : '';
+                const ncB = yg.noChainB ? `<span class="text-[9px] font-black text-amber-300 leading-none">チェーンなし</span>` : '';
+                els.bandA.innerHTML = `<div class="flex flex-col leading-tight"><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${ncA}</div><button onclick="window.toggleLpPopover('a')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer" style="border-color:${cfgA.border}"><span class="text-[10px] font-bold" style="color:${cfgA.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpA}</span></button>`;
+                els.bandB.innerHTML = `<button onclick="window.toggleLpPopover('b')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer" style="border-color:${cfgB.border}"><span class="text-[10px] font-bold" style="color:${cfgB.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpB}</span></button><div class="flex flex-col items-end leading-tight"><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>${ncB}</div>`;
                 renderPhaseStrip('yugioh', yg.phaseIndex);
                 return;
             }
-            els.lpPopover.classList.add('hidden');
-            lpPopoverTarget = null;
-
-            // 2. デュエマ
             if (title === 'dm') {
                 const d = state.tools.dm;
-                els.bandCenter.textContent = 'デュエマ';
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border shrink-0" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">シールド</span><button onclick="window.modDmShield('a', -1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white tabular-nums w-6 text-center">${d.shieldA}</span><button onclick="window.modDmShield('a', 1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div>`;
-                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border shrink-0" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">シールド</span><button onclick="window.modDmShield('b', -1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white tabular-nums w-6 text-center">${d.shieldB}</span><button onclick="window.modDmShield('b', 1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
-                els.subToolBar.innerHTML = `
-                    <div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border backdrop-blur-md" style="border-color:${cfgA.border}">${renderCountersGrid('a', d.countersA, 'border-white/20', 'resetDmSideCounters')}</div>
-                    <div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border backdrop-blur-md" style="border-color:${cfgB.border}">${renderCountersGrid('b', d.countersB, 'border-white/20', 'resetDmSideCounters')}</div>
-                `;
-                const renderManaPanel = (side, maxVal, availVal, cfg) => `
-                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border backdrop-blur-md" style="border-color:${cfg.border}">
-                        <div class="flex items-center gap-1.5"><span class="text-[11px] font-black" style="color:${cfg.text}">MAXマナ</span><button onclick="window.modDmManaMax('${side}', -1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">-</button><span class="text-xl font-black text-white tabular-nums w-6 text-center">${maxVal}</span><button onclick="window.modDmManaMax('${side}', 1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">+</button></div>
-                        <div class="flex items-center gap-1.5"><span class="text-[11px] font-black text-emerald-300">使用可能</span><button onclick="window.modDmManaAvail('${side}', -1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">-</button><span class="text-xl font-black text-emerald-200 tabular-nums w-6 text-center">${availVal}</span><button onclick="window.modDmManaAvail('${side}', 1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">+</button></div>
-                    </div>
-                `;
-                els.dmManaRow.innerHTML = `${renderManaPanel('a', d.manaMaxA, d.manaAvailA, cfgA)}${renderManaPanel('b', d.manaMaxB, d.manaAvailB, cfgB)}`;
-                els.subToolRow.classList.remove('hidden');
-                els.dmManaRow.classList.remove('hidden');
-                renderDmGlassRow(d.shieldA, d.shieldB);
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">シールド</span><button onclick="window.modDmShield('a',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${d.shieldA}</span><button onclick="window.modDmShield('a',1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div>`;
+                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">シールド</span><button onclick="window.modDmShield('b',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${d.shieldB}</span><button onclick="window.modDmShield('b',1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
                 return;
             }
-
-            // 3. ポケカ
             if (title === 'pokeca') {
                 const pk = state.tools.pokeca;
-                els.bandCenter.textContent = 'ポケカ';
-                els.bandA.innerHTML = `<div class="flex items-center gap-2 px-3.5 py-1 rounded-xl bg-slate-950/80 border shrink-0" style="border-color:${cfgA.border}"><span class="text-xs font-black" style="color:${cfgA.text}">サイド</span><button onclick="window.modPokecaSide('a', -1)" class="w-7 h-7 rounded-lg bg-slate-800 text-base font-black cursor-pointer">-</button><span class="text-3xl font-black text-white tabular-nums w-8 text-center leading-none">${pk.sideA}</span><button onclick="window.modPokecaSide('a', 1)" class="w-7 h-7 rounded-lg bg-slate-800 text-base font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>`;
-                els.bandB.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span><div class="flex items-center gap-2 px-3.5 py-1 rounded-xl bg-slate-950/80 border shrink-0" style="border-color:${cfgB.border}"><span class="text-xs font-black" style="color:${cfgB.text}">サイド</span><button onclick="window.modPokecaSide('b', -1)" class="w-7 h-7 rounded-lg bg-slate-800 text-base font-black cursor-pointer">-</button><span class="text-3xl font-black text-white tabular-nums w-8 text-center leading-none">${pk.sideB}</span><button onclick="window.modPokecaSide('b', 1)" class="w-7 h-7 rounded-lg bg-slate-800 text-base font-black cursor-pointer">+</button></div>`;
+                els.bandA.innerHTML = `<div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border" style="border-color:${cfgA.border}"><span class="text-xs font-black" style="color:${cfgA.text}">サイド</span><button onclick="window.modPokecaSide('a',-1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">-</button><span class="text-2xl font-black text-white w-7 text-center">${pk.sideA}</span><button onclick="window.modPokecaSide('a',1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>`;
+                els.bandB.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span><div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border" style="border-color:${cfgB.border}"><span class="text-xs font-black" style="color:${cfgB.text}">サイド</span><button onclick="window.modPokecaSide('b',-1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">-</button><span class="text-2xl font-black text-white w-7 text-center">${pk.sideB}</span><button onclick="window.modPokecaSide('b',1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">+</button></div>`;
                 return;
             }
-
-            // 4. デジカ
             if (title === 'digimon') {
                 const dg = state.tools.digimon;
-                const zeroActive = dg.memory === 0 ? 'memory-active-zero' : 'bg-slate-950/80 text-amber-200 border-amber-300/60';
-                els.bandCenter.textContent = 'デジカ';
-                const circlesA = Array.from({ length: 10 }, (_, idx) => {
-                    const i = 10 - idx;
-                    return `<button onclick="window.setDigimonMemory(${i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center cursor-pointer ${dg.memory === i ? 'memory-active-a' : 'bg-slate-950/65 text-slate-200 border-white/25'}">${i}</button>`;
-                });
-                const circlesB = Array.from({ length: 10 }, (_, idx) => {
-                    const i = idx + 1;
-                    return `<button onclick="window.setDigimonMemory(${-i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center cursor-pointer ${dg.memory === -i ? 'memory-active-b' : 'bg-slate-950/65 text-slate-200 border-white/25'}">${i}</button>`;
-                });
-                els.bandA.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border shrink-0" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">Sec</span><button onclick="window.modDigimonSec('a', -1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-bold cursor-pointer">-</button><span class="text-lg font-black text-white tabular-nums w-5 text-center">${dg.secA}</span><button onclick="window.modDigimonSec('a', 1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-bold cursor-pointer">+</button></div><div class="flex items-center gap-0.5 flex-wrap justify-end">${circlesA.join('')}</div>`;
-                els.bandB.innerHTML = `<div class="flex items-center gap-0.5 flex-wrap justify-start">${circlesB.join('')}</div><div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border shrink-0" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">Sec</span><button onclick="window.modDigimonSec('b', -1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-bold cursor-pointer">-</button><span class="text-lg font-black text-white tabular-nums w-5 text-center">${dg.secB}</span><button onclick="window.modDigimonSec('b', 1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-bold cursor-pointer">+</button></div>`;
-                els.subToolBar.innerHTML = `<div class="col-span-2 flex items-center justify-center gap-3 px-3 py-1 rounded-xl bg-slate-950/75 border border-white/15"><button onclick="window.stepDigimonMemory(1)" class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold cursor-pointer">◀ ${state.nameA}側</button><button onclick="window.setDigimonMemory(0)" class="px-2 py-0.5 rounded border text-[10px] font-black cursor-pointer ${zeroActive}">MEM: ${dg.memory}</button><button onclick="window.stepDigimonMemory(-1)" class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold cursor-pointer">${state.nameB}側 ▶</button></div>`;
-                els.subToolRow.classList.remove('hidden');
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">Sec</span><button onclick="window.modDigimonSec('a',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">-</button><span class="text-lg font-black text-white w-5 text-center">${dg.secA}</span><button onclick="window.modDigimonSec('a',1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">+</button></div>`;
+                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">Sec</span><button onclick="window.modDigimonSec('b',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">-</button><span class="text-lg font-black text-white w-5 text-center">${dg.secB}</span><button onclick="window.modDigimonSec('b',1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
                 return;
             }
-
-            // 5. ラブカ
             if (title === 'loveca') {
                 const lv = state.tools.loveca;
-                const isAFirst = state.firstPlayer === 'a';
-                els.bandCenter.textContent = 'ラブカ';
-                const notesBlock = (side, arr, cfg) => `
-                    <div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25 shrink-0">
-                        <div class="flex items-center gap-1">${arr.map((on, i) => `<button onclick="window.toggleLovecaNote('${side}', ${i})" class="text-base leading-none cursor-pointer" style="color:${on ? cfg.border : '#0f172a'}">♪</button>`).join('')}</div>
-                        <span class="text-[12px] font-black tracking-wider ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span>
-                    </div>
-                `;
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${notesBlock('a', lv.notesA, cfgA)}`;
-                els.bandB.innerHTML = `${notesBlock('b', lv.notesB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
-                const renderHearts = (side, arr, cyalumeVal) => `
-                    <div class="flex items-center gap-1 flex-wrap">
-                        ${arr.map((val, i) => `<div class="flex flex-col items-center leading-none gap-0.5"><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none cursor-pointer" style="color:${HEART_COLORS[i].hex}">♥</button><div class="flex items-center gap-0.5 bg-slate-950/75 rounded px-1 py-0.5 border border-white/15"><button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black tabular-nums w-3.5 text-center">${val}</span><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] cursor-pointer">+</button></div></div>`).join('')}
-                        <div class="flex flex-col items-center leading-none gap-0.5 pl-1 border-l border-white/20"><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black text-fuchsia-300 cursor-pointer">ペンラ</button><div class="flex items-center gap-0.5 bg-fuchsia-950/75 rounded px-1 py-0.5 border border-fuchsia-400/40"><button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black tabular-nums w-3.5 text-center">${cyalumeVal}</span><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] cursor-pointer">+</button></div></div>
-                    </div>
-                `;
-                els.subToolBar.innerHTML = `
-                    <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderHearts('a', lv.heartsA, lv.cyalumeA)}<button onclick="window.resetLovecaSide('a')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Aリセット</button></div>
-                    <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}"><button onclick="window.resetLovecaSide('b')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Bリセット</button>${renderHearts('b', lv.heartsB, lv.cyalumeB)}</div>
-                `;
-                els.subToolRow.classList.remove('hidden');
+                const notes = (side, arr, cfg) => `<div class="flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 border border-white/25">${arr.map((on, i) => `<button onclick="window.toggleLovecaNote('${side}', ${i})" class="text-base leading-none cursor-pointer" style="color:${on ? cfg.border : '#0f172a'}">♪</button>`).join('')}</div>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${notes('a', lv.notesA, cfgA)}`;
+                els.bandB.innerHTML = `${notes('b', lv.notesB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
                 renderPhaseStrip('loveca', lv.phaseIndex);
                 return;
             }
-
-            // 6. MTG
             if (title === 'mtg') {
                 const mtg = state.tools.mtg;
-                els.bandCenter.textContent = 'MTG';
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border shrink-0" style="border-color:${cfgA.border}"><div class="flex items-baseline gap-1"><span class="text-[9px] font-bold" style="color:${cfgA.text}">LIFE</span><span class="text-xl font-black text-white tabular-nums leading-none">${mtg.lifeA}</span></div><div class="flex items-center gap-1 mt-0.5"><button onclick="window.modMtgLife('a', -1)" class="px-2 rounded bg-rose-600/40 text-[10px] font-black cursor-pointer">-1</button><button onclick="window.modMtgLife('a', 1)" class="px-2 rounded bg-emerald-600/40 text-[10px] font-black cursor-pointer">+1</button></div></div>`;
-                els.bandB.innerHTML = `<div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border shrink-0" style="border-color:${cfgB.border}"><div class="flex items-baseline gap-1"><span class="text-[9px] font-bold" style="color:${cfgB.text}">LIFE</span><span class="text-xl font-black text-white tabular-nums leading-none">${mtg.lifeB}</span></div><div class="flex items-center gap-1 mt-0.5"><button onclick="window.modMtgLife('b', -1)" class="px-2 rounded bg-rose-600/40 text-[10px] font-black cursor-pointer">-1</button><button onclick="window.modMtgLife('b', 1)" class="px-2 rounded bg-emerald-600/40 text-[10px] font-black cursor-pointer">+1</button></div></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
-                els.subToolBar.innerHTML = `
-                    <div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border backdrop-blur-md" style="border-color:${cfgA.border}">${renderCountersGrid('a', mtg.countersA, 'border-white/20', 'resetMtgSide')}</div>
-                    <div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border backdrop-blur-md" style="border-color:${cfgB.border}">${renderCountersGrid('b', mtg.countersB, 'border-white/20', 'resetMtgSide')}</div>
-                `;
-                els.subToolRow.classList.remove('hidden');
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border" style="border-color:${cfgA.border}"><span class="text-[10px] font-bold" style="color:${cfgA.text}">LIFE</span><button onclick="window.modMtgLife('a',-1)" class="w-5 h-5 rounded bg-rose-600/40 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-7 text-center">${mtg.lifeA}</span><button onclick="window.modMtgLife('a',1)" class="w-5 h-5 rounded bg-emerald-600/40 text-xs font-black cursor-pointer">+</button></div>`;
+                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border" style="border-color:${cfgB.border}"><span class="text-[10px] font-bold" style="color:${cfgB.text}">LIFE</span><button onclick="window.modMtgLife('b',-1)" class="w-5 h-5 rounded bg-rose-600/40 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-7 text-center">${mtg.lifeB}</span><button onclick="window.modMtgLife('b',1)" class="w-5 h-5 rounded bg-emerald-600/40 text-xs font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
                 renderPhaseStrip('mtg', mtg.phaseIndex);
             }
         }
 
-        // にじさんじ四角点灯＆勝利判定
-        window.toggleNijiSquare = async (side, idx) => {
-            await ensureAudioCtx();
-            const key = side === 'a' ? 'litA' : 'litB';
-            const arr = state.tools.nijisanji[key];
-            arr[idx] = !arr[idx];
-            playPhaseSE();
-            pushState();
-            if (arr.every(Boolean)) {
-                // 相手の四角を全て点灯させたプレイヤーが勝利
-                triggerVictory(side === 'a' ? 'b' : 'a');
-            }
-        };
-
-        // タイトルメモ
-        els.bandCenter.addEventListener('click', () => {
-            const info = TITLE_MEMOS[state.gameTitle];
-            if (!info) return;
-            const isOpen = !els.memoPopover.classList.contains('hidden');
-            if (isOpen && els.memoTitle.textContent === info.title) { els.memoPopover.classList.add('hidden'); return; }
-            els.memoTitle.textContent = info.title;
-            els.memoBody.textContent = info.body;
-            els.memoPopover.classList.remove('hidden');
-        });
-        els.memoClose.addEventListener('click', () => els.memoPopover.classList.add('hidden'));
-
-        // フェイズ移動
-        window.jumpToPhase = async (title, idx) => {
-            await ensureAudioCtx();
-            const list = PHASES[title];
-            if (!list) return;
-            const clamped = ((idx % list.length) + list.length) % list.length;
-            state.tools[title].phaseIndex = clamped;
-            if (title === 'loveca') {
-                const prevTurn = state.currentTurn;
-                const nextTurn = getLovecaTurnForPhase(clamped);
-                const phaseLabel = list[clamped].label;
-                state.currentTurn = nextTurn;
-                if (prevTurn !== nextTurn) {
-                    const tNum = nextTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
-                    const act = { id: Date.now() + Math.random(), type: 'turn_count_phase', turn: nextTurn, turnCount: tNum, phase: phaseLabel };
-                    state.lastAction = act; lastSeenActionId = act.id;
-                    showTurnThenSubBanner(nextTurn, `ターン${tNum}`, nextTurn === 'a' ? 'turn-a' : 'turn-b');
-                } else {
-                    const act = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
-                    state.lastAction = act; lastSeenActionId = act.id;
-                    showBannerOverlay(phaseLabel, 'phase', true);
-                }
-                pushState();
-                return;
-            }
-            const phaseLabel = list[clamped];
-            const act = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
-            state.lastAction = act; lastSeenActionId = act.id;
-            showBannerOverlay(phaseLabel, 'phase', true);
-            pushState();
-        };
-
-        function advancePhaseOrTurn() {
-            const title = state.gameTitle;
-            if (title === 'yugioh' || title === 'mtg') {
-                const list = PHASES[title];
-                const nextIdx = state.tools[title].phaseIndex + 1;
-                if (nextIdx >= list.length) {
-                    state.tools[title].phaseIndex = 0;
-                    switchTurn(list[0]);
-                } else {
-                    window.jumpToPhase(title, nextIdx);
-                }
-                return;
-            }
-            if (title === 'loveca') {
-                const list = PHASES.loveca;
-                const nextIdx = (state.tools.loveca.phaseIndex + 1) % list.length;
-                state.tools.loveca.phaseIndex = nextIdx;
-                const prevTurn = state.currentTurn;
-                const nextTurn = getLovecaTurnForPhase(nextIdx);
-                const phaseLabel = list[nextIdx].label;
-                state.currentTurn = nextTurn;
-                if (prevTurn !== nextTurn) {
-                    const tNum = nextTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
-                    const act = { id: Date.now() + Math.random(), type: 'turn_count_phase', turn: nextTurn, turnCount: tNum, phase: phaseLabel };
-                    state.lastAction = act; lastSeenActionId = act.id;
-                    showTurnThenSubBanner(nextTurn, `ターン${tNum}`, nextTurn === 'a' ? 'turn-a' : 'turn-b');
-                } else {
-                    const act = { id: Date.now() + Math.random(), type: 'phase', phase: phaseLabel };
-                    state.lastAction = act; lastSeenActionId = act.id;
-                    showBannerOverlay(phaseLabel, 'phase', true);
-                }
-                pushState();
-                return;
-            }
-            switchTurn();
+        function resetYugiohChain() {
+            state.tools.yugioh.chainCount = 1;
+            state.tools.yugioh.noChainA = false;
+            state.tools.yugioh.noChainB = false;
         }
 
-        // 各種カウンター操作
+        window.toggleNijiSquare = (side, idx) => {
+            const arr = state.tools.nijisanji[side === 'a' ? 'litA' : 'litB'];
+            arr[idx] = !arr[idx]; playPhaseSE(); pushState();
+            if (arr.every(Boolean)) triggerVictory(side === 'a' ? 'b' : 'a');
+        };
+        window.toggleLovecaNote = (side, i) => {
+            const k = side === 'a' ? 'notesA' : 'notesB';
+            const wasOn = state.tools.loveca[k][i];
+            state.tools.loveca[k][i] = !wasOn;
+            const cA = state.tools.loveca.notesA.filter(Boolean).length;
+            const cB = state.tools.loveca.notesB.filter(Boolean).length;
+            pushState();
+            if (!wasOn) {
+                const scoreMsg = `${state.nameA} ${cA}-${cB} ${state.nameB}`;
+                const act = { id: Date.now() + Math.random(), type: 'banner', msg: scoreMsg, mode: 'phase' };
+                state.lastAction = act; lastSeenActionId = act.id;
+                showBannerOverlay(scoreMsg, 'phase', true);
+            }
+            if (state.tools.loveca[k].every(Boolean)) triggerVictory(side);
+        };
         window.toggleLpPopover = (side) => {
-            const isOpen = !els.lpPopover.classList.contains('hidden');
-            if (isOpen && lpPopoverTarget === side) { els.lpPopover.classList.add('hidden'); lpPopoverTarget = null; return; }
             lpPopoverTarget = side;
             els.lpPopoverTitle.textContent = `${side === 'a' ? state.nameA : state.nameB} のLP変更`;
             els.lpPopover.style.left = side === 'a' ? '12px' : 'auto';
             els.lpPopover.style.right = side === 'b' ? '12px' : 'auto';
             els.lpPopover.classList.remove('hidden');
         };
-        document.querySelectorAll('.lp-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (!lpPopoverTarget) return;
-                const key = lpPopoverTarget === 'a' ? 'lpA' : 'lpB';
-                const op = btn.dataset.lpOp; const val = Number(btn.dataset.lpVal);
-                let lp = state.tools.yugioh[key];
-                if (op === 'add') lp += val; if (op === 'sub') lp -= val; if (op === 'mul') lp *= val; if (op === 'div') lp = Math.floor(lp / val);
-                state.tools.yugioh[key] = lp;
-                pushState();
-                if (lp <= 0) triggerVictory(lpPopoverTarget === 'a' ? 'b' : 'a');
-            });
-        });
+        document.querySelectorAll('.lp-btn').forEach(btn => btn.addEventListener('click', () => {
+            if (!lpPopoverTarget) return;
+            const key = lpPopoverTarget === 'a' ? 'lpA' : 'lpB';
+            const op = btn.dataset.lpOp, val = Number(btn.dataset.lpVal);
+            let lp = state.tools.yugioh[key];
+            if (op === 'add') lp += val; if (op === 'sub') lp -= val; if (op === 'mul') lp *= val; if (op === 'div') lp = Math.floor(lp / val);
+            state.tools.yugioh[key] = lp; pushState();
+            if (lp <= 0) triggerVictory(lpPopoverTarget === 'a' ? 'b' : 'a');
+        }));
         els.lpPopoverClose.addEventListener('click', () => { els.lpPopover.classList.add('hidden'); lpPopoverTarget = null; });
-        window.modTitleCounter = (side, i, d) => {
-            const key = side === 'a' ? 'countersA' : 'countersB';
-            if (state.gameTitle === 'yugioh') state.tools.yugioh[key][i] = Math.max(0, state.tools.yugioh[key][i] + d);
-            else if (state.gameTitle === 'dm') state.tools.dm[key][i] = Math.max(0, state.tools.dm[key][i] + d);
-            else if (state.gameTitle === 'mtg') state.tools.mtg[key][i] = Math.max(0, state.tools.mtg[key][i] + d);
-            pushState();
-        };
-        window.resetYugiohSide = (side) => { state.tools.yugioh[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0,0,0]; pushState(); };
-        window.resetDmSideCounters = (side) => { state.tools.dm[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0]; pushState(); };
-        window.resetMtgSide = (side) => { state.tools.mtg[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0,0,0]; pushState(); };
-        window.modDmShield = (side, d) => {
-            const key = side === 'a' ? 'shieldA' : 'shieldB';
-            const cur = state.tools.dm[key];
-            if (cur === 0 && d < 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; }
-            state.tools.dm[key] = Math.max(0, cur + d); pushState();
-        };
-        window.modDmManaMax = (side, d) => {
-            const dm = state.tools.dm;
-            if (side === 'a') { dm.manaMaxA = Math.max(0, dm.manaMaxA + d); dm.manaAvailA = d > 0 ? Math.min(dm.manaMaxA, dm.manaAvailA + d) : Math.min(dm.manaAvailA, dm.manaMaxA); }
-            else { dm.manaMaxB = Math.max(0, dm.manaMaxB + d); dm.manaAvailB = d > 0 ? Math.min(dm.manaMaxB, dm.manaAvailB + d) : Math.min(dm.manaAvailB, dm.manaMaxB); }
-            pushState();
-        };
-        window.modDmManaAvail = (side, d) => {
-            const dm = state.tools.dm;
-            if (side === 'a') dm.manaAvailA = Math.max(0, Math.min(dm.manaMaxA, dm.manaAvailA + d));
-            else dm.manaAvailB = Math.max(0, Math.min(dm.manaMaxB, dm.manaAvailB + d));
-            pushState();
-        };
+        window.modDmShield = (side, d) => { const k = side === 'a' ? 'shieldA' : 'shieldB'; const cur = state.tools.dm[k]; if (cur === 0 && d < 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; } state.tools.dm[k] = Math.max(0, cur + d); pushState(); };
         window.modPokecaSide = (side, d) => { const k = side === 'a' ? 'sideA' : 'sideB'; const next = Math.max(0, state.tools.pokeca[k] + d); state.tools.pokeca[k] = next; pushState(); if (next === 0) triggerVictory(side); };
         window.modDigimonSec = (side, d) => { const k = side === 'a' ? 'secA' : 'secB'; const cur = state.tools.digimon[k]; if (cur === 0 && d < 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; } state.tools.digimon[k] = Math.max(0, cur + d); pushState(); };
-        window.setDigimonMemory = (val) => { const c = Math.max(-10, Math.min(10, val)); state.tools.digimon.memory = c; if (c > 0) state.currentTurn = 'a'; else if (c < 0) state.currentTurn = 'b'; pushState(); };
-        window.stepDigimonMemory = (d) => window.setDigimonMemory(state.tools.digimon.memory + d);
-        window.toggleLovecaNote = (side, i) => { const k = side === 'a' ? 'notesA' : 'notesB'; state.tools.loveca[k][i] = !state.tools.loveca[k][i]; pushState(); if (state.tools.loveca[k].every(Boolean)) triggerVictory(side); };
-        window.modLovecaHeart = (side, i, d) => { const k = side === 'a' ? 'heartsA' : 'heartsB'; state.tools.loveca[k][i] = Math.max(0, state.tools.loveca[k][i] + d); pushState(); };
-        window.modLovecaCyalume = (side, d) => { const k = side === 'a' ? 'cyalumeA' : 'cyalumeB'; state.tools.loveca[k] = Math.max(0, state.tools.loveca[k] + d); pushState(); };
-        window.resetLovecaSide = (side) => { if (side === 'a') { state.tools.loveca.heartsA = [0,0,0,0,0,0]; state.tools.loveca.cyalumeA = 0; } else { state.tools.loveca.heartsB = [0,0,0,0,0,0]; state.tools.loveca.cyalumeB = 0; } pushState(); };
-        window.toggleFirstOrder = async () => {
-            await ensureAudioCtx();
-            state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
-            state.currentTurn = state.firstPlayer;
-            state.tools.loveca.phaseIndex = 0;
+        window.modMtgLife = (side, d) => { const k = side === 'a' ? 'lifeA' : 'lifeB'; const next = state.tools.mtg[k] + d; state.tools.mtg[k] = next; pushState(); if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a'); };
+
+        window.jumpToPhase = (title, idx) => {
+            const list = PHASES[title]; if (!list) return;
+            state.tools[title].phaseIndex = ((idx % list.length) + list.length) % list.length;
+            if (title === 'yugioh') resetYugiohChain();
+            const item = list[state.tools[title].phaseIndex];
+            const label = typeof item === 'string' ? item : item.label;
+            const act = { id: Date.now() + Math.random(), type: 'banner', msg: label, mode: 'phase' };
+            state.lastAction = act; lastSeenActionId = act.id;
+            showBannerOverlay(label, 'phase', true);
+            pushState();
+        };
+
+        function switchTurn() {
+            const endingSide = state.currentTurn;
+            // ストップウォッチ：秒を分に切り上げ
+            if (state.timerMode === 'stopwatch') {
+                if (endingSide === 'a' && state.timerASec % 60 !== 0) state.timerASec = Math.ceil(state.timerASec / 60) * 60;
+                if (endingSide === 'b' && state.timerBSec % 60 !== 0) state.timerBSec = Math.ceil(state.timerBSec / 60) * 60;
+            }
+            state.currentTurn = endingSide === 'a' ? 'b' : 'a';
+            // チェスクロック：0でない限り秒読みを下回らない
+            if (state.timerMode === 'chess') {
+                if (state.currentTurn === 'a' && state.timerASec > 0 && state.timerASec < state.byoyomiSec) state.timerASec = state.byoyomiSec;
+                if (state.currentTurn === 'b' && state.timerBSec > 0 && state.timerBSec < state.byoyomiSec) state.timerBSec = state.byoyomiSec;
+            }
+            if (state.gameTitle === 'yugioh') { state.tools.yugioh.phaseIndex = 0; resetYugiohChain(); }
+            if (state.gameTitle === 'mtg') state.tools.mtg.phaseIndex = 0;
+            if (state.gameTitle === 'nijisanji') state.tools.nijisanji.phaseIndex = 0;
+
             const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
             const act = { id: Date.now() + Math.random(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum };
             state.lastAction = act; lastSeenActionId = act.id;
             showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b');
             pushState();
-        };
-        window.modMtgLife = (side, d) => { const k = side === 'a' ? 'lifeA' : 'lifeB'; const next = state.tools.mtg[k] + d; state.tools.mtg[k] = next; pushState(); if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a'); };
-
-        function getDiceSvg(val) {
-            const pips = { 1:[[50,50]], 2:[[28,28],[72,72]], 3:[[28,28],[50,50],[72,72]], 4:[[28,28],[72,28],[28,72],[72,72]], 5:[[28,28],[72,28],[50,50],[28,72],[72,72]], 6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]] };
-            return `<div class="animate-dice drop-shadow-2xl"><svg viewBox="0 0 100 100" class="w-24 h-24"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="4"/>${pips[val].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="${val===1?'#ef4444':'#1e293b'}"/>`).join('')}</svg></div>`;
-        }
-        function getCoinSvg(isHeads) {
-            return `<div class="animate-coin w-24 h-24 rounded-full bg-gradient-to-br ${isHeads?'from-amber-300 to-yellow-600':'from-slate-200 to-slate-500'} border-4 border-white/60 shadow-2xl flex items-center justify-center"><span class="text-3xl font-black text-slate-900">${isHeads?'表':'裏'}</span></div>`;
         }
 
         function triggerSharedAnimation(act) {
-            if (act.type === 'dice') {
-                showOverlay('6面サイコロ', getDiceSvg(act.value), `出目：${act.value}`);
-            } else if (act.type === 'coin') {
-                showOverlay('コイントス', getCoinSvg(act.value === 'heads'), act.value === 'heads' ? '表 (HEADS)' : '裏 (TAILS)');
-            } else if (act.type === 'order') {
-                const isA = act.value === 'a';
-                showOverlay('先攻・後攻決定', `<div class="animate-coin w-20 h-20 rounded-full bg-gradient-to-br ${isA?'from-sky-400 to-indigo-600':'from-rose-400 to-red-600'} border-4 border-white/60 flex items-center justify-center"><span class="text-xl font-black text-white">先攻</span></div>`, `${isA ? state.nameA : state.nameB} が先攻！`);
-            } else if (act.type === 'match_start') {
-                showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
-            } else if (act.type === 'turn_count') {
-                showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
-            } else if (act.type === 'turn_count_phase') {
-                showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
-            } else if (act.type === 'phase') {
-                showBannerOverlay(act.phase, 'phase', true);
-            } else if (act.type === 'victory') {
-                showBannerOverlay(`${act.winner === 'a' ? state.nameA : state.nameB}の勝利`, act.winner === 'a' ? 'win-a' : 'win-b', true);
-            }
+            if (act.type === 'banner') showBannerOverlay(act.msg, act.mode || 'phase', true);
+            else if (act.type === 'turn_count' || act.type === 'match_start') showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
+            else if (act.type === 'victory') showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
+            else if (act.type === 'timeup') showPersistentMessage(act.msg, act.mode, true);
         }
 
-        function switchTurn(nextPhaseLabel = null) {
-            state.currentTurn = state.currentTurn === 'a' ? 'b' : 'a';
-            state.tools.dm.manaAvailA = state.tools.dm.manaMaxA;
-            state.tools.dm.manaAvailB = state.tools.dm.manaMaxB;
-
-            const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
-            if (state.gameTitle === 'yugioh') state.tools.yugioh.phaseIndex = 0;
-            if (state.gameTitle === 'mtg') state.tools.mtg.phaseIndex = 0;
-            if (state.gameTitle === 'loveca') {
-                state.firstPlayer = state.currentTurn;
-                state.tools.loveca.phaseIndex = 0;
-            }
-
-            const act = { id: Date.now() + Math.random(), type: nextPhaseLabel ? 'turn_count_phase' : 'turn_count', turn: state.currentTurn, turnCount: tNum, phase: nextPhaseLabel };
-            state.lastAction = act; lastSeenActionId = act.id;
-            showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b');
-            pushState();
-            addLog(`手番移動 → <strong>${state.currentTurn === 'a' ? state.nameA : state.nameB}</strong>（ターン${tNum}）`, 'text-slate-200');
-        }
+        els.bandCenter.addEventListener('click', () => {
+            const info = TITLE_MEMOS[state.gameTitle]; if (!info) return;
+            els.memoTitle.textContent = info.title; els.memoBody.textContent = info.body;
+            els.memoPopover.classList.toggle('hidden');
+        });
+        els.memoClose.addEventListener('click', () => els.memoPopover.classList.add('hidden'));
 
         els.btnStartMatch.addEventListener('click', async () => {
             await ensureAudioCtx();
@@ -1637,103 +1379,93 @@
             state.currentTurn = state.firstPlayer;
             state.turnCountA = state.currentTurn === 'a' ? 1 : 0;
             state.turnCountB = state.currentTurn === 'b' ? 1 : 0;
-            victoryTriggered = false;
-            prevShieldA = state.tools.dm.shieldA;
-            prevShieldB = state.tools.dm.shieldB;
-            startMatchTimerFromZero();
-
+            victoryTriggered = false; timeUpTriggered = false;
+            hidePersistentMessage();
             const tNum = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
             const act = { id: Date.now() + Math.random(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
             state.lastAction = act; lastSeenActionId = act.id;
             showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b');
-            addLog(`⚔️ <strong>対戦開始！</strong>（ターン${tNum}）`, 'text-sky-300 font-bold');
             pushState();
         });
 
-        els.colorSelectA.addEventListener('change', (e) => { state.colorA = e.target.value; pushState(); });
-        els.colorSelectB.addEventListener('change', (e) => { state.colorB = e.target.value; pushState(); });
-
-        els.btnToggleSe.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            isSeEnabled = !isSeEnabled;
-            els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF';
-            els.btnToggleSe.classList.toggle('text-emerald-300', isSeEnabled);
-            els.btnToggleSe.classList.toggle('text-slate-500', !isSeEnabled);
-        });
-        els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
-
-        els.btnSwitchTurn.addEventListener('click', async () => { await ensureAudioCtx(); switchTurn(); });
-        els.btnAutoOrder.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            const first = Math.random() < 0.5 ? 'a' : 'b';
-            state.firstPlayer = first;
-            state.currentTurn = first;
-            state.tools.loveca.phaseIndex = 0;
-            const act = { id: Date.now() + Math.random(), type: 'order', value: first };
-            state.lastAction = act; lastSeenActionId = act.id;
-            triggerSharedAnimation(act);
-            pushState();
-        });
-        els.btnManualOrder.addEventListener('click', async () => { await ensureAudioCtx(); window.toggleFirstOrder(); });
-        els.btnRollDice.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            const val = Math.floor(Math.random() * 6) + 1;
-            const act = { id: Date.now() + Math.random(), type: 'dice', value: val };
-            state.lastAction = act; lastSeenActionId = act.id;
-            triggerSharedAnimation(act);
-            pushState();
-        });
-        els.btnFlipCoin.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            const val = Math.random() < 0.5 ? 'heads' : 'tails';
-            const act = { id: Date.now() + Math.random(), type: 'coin', value: val };
-            state.lastAction = act; lastSeenActionId = act.id;
-            triggerSharedAnimation(act);
-            pushState();
-        });
+        els.btnSwitchTurn.addEventListener('click', switchTurn);
         els.btnResetAll.addEventListener('click', () => {
             state.tools = createInitialTools();
-            state.turnCountA = 0;
-            state.turnCountB = 0;
-            victoryTriggered = false;
-            prevShieldA = state.tools.dm.shieldA;
-            prevShieldB = state.tools.dm.shieldB;
-            pushState();
-            showToast('すべての数値を初期値にリセットしました');
+            state.turnCountA = 0; state.turnCountB = 0;
+            state.matchWinsA = 0; state.matchWinsB = 0;
+            if (state.timerMode === 'countup') state.timerSharedSec = 0;
+            else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
+            else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
+            state.timerRunning = true; victoryTriggered = false; timeUpTriggered = false;
+            hidePersistentMessage(); pushState();
+            showToast('数値・勝利数・タイマーを初期値に戻しました');
         });
-        els.btnCopyRoom.addEventListener('click', () => {
-            if (!roomId) return;
-            const input = document.createElement('input');
-            input.value = roomId; document.body.appendChild(input); input.select(); document.execCommand('copy'); document.body.removeChild(input);
-            showToast(`ルームID「${roomId}」をコピーしました`);
+
+        els.btnToggleSe.addEventListener('click', () => {
+            isSeEnabled = !isSeEnabled;
+            els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF';
         });
+        els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
         els.selfNameInput.addEventListener('input', (e) => {
             const val = e.target.value.trim() || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB');
             if (myRole === 'a') state.nameA = val; else state.nameB = val;
             pushState();
         });
-        els.gameTitleSelect.addEventListener('change', (e) => {
-            state.gameTitle = e.target.value;
-            victoryTriggered = false;
-            els.memoPopover.classList.add('hidden');
-            pushState();
+        els.btnCopyRoom.addEventListener('click', () => {
+            if (!roomId) return;
+            navigator.clipboard?.writeText(roomId);
+            showToast(`ルームID「${roomId}」をコピーしました`);
         });
-        els.overlay.addEventListener('click', closeOverlay);
         els.btnClearLog.addEventListener('click', () => { els.actionLog.innerHTML = ''; });
 
+        // キーボードショートカット（固定メッセージ解除・Space・Enter・Shift）
         window.addEventListener('keydown', async (e) => {
+            if (!els.persistentOverlay.classList.contains('hidden')) {
+                hidePersistentMessage();
+                return;
+            }
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-            if (!els.roomModal.classList.contains('hidden')) return;
-            if (e.code === 'Space') { e.preventDefault(); await ensureAudioCtx(); advancePhaseOrTurn(); }
-            else if (e.code === 'Escape') { closeOverlay(); els.lpPopover.classList.add('hidden'); els.memoPopover.classList.add('hidden'); lpPopoverTarget = null; }
-            else if (state.gameTitle === 'dm' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { e.preventDefault(); window.modDmShield(myRole, e.code === 'ArrowUp' ? 1 : -1); }
-            else if (state.gameTitle === 'digimon' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); window.stepDigimonMemory(e.code === 'ArrowLeft' ? 1 : -1); }
+            if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden')) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault(); await ensureAudioCtx();
+                const t = state.gameTitle;
+                if (PHASES[t]) {
+                    const nextIdx = state.tools[t].phaseIndex + 1;
+                    if (nextIdx >= PHASES[t].length) switchTurn();
+                    else window.jumpToPhase(t, nextIdx);
+                } else switchTurn();
+            } else if (e.code === 'Enter') {
+                e.preventDefault(); await ensureAudioCtx();
+                const mode = myRole === 'a' ? 'turn-a' : 'turn-b';
+                if (state.gameTitle === 'yugioh') {
+                    const yg = state.tools.yugioh;
+                    yg.chainCount += 1;
+                    yg.noChainA = false; yg.noChainB = false;
+                    const msg = `チェーン${yg.chainCount}`;
+                    const act = { id: Date.now() + Math.random(), type: 'banner', msg, mode };
+                    state.lastAction = act; lastSeenActionId = act.id;
+                    showBannerOverlay(msg, mode, true); pushState();
+                } else if (state.gameTitle === 'mtg') {
+                    const act = { id: Date.now() + Math.random(), type: 'banner', msg: 'スタック', mode };
+                    state.lastAction = act; lastSeenActionId = act.id;
+                    showBannerOverlay('スタック', mode, true); pushState();
+                } else if (state.gameTitle === 'digimon' || state.gameTitle === 'dm') {
+                    const act = { id: Date.now() + Math.random(), type: 'banner', msg: '！！！！！', mode };
+                    state.lastAction = act; lastSeenActionId = act.id;
+                    showBannerOverlay('！！！！！', mode, true); pushState();
+                }
+            } else if (e.key === 'Shift' && state.gameTitle === 'yugioh') {
+                const yg = state.tools.yugioh;
+                if (myRole === 'a') yg.noChainA = true; else yg.noChainB = true;
+                if (yg.noChainA && yg.noChainB) resetYugiohChain();
+                pushState();
+            } else if (e.code === 'Escape') {
+                els.lpPopover.classList.add('hidden'); els.memoPopover.classList.add('hidden');
+            }
         });
 
-        window.addEventListener('offline', () => logDisconnect('ネットワークオフライン'));
-
-        renderTimer();
         renderAll();
     </script>
 </body>
