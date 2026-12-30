@@ -16,10 +16,11 @@
 | Codex初回作業 | No.001 は環境制約で中断、文書登録をChatGPTが引き継ぎ |
 | No.004 | `fix/v02-secure-recovery` で復旧候補を実装。[設計・隔離検証・反映手順案](operations/SECURE_RECOVERY.md)を参照 |
 | No.005 | PR #2でルーム作成の確認、遅延応答と購読同期の修正を実施。WebRTC実通信は未達。詳細は[隔離検証記録](operations/SECURE_RECOVERY.md#no005の切り分けと暫定条件)を参照 |
+| No.006 | PR #2でオンライン回帰を拡充。5分間のデモ対戦計測と[オーナー用のPC隔離起動手順](operations/ISOLATED_PC_TEST.md)を追加。WebRTC実通信はオーナーPCでの検証待ち |
 | オンライン再開 | 承認なし、実施不可 |
 
 ## 次に行うこと
-1. 開発指揮担当がPR #2のNo.005差分と隔離検証結果をレビューし、[PC隔離試験](operations/ISOLATED_PC_TEST.md)の残項目を確認する。
+1. 開発指揮担当がPR #2のNo.006差分と隔離検証結果をレビューする。オーナーは[PC隔離試験](operations/ISOLATED_PC_TEST.md)で映像・音声を確認する。異なる回線での検証は別途承認された隔離構成で扱う。
 2. Firestore停止操作の完了はオーナー報告として記録済み。設定反映の独立検証は未実施。
 3. オンライン再開には[運用手順の再開ゲート](operations/ONLINE_MAINTENANCE.md#再開ゲート)を適用する。本番Firebaseへの反映、公開クライアントの反映、オンライン再開は承認が必要。
 

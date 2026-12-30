@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
+import { verifyOnlineRegression } from './online-regression.js';
 
-test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 90000 }, async t => {
+test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 360000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
     const files = new Set(['/index.html', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
@@ -244,6 +245,9 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.ok(Math.abs(clockA - clockB) <= 2, 'Same-machine browser clock exceeds tolerance');
     t.diagnostic('Direct browser online: simultaneous LP changes, reconnect and reload converged; clock difference '
         + Math.abs(clockA - clockB) + ' s');
+
+    await verifyOnlineRegression(t, a, b, ready);
+    await b.page.evaluate(() => window.stopRegressionWatch());
 
     await t.test('authenticated fake audio/video', { skip: process.env.TCG_TEST_MEDIA !== '1' }, async () => {
         await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));

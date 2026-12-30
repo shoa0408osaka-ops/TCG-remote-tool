@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { clockValues } from '../clock.js';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { assertFails, initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -66,8 +68,18 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
     const badCounter = structuredClone(next.state);
     badCounter.tools.loveca.heartsA = [0, 0, 0, 0, 0, 'text'];
     await assertFails(b.store.update(first.id, next, badCounter));
+    await assertFails(a.store.update(first.id, next, { ...next.state, extra: true }));
+    await assertFails(a.store.update(first.id, next, { ...next.state, timerASec: -1 }));
+    await assertFails(a.store.update(first.id, next, { ...next.state,
+        lastAction: { id: '1'.repeat(32), type: 'dice', value: 7 } }));
+    const timeup = await a.store.update(first.id, next, { ...next.state, timerMode: 'countdown',
+        timerSharedSec: 0, result: 'timeup', timerRunning: false, clockAt: Date.now(),
+        lastAction: { id: '1'.repeat(32), type: 'timeup', msg: 'タイムアップ！', mode: 'phase' } });
+    assert.equal((await b.store.readMatch(first.id)).state.result, 'timeup');
+    const reset = await a.store.update(first.id, timeup, { ...timeup.state, result: null,
+        lastAction: null, timerMode: 'countup', timerRunning: true, clockAt: Date.now() });
     t.diagnostic('Concurrent counters and shape validation passed');
-    const configured = await a.store.update(first.id, next, { ...next.state, matchFormat: 'BO3' });
+    const configured = await a.store.update(first.id, reset, { ...reset.state, matchFormat: 'BO3' });
     const victory = { ...configured.state, result: 'a', matchWinsA: 1, timerRunning: false };
     const results = await Promise.allSettled([a.store.update(first.id, configured, victory), b.store.update(first.id, configured, victory)]);
     assert.equal(results.filter(value => value.status === 'fulfilled').length, 1);
@@ -99,7 +111,7 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
     // Count calls observed at the SDK boundary. Subscription deliveries and
     // transaction retries are separate from backend RPCs and billable reads.
     const stats = { batches: 0, transactions: 0, attempts: 0, txReads: 0, requestedWrites: 0,
-        directReads: 0, deliveries: 0, deliveredDocs: 0, signalingPayloadBytes: 0 };
+        directReads: 0, deliveries: 0, deliveredDocs: 0, writeJsonBytes: 0, deliveredJsonBytes: 0, signalingPayloadBytes: 0 };
     // Observe the Node SDK transport actually used by this demo run. Count
     // calls without logging document paths, auth tokens or payloads.
     const { Channel } = createRequire(import.meta.url)('@grpc/grpc-js');
@@ -124,7 +136,7 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
         writeBatch(db) {
             const batch = sdk.writeBatch(db);
             return {
-                set(ref, value) { stats.requestedWrites++; batch.set(ref, value); },
+                set(ref, value) { stats.requestedWrites++; stats.writeJsonBytes += Buffer.byteLength(JSON.stringify(value)); batch.set(ref, value); },
                 commit() { stats.batches++; return batch.commit(); }
             };
         },
@@ -134,8 +146,8 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
                 stats.attempts++;
                 return operation({
                     get(ref) { stats.txReads++; return tx.get(ref); },
-                    set(ref, value) { stats.requestedWrites++; tx.set(ref, value); },
-                    update(ref, value) { stats.requestedWrites++; tx.update(ref, value); }
+                    set(ref, value) { stats.requestedWrites++; stats.writeJsonBytes += Buffer.byteLength(JSON.stringify(value)); tx.set(ref, value); },
+                    update(ref, value) { stats.requestedWrites++; stats.writeJsonBytes += Buffer.byteLength(JSON.stringify(value)); tx.update(ref, value); }
                 });
             });
         },
@@ -143,7 +155,9 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
             return sdk.onSnapshot(ref, options, snap => {
                 if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
                     stats.deliveries++;
-                    stats.deliveredDocs += snap.docs ? snap.size : Number(snap.exists());
+                    const docs = snap.docs ?? (snap.exists() ? [snap] : []);
+                    stats.deliveredDocs += docs.length;
+                    stats.deliveredJsonBytes += docs.reduce((total, doc) => total + Buffer.byteLength(JSON.stringify(doc.data())), 0);
                 }
                 next(snap);
             }, error);
@@ -216,6 +230,47 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
         unsubscribe();
     }
     await guest.close(simulated.id);
+
+    const seconds = Number(process.env.TCG_LONG_RUN_SECONDS ?? 0);
+    if (seconds) {
+        assert.ok(Number.isInteger(seconds) && seconds >= 60 && seconds <= 1800);
+        const endurance = await host.create(createDefaultState());
+        await guest.join(endurance.code);
+        const latest = [null, null];
+        const stop = [host, guest].map((participant, index) =>
+            participant.watchMatch(endurance.id, value => { if (value) latest[index] = value; },
+                error => { observerError = error; }));
+        const count = Math.floor(seconds / 3);
+        try {
+            await waitFor(() => latest.every(Boolean));
+            const measurement = { ...stats };
+            const started = performance.now();
+            for (let index = 0; index < count; index++) {
+                const participant = index % 2;
+                const source = latest[participant];
+                const state = structuredClone(source.state);
+                state.tools.yugioh.countersA[0]++;
+                await [host, guest][participant].update(endurance.id, source, state);
+                await waitFor(() => latest.every(frame => frame.state.tools.yugioh.countersA[0] === index + 1));
+                // Simulate both displays ticking every 200 ms between operations.
+                // Clock rendering itself must add no Firestore writes.
+                const writes = stats.requestedWrites;
+                const next = started + (index + 1) * 3000;
+                while (performance.now() < next) {
+                    for (const frame of latest) clockValues(frame.state);
+                    await delay(Math.min(200, Math.max(1, next - performance.now())));
+                }
+                assert.equal(stats.requestedWrites, writes);
+            }
+            assert.ok((performance.now() - started) / 1000 >= count * 3 - 0.1);
+            t.diagnostic('endurance elapsedSeconds=' + Math.round((performance.now() - started) / 1000)
+                + ' alternatingOperations=' + count);
+            measure('endurance two participants and local clock rendering', measurement);
+        } finally {
+            stop.forEach(unsubscribe => unsubscribe());
+            await host.close(endurance.id);
+        }
+    }
 
     const expires = await a.store.create(createDefaultState());
     const [id, secret] = expires.code.split('.');

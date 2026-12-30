@@ -75,6 +75,12 @@ export function createRoomStore(db, sdk, uid) {
         return { id, side, code: side === 'a' && !data.guest ? id + '.' + data.invite : '' };
     }
 
+    async function readMatch(id) {
+        const snap = await getDocFromServer(match(id));
+        const tools = await getDocsFromServer(collection(db, 'recoveryRooms', id, 'tools'));
+        return combineMatch(snap, tools.docs);
+    }
+
     return {
         uid,
         async create(state) {
@@ -109,39 +115,51 @@ export function createRoomStore(db, sdk, uid) {
                 tx.update(room(id), { closed: true });
             });
         },
-        async readMatch(id) {
-            const snap = await getDocFromServer(match(id));
-            const tools = await getDocsFromServer(collection(db, 'recoveryRooms', id, 'tools'));
-            return combineMatch(snap, tools.docs);
-        },
+        readMatch,
         async update(id, before, proposed) {
-            return runTransaction(db, async tx => {
-                const ref = match(id);
-                const snapshot = await tx.get(ref);
-                if (!snapshot.exists()) throw new Error('ルームに参加できません');
-                const current = snapshot.data();
-                if (current.revision !== before.revision) {
-                    throw new Error('同時操作がありました。最新状態で再操作してください');
+            try {
+                return await runTransaction(db, async tx => {
+                    const ref = match(id);
+                    const snapshot = await tx.get(ref);
+                    if (!snapshot.exists()) throw new Error('ルームに参加できません');
+                    const current = snapshot.data();
+                    if (current.revision !== before.revision) {
+                        throw new Error('同時操作がありました。最新状態で再操作してください');
+                    }
+                    const { tools, ...state } = proposed;
+                    const { tools: oldTools } = before.state;
+                    const changed = titles.filter(title => !same(oldTools[title], tools[title]));
+                    const documents = await Promise.all(changed.map(title => tx.get(tool(id, title))));
+                    const currentTools = structuredClone(oldTools);
+                    for (const doc of documents) {
+                        if (doc.exists()) currentTools[doc.id] = doc.data().values;
+                    }
+                    const concurrent = { ...current.state, tools: currentTools };
+                    const accepted = reconcileState(before.state, proposed, concurrent);
+                    const metadataChanged = !same(current.state, state);
+                    const revision = current.revision + (metadataChanged ? 1 : 0);
+                    for (const [index, title] of changed.entries()) {
+                        const version = (documents[index].data()?.version ?? 0) + 1;
+                        tx.set(tool(id, title), { context: revision, version, values: accepted.tools[title] });
+                    }
+                    if (metadataChanged) tx.update(ref, { revision, state, changedAt: serverTimestamp() });
+                    return { revision, state: accepted };
+                });
+            } catch (error) {
+                // The version rule can reject a stale commit before the SDK
+                // retries it as a transaction conflict. Classify only after an
+                // authorized read shows the edit's baseline is actually stale.
+                if (error.code === 'permission-denied') {
+                    const fresh = await readMatch(id).catch(() => null);
+                    if (fresh) {
+                        if (fresh.revision !== before.revision) {
+                            throw new Error('同時操作がありました。最新状態で再操作してください');
+                        }
+                        reconcileState(before.state, proposed, fresh.state);
+                    }
                 }
-                const { tools, ...state } = proposed;
-                const { tools: oldTools } = before.state;
-                const changed = titles.filter(title => !same(oldTools[title], tools[title]));
-                const documents = await Promise.all(changed.map(title => tx.get(tool(id, title))));
-                const currentTools = structuredClone(oldTools);
-                for (const doc of documents) {
-                    if (doc.exists()) currentTools[doc.id] = doc.data().values;
-                }
-                const concurrent = { ...current.state, tools: currentTools };
-                const accepted = reconcileState(before.state, proposed, concurrent);
-                const metadataChanged = !same(current.state, state);
-                const revision = current.revision + (metadataChanged ? 1 : 0);
-                for (const [index, title] of changed.entries()) {
-                    const version = (documents[index].data()?.version ?? 0) + 1;
-                    tx.set(tool(id, title), { context: revision, version, values: accepted.tools[title] });
-                }
-                if (metadataChanged) tx.update(ref, { revision, state, changedAt: serverTimestamp() });
-                return { revision, state: accepted };
-            });
+                throw error;
+            }
         },
         watchRoom(id, next, error) {
             return onSnapshot(room(id), { includeMetadataChanges: true }, next, error);

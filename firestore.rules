@@ -78,32 +78,53 @@ service cloud.firestore {
             || (next.lastAction == null && next.matchWinsA == 0 && next.matchWinsB == 0)));
     }
     function event(v) {
-      return v == null || (v is map && validId(v.id) && (
-        (v.type == 'dice' && exact(v, ['id','type','value']) && integer(v.value, 1, 6))
-        || (v.type == 'coin' && exact(v, ['id','type','value']) && v.value in ['heads','tails'])
-        || (v.type == 'order' && exact(v, ['id','type','value']) && side(v.value))
-        || (v.type in ['banner','timeup'] && exact(v, ['id','type','msg','mode'])
-          && text(v.msg, 200) && mode(v.mode))
-        || (v.type == 'victory' && exact(v, ['id','type','msg','winner'])
-          && text(v.msg, 200) && side(v.winner))
-        || (v.type in ['turn_count','match_start'] && exact(v, ['id','type','turn','turnCount'])
-          && side(v.turn) && count(v.turnCount))));
+      return v == null || (v is map && validId(v.id) && eventPayload(v, v.type));
     }
-    function state(v) {
+    function eventPayload(v, type) {
+      return type == 'dice' ? exact(v, ['id','type','value']) && integer(v.value, 1, 6)
+        : type == 'coin' ? exact(v, ['id','type','value']) && v.value in ['heads','tails']
+        : type == 'order' ? exact(v, ['id','type','value']) && side(v.value)
+        : type in ['banner','timeup'] ? exact(v, ['id','type','msg','mode']) && text(v.msg, 200) && mode(v.mode)
+        : type == 'victory' ? exact(v, ['id','type','msg','winner']) && text(v.msg, 200) && side(v.winner)
+        : type in ['turn_count','match_start'] && exact(v, ['id','type','turn','turnCount'])
+          && side(v.turn) && count(v.turnCount);
+    }
+    function stateShape(v) {
       return exact(v, ['nameA','nameB','colorA','colorB','firstPlayer','currentTurn',
         'turnCountA','turnCountB','gameTitle','matchFormat','matchWinsA','matchWinsB',
         'timerMode','timeLimitSec','byoyomiSec','timerSharedSec','timerASec','timerBSec',
-        'timerRunning','clockAt','result','lastAction'])
-        && text(v.nameA, 40) && text(v.nameB, 40) && color(v.colorA) && color(v.colorB)
-        && side(v.firstPlayer) && side(v.currentTurn) && count(v.turnCountA) && count(v.turnCountB)
+        'timerRunning','clockAt','result','lastAction']);
+    }
+    function playerFields(v) {
+      return text(v.nameA, 40) && text(v.nameB, 40) && color(v.colorA) && color(v.colorB);
+    }
+    function roundFields(v) {
+      return side(v.firstPlayer) && side(v.currentTurn) && count(v.turnCountA) && count(v.turnCountB)
         && v.gameTitle in ['yugioh','dm','pokeca','digimon','loveca','mtg','nijisanji']
         && v.matchFormat in ['BO1','BO3','BO5'] && count(v.matchWinsA) && count(v.matchWinsB)
-        && v.timerMode in ['countup','countdown','stopwatch','chess']
+        && v.result in [null,'a','b','timeup'];
+    }
+    function timerFields(v) {
+      return v.timerMode in ['countup','countdown','stopwatch','chess']
         && integer(v.timeLimitSec,0,5999) && integer(v.byoyomiSec,0,120)
         && integer(v.timerSharedSec,0,5999) && integer(v.timerASec,0,6000)
         && integer(v.timerBSec,0,6000) && v.timerRunning is bool
-        && integer(v.clockAt,0,9007199254740991)
-        && v.result in [null,'a','b','timeup'] && event(v.lastAction);
+        && integer(v.clockAt,0,9007199254740991);
+    }
+    function state(v) {
+      return stateShape(v) && playerFields(v) && roundFields(v) && timerFields(v) && event(v.lastAction);
+    }
+    // Fields are validated at creation and on every change. Avoid rechecking
+    // unchanged groups so valid clock/outcome updates stay within the rule budget.
+    function stateUpdate(old, next) {
+      let changed = next.diff(old).affectedKeys();
+      return stateShape(next)
+        && (!changed.hasAny(['nameA','nameB','colorA','colorB']) || playerFields(next))
+        && (!changed.hasAny(['firstPlayer','currentTurn','turnCountA','turnCountB','gameTitle',
+          'matchFormat','matchWinsA','matchWinsB','result']) || roundFields(next))
+        && (!changed.hasAny(['timerMode','timeLimitSec','byoyomiSec','timerSharedSec','timerASec',
+          'timerBSec','timerRunning','clockAt']) || timerFields(next))
+        && (!changed.hasAny(['lastAction']) || event(next.lastAction));
     }
     function matchData(v) {
       return exact(v, ['revision','state','changedAt'])
@@ -132,22 +153,18 @@ service cloud.firestore {
           || (member(resource.data) && request.resource.data.closed == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed'])));
 
-      function advanceMatch(id) {
+    function updateMatch(id) {
       let roster = get(roomPath(id)).data;
       let old = resource.data;
       let next = request.resource.data;
-      return member(roster) && active(roster)
+      return member(roster) && active(roster) && matchData(next)
         && next.revision == old.revision + 1
-        && next.changedAt == request.time
-        && next.diff(old).affectedKeys().hasOnly(['revision','changedAt','state']);
+        && (next.state == old.state || updateState(roster, old.state, next.state));
     }
-    function updateState(id) {
-      let roster = get(roomPath(id)).data;
-      let old = resource.data.state;
-      let next = request.resource.data.state;
-      return state(next)
-        && ((roster.host == uid() && old.nameB == next.nameB && old.colorB == next.colorB)
-          || (roster.guest == uid() && old.nameA == next.nameA && old.colorA == next.colorA))
+    function updateState(roster, old, next) {
+      return stateUpdate(old, next)
+        && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB
+          : old.nameA == next.nameA && old.colorA == next.colorA)
         && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
         && resultTransition(old, next);
     }
@@ -162,9 +179,7 @@ service cloud.firestore {
           && state(request.resource.data.state) && clockCheckpoint(request.resource.data.state.clockAt)
           && request.resource.data.state.result == null
           && request.resource.data.state.matchWinsA == 0 && request.resource.data.state.matchWinsB == 0;
-        allow update: if advanceMatch(id)
-          && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision','changedAt'])
-            || updateState(id));
+        allow update: if updateMatch(id);
       }
       match /tools/{title} {
         function updateTool(id, title, value, version) {
