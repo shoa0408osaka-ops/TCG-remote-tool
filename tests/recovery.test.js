@@ -79,3 +79,72 @@ test('a same-revision stale counter snapshot cannot replace newer state', async 
     assert.equal(isCurrentMatch(current, { revision: 3, toolVersions: {} }), false);
     assert.equal(isCurrentMatch(current, { revision: 2, toolVersions: { yugioh: 4 } }), true);
 });
+
+test('Firestore map ordering preserves single-player setting, event and counter updates', () => {
+    const before = createDefaultState();
+    before.lastAction = { id: '1'.repeat(32), type: 'order', value: 'a' };
+    const reversed = Object.fromEntries(Object.entries(before).reverse());
+    reversed.lastAction = { value: 'a', type: 'order', id: before.lastAction.id };
+    reversed.tools = { ...before.tools,
+        yugioh: Object.fromEntries(Object.entries(before.tools.yugioh).reverse()) };
+    const settings = { ...before, matchFormat: 'BO3' };
+    assert.deepEqual(reconcileState(before, settings, reversed), settings);
+    const counter = structuredClone(before);
+    counter.tools.yugioh.countersA[0] = 1;
+    assert.deepEqual(reconcileState(before, counter, reversed), counter);
+    const disjoint = structuredClone(reversed);
+    disjoint.tools.yugioh.countersA[1] = 1;
+    assert.deepEqual(reconcileState(before, counter, disjoint).tools.yugioh.countersA, [1, 1, 0, 0, 0]);
+    disjoint.tools.yugioh.countersA = [0, 1, 1, 0, 0];
+    assert.throws(() => reconcileState(before, settings, disjoint), /同時操作/);
+});
+
+test('a delayed acknowledgement keeps newer metadata and unrelated counters from listeners', async () => {
+    const { applyMatchAcknowledgement } = await import('../room.js');
+    const current = { revision: 4, toolVersions: { yugioh: 4, mtg: 2 }, state: createDefaultState() };
+    current.state.tools.yugioh.lpA = 7600;
+    current.state.tools.mtg.lifeB = 13;
+    const ack = { revision: 5, toolVersions: { yugioh: 5 }, state: createDefaultState() };
+    ack.state.matchFormat = 'BO3';
+    ack.state.tools.yugioh.lpA = 7500;
+    const applied = applyMatchAcknowledgement(current, ack);
+    assert.equal(applied.revision, 5);
+    assert.equal(applied.state.matchFormat, 'BO3');
+    assert.equal(applied.state.tools.yugioh.lpA, 7500);
+    assert.equal(applied.state.tools.mtg.lifeB, 13);
+    assert.deepEqual(applied.toolVersions, { yugioh: 5, mtg: 2 });
+
+    const newer = structuredClone(applied);
+    newer.revision = 6;
+    newer.toolVersions.yugioh = 6;
+    newer.state.matchFormat = 'BO5';
+    newer.state.tools.yugioh.lpA = 7400;
+    assert.deepEqual(applyMatchAcknowledgement(newer, ack), newer);
+});
+
+test('a reordered transaction map writes only the changed counter document', async () => {
+    const { createRoomStore } = await import('../room.js');
+    const state = createDefaultState();
+    state.lastAction = { id: '1'.repeat(32), type: 'order', value: 'a' };
+    const { tools, ...metadata } = state;
+    const stored = Object.fromEntries(Object.entries(metadata).reverse());
+    const writes = [];
+    const sdk = {
+        doc: (_db, ...path) => path,
+        serverTimestamp: () => null,
+        runTransaction: (_db, operation) => operation({
+            get: async ref => ref.at(-1) === 'current'
+                ? { exists: () => true, data: () => ({ revision: 7, state: stored }) }
+                : { id: 'yugioh', exists: () => true, data: () => ({ version: 3, values: tools.yugioh }) },
+            set: (ref, value) => writes.push([ref.at(-1), value.version]),
+            update: () => assert.fail('Unchanged metadata must not be written')
+        })
+    };
+    const proposed = structuredClone(state);
+    proposed.tools.yugioh.lpA -= 100;
+    const before = { revision: 7, state, toolVersions: { yugioh: 3 } };
+    const result = await createRoomStore({}, sdk, 'fixture').update('isolated', before, proposed);
+    assert.deepEqual(writes, [['yugioh', 4]]);
+    assert.equal(result.revision, 7);
+    assert.deepEqual(result.toolVersions, { yugioh: 4 });
+});

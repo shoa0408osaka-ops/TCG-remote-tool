@@ -1,5 +1,5 @@
 import { approvedOnline } from './online-config.js';
-import { createInitialTools, reconcileState } from './match-state.js';
+import { createInitialTools, reconcileState, sameMatchValue } from './match-state.js';
 
 export const DEMO_PROJECT = 'demo-tcg-recovery';
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
@@ -39,6 +39,21 @@ export function isCurrentMatch(previous, next) {
             (next.toolVersions[title] ?? 0) >= version));
 }
 
+// A successful transaction can arrive before its listener update. Preserve any
+// newer metadata or counters the listeners have already confirmed.
+export function applyMatchAcknowledgement(current, acknowledged) {
+    const metadata = acknowledged.revision > current.revision ? acknowledged : current;
+    const tools = { ...current.state.tools };
+    const toolVersions = { ...current.toolVersions };
+    for (const [title, version] of Object.entries(acknowledged.toolVersions)) {
+        if (version > (toolVersions[title] ?? 0)) {
+            tools[title] = acknowledged.state.tools[title];
+            toolVersions[title] = version;
+        }
+    }
+    return { revision: metadata.revision, state: { ...metadata.state, tools }, toolVersions };
+}
+
 export function createRoomStore(db, sdk, uid) {
     const { doc, collection, getDocFromServer, getDocsFromServer, runTransaction, writeBatch, serverTimestamp,
         Timestamp, onSnapshot, onSnapshotsInSync } = sdk;
@@ -48,7 +63,6 @@ export function createRoomStore(db, sdk, uid) {
     const signal = (id, side) => doc(db, 'recoveryRooms', id, 'media', side);
     const tool = (id, title) => doc(db, 'recoveryRooms', id, 'tools', title);
     const titles = Object.keys(createInitialTools());
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
     function combineMatch(snapshot, toolDocuments) {
         const data = snapshot.data();
@@ -117,6 +131,9 @@ export function createRoomStore(db, sdk, uid) {
         },
         readMatch,
         async update(id, before, proposed) {
+            const { tools, ...state } = proposed;
+            const { tools: oldTools } = before.state;
+            const changed = titles.filter(title => !sameMatchValue(oldTools[title], tools[title]));
             try {
                 return await runTransaction(db, async tx => {
                     const ref = match(id);
@@ -126,9 +143,6 @@ export function createRoomStore(db, sdk, uid) {
                     if (current.revision !== before.revision) {
                         throw new Error('同時操作がありました。最新状態で再操作してください');
                     }
-                    const { tools, ...state } = proposed;
-                    const { tools: oldTools } = before.state;
-                    const changed = titles.filter(title => !same(oldTools[title], tools[title]));
                     const documents = await Promise.all(changed.map(title => tx.get(tool(id, title))));
                     const currentTools = structuredClone(oldTools);
                     for (const doc of documents) {
@@ -136,14 +150,16 @@ export function createRoomStore(db, sdk, uid) {
                     }
                     const concurrent = { ...current.state, tools: currentTools };
                     const accepted = reconcileState(before.state, proposed, concurrent);
-                    const metadataChanged = !same(current.state, state);
+                    const metadataChanged = !sameMatchValue(current.state, state);
                     const revision = current.revision + (metadataChanged ? 1 : 0);
+                    const toolVersions = {};
                     for (const [index, title] of changed.entries()) {
                         const version = (documents[index].data()?.version ?? 0) + 1;
+                        toolVersions[title] = version;
                         tx.set(tool(id, title), { context: revision, version, values: accepted.tools[title] });
                     }
                     if (metadataChanged) tx.update(ref, { revision, state, changedAt: serverTimestamp() });
-                    return { revision, state: accepted };
+                    return { revision, state: accepted, toolVersions };
                 });
             } catch (error) {
                 // The version rule can reject a stale commit before the SDK
@@ -155,7 +171,9 @@ export function createRoomStore(db, sdk, uid) {
                         if (fresh.revision !== before.revision) {
                             throw new Error('同時操作がありました。最新状態で再操作してください');
                         }
-                        reconcileState(before.state, proposed, fresh.state);
+                        const relevantTools = { ...oldTools };
+                        for (const title of changed) relevantTools[title] = fresh.state.tools[title];
+                        reconcileState(before.state, proposed, { ...fresh.state, tools: relevantTools });
                     }
                 }
                 throw error;
@@ -165,7 +183,7 @@ export function createRoomStore(db, sdk, uid) {
             return onSnapshot(room(id), { includeMetadataChanges: true }, next, error);
         },
         watchMatch(id, next, error) {
-            const valid = snap => !snap.metadata.fromCache && !snap.metadata.hasPendingWrites;
+            const pending = snap => snap.metadata.hasPendingWrites && !snap.metadata.fromCache;
             let metadata, counters;
             function emit() {
                 if (!metadata || !counters) {
@@ -176,11 +194,13 @@ export function createRoomStore(db, sdk, uid) {
                 next(combineMatch(metadata, counters.docs));
             }
             const stopMatch = onSnapshot(match(id), { includeMetadataChanges: true }, snap => {
-                metadata = valid(snap) && snap.exists() ? snap : null;
+                if (pending(snap)) return;
+                metadata = !snap.metadata.fromCache && snap.exists() ? snap : null;
             }, error);
             const stopTools = onSnapshot(collection(db, 'recoveryRooms', id, 'tools'),
                 { includeMetadataChanges: true }, snap => {
-                    counters = valid(snap) ? snap : null;
+                    if (pending(snap)) return;
+                counters = !snap.metadata.fromCache ? snap : null;
                 }, error);
             // Firestore calls this after the listeners affected by an event have
             // fired, so a transaction changing both documents is rendered once.

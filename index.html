@@ -496,7 +496,7 @@
     <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-lg bg-slate-800/95 border border-slate-600 text-[11px] font-semibold text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
     <script type="module">
-        import { awaitLobbyResult, connectRoom, isCurrentMatch, randomId } from './room.js';
+        import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
         import { createDefaultState, createInitialTools } from './match-state.js';
         import { createMediaLink } from './media.js';
         import { clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
@@ -843,10 +843,16 @@
                 saving = true;
                 setSyncBadge('同期中…', 'text-amber-300', 'bg-amber-400');
                 try {
-                    await store.update(active.id, before, proposed);
+                    const acknowledged = await store.update(active.id, before, proposed);
+                    if (session === active) committed = applyMatchAcknowledgement(committed, acknowledged);
                 } catch (error) {
-                    if (session === active) showToast(error.message.startsWith('同時操作')
-                        ? error.message : '同期できませんでした。接続を確認し、最新状態で再操作してください');
+                    if (session === active) {
+                        const message = error.code === 'permission-denied'
+                            ? '操作が拒否されました。参加資格とルーム状態を確認してください'
+                            : error.message.startsWith('同時操作') ? error.message
+                                : '同期できませんでした。接続を確認し、最新状態で再操作してください';
+                        showToast(message);
+                    }
                 } finally {
                     if (session === active) {
                         saving = false;
@@ -861,7 +867,7 @@
         function refreshSync() {
             if (!isOnline) return;
             const ready = roomReady && matchReady && navigator.onLine;
-            setSyncBadge(ready && !saving ? '同期済み' : '同期待ち・操作停止',
+            setSyncBadge(ready ? (saving ? '同期中…' : '同期済み') : '同期待ち・操作停止',
                 ready && !saving ? 'text-emerald-400' : 'text-amber-300',
                 ready && !saving ? 'bg-emerald-400' : 'bg-amber-400');
             if (!ready && media) {

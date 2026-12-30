@@ -41,6 +41,42 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
                 headers: { 'Access-Control-Allow-Origin': '*' }, path: 'node_modules/firebase/' + module[1] })
                 : route.abort();
         });
+        await context.route(url + '/room.js', async route => {
+            const roomModule = await readFile('room.js', 'utf8');
+            // Keep the real Firebase transactions and rules. Delay only delivery
+            // of confirmed match snapshots to the acting page, and reverse map keys.
+            const fixture = `
+                function reverseMaps(value) {
+                    if (Array.isArray(value)) return value.map(reverseMaps);
+                    if (!value || typeof value !== 'object') return value;
+                    return Object.fromEntries(Object.entries(value).reverse()
+                        .map(([key, item]) => [key, reverseMaps(item)]));
+                }
+                export async function connectRoom(location) {
+                    const store = await connectRoomImpl(location);
+                    return {
+                        ...store,
+                        watchMatch(id, next, error) {
+                            let subscribed = true;
+                            const stop = store.watchMatch(id, data => {
+                                if (data && window.heldMatchSnapshots) {
+                                    window.heldMatchSnapshots.push(() => { if (subscribed) next(data); });
+                                } else next(data);
+                            }, error);
+                            return () => { subscribed = false; stop(); };
+                        },
+                        update(id, before, proposed) {
+                            if (window.heldMatchSnapshots) {
+                                before = { ...before, state: reverseMaps(before.state) };
+                                proposed = reverseMaps(proposed);
+                            }
+                            return store.update(id, before, proposed);
+                        }
+                    };
+                }`;
+            const source = roomModule.replace('export async function connectRoom(', 'async function connectRoomImpl(');
+            await route.fulfill({ contentType: 'text/javascript', body: source + fixture });
+        });
         await context.route('https://cdn.tailwindcss.com/**', route => route.fulfill({
             contentType: 'text/javascript',
             body: "window.tailwind={};const style=document.createElement('style');style.textContent='.hidden{display:none!important}';document.head.append(style);"
@@ -268,6 +304,79 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.ok(Math.abs(clockA - clockB) <= 2, 'Same-machine browser clock exceeds tolerance');
     t.diagnostic('Direct browser online: simultaneous LP changes, reconnect and reload converged; clock difference '
         + Math.abs(clockA - clockB) + ' s');
+
+    async function withDelayedSnapshots(page, operation) {
+        await page.evaluate(() => { window.heldMatchSnapshots = []; });
+        try {
+            await operation();
+            await page.waitForFunction(() => window.heldMatchSnapshots.length > 0);
+        } finally {
+            await page.evaluate(() => {
+                const held = window.heldMatchSnapshots;
+                window.heldMatchSnapshots = null;
+                for (const deliver of held) deliver();
+            });
+        }
+    }
+    async function setFormat(page, format) {
+        await click(page, '#btn-open-settings');
+        await click(page, '[data-match-format="' + format + '"]');
+        await click(page, '#btn-apply-settings');
+        await ready(page);
+    }
+    async function changeLp(page, side, direction, expected) {
+        await click(page, '#band-' + side + ' [onclick*="toggleLpPopover"]');
+        await click(page, '.lp-btn[data-lp-op="' + direction + '"][data-lp-val="100"]');
+        await page.waitForFunction(({ side, expected }) =>
+            document.querySelector('#band-' + side).innerText.includes(expected), { side, expected });
+        await ready(page);
+        await page.locator('#lp-popover-close').dispatchEvent('click');
+    }
+    await withDelayedSnapshots(a.page, async () => {
+        const endpoint = /:8089\/.*\/documents:commit(?:\?|$)/;
+        let release, arrived;
+        const held = new Promise(resolve => { release = resolve; });
+        const request = new Promise(resolve => { arrived = resolve; });
+        await a.page.route(endpoint, async route => { arrived(); await held; await route.continue(); }, { times: 1 });
+        const commit = a.page.waitForRequest(endpoint, { timeout: 10000 });
+        const write = changeLp(a.page, 'a', 'sub', '7800');
+        try {
+            await commit;
+            await request;
+            await a.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('同期中'));
+            await a.page.locator(subtract).dispatchEvent('click');
+        } finally {
+            release();
+        }
+        await write;
+        await changeLp(a.page, 'a', 'add', '7900');
+        await setFormat(a.page, 'BO3');
+        await a.page.locator('#match-score-window').waitFor({ state: 'visible' });
+        await setFormat(a.page, 'BO1');
+        await a.page.locator('#match-score-window').waitFor({ state: 'hidden' });
+        await changeLp(a.page, 'a', 'sub', '7800');
+        await changeLp(a.page, 'a', 'sub', '7700');
+        await changeLp(a.page, 'a', 'add', '7800');
+        await changeLp(a.page, 'a', 'add', '7900');
+    });
+    await syncedCounters(b.page);
+    await ready(b.page);
+    await withDelayedSnapshots(b.page, async () => {
+        await changeLp(b.page, 'b', 'sub', '7800');
+        await changeLp(b.page, 'b', 'sub', '7700');
+        await changeLp(b.page, 'b', 'add', '7800');
+        await changeLp(b.page, 'b', 'add', '7900');
+    });
+    await syncedCounters(a.page);
+    await changeLp(a.page, 'a', 'sub', '7800');
+    await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('7800'));
+    await changeLp(b.page, 'b', 'sub', '7800');
+    await a.page.waitForFunction(() => document.querySelector('#band-b').innerText.includes('7800'));
+    await changeLp(a.page, 'a', 'add', '7900');
+    await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('7900'));
+    await changeLp(b.page, 'b', 'add', '7900');
+    await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
+    t.diagnostic('A-only, B-only and alternating UI actions passed with reordered maps and delayed listener delivery');
 
     await verifyOnlineRegression(t, a, b, ready);
     await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));

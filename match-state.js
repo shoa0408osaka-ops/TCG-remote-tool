@@ -17,10 +17,23 @@ export const createDefaultState = () => ({
     tools: createInitialTools(), lastAction: null, clockAt: Date.now(), result: null
 });
 
+// Firestore maps are unordered. Array positions, including counter slots, are significant.
+export function sameMatchValue(left, right) {
+    if (left === right) return true;
+    if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
+    if (Array.isArray(left) || Array.isArray(right)) {
+        return Array.isArray(left) && Array.isArray(right) && left.length === right.length
+            && left.every((value, index) => sameMatchValue(value, right[index]));
+    }
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length
+        && keys.every(key => Object.hasOwn(right, key) && sameMatchValue(left[key], right[key]));
+}
+
 // Merge only non-overlapping counter changes in the same game context.
 // Turn, timer, outcome and reset operations must be retried on a fresh state.
 export function reconcileState(before, proposed, current) {
-    const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const equal = sameMatchValue;
     if (equal(before, current)) return proposed;
     const withoutTools = ({ tools, ...rest }) => rest;
     const conflict = () => { throw new Error('同時操作がありました。最新状態で再操作してください'); };
