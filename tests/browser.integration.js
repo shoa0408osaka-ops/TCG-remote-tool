@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, setDoc, Timestamp } from 'firebase/firestore';
+import { trialRules } from '../scripts/remote-trial.mjs';
+import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
 import { verifyOnlineRegression } from './online-regression.js';
 
@@ -173,12 +177,31 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.equal(await local.page.locator('#band-a b').count(), 0);
     assert.match(await local.page.locator('#band-a').innerText(), /<b>guest<\/b>/);
     await local.page.keyboard.press('Escape');
+    await click(localPage, '#btn-cam-self');
+    await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
+    await localPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+    await localPage.close();
     assert.deepEqual(local.errors, []);
 
     t.diagnostic('Local mode, seven title controls, clocks, shortcuts and overlays passed');
     const [a, b, c] = await Promise.all([client(), client(), client()]);
     const start = url + '/index.html?emulator=1';
     await Promise.all([a.page.goto(start), b.page.goto(start), c.page.goto(start)]);
+    if (process.env.TCG_TEST_TRIAL === '1') {
+        const env = await initializeTestEnvironment({
+            projectId: DEMO_PROJECT,
+            firestore: { host: '127.0.0.1', port: 8089, rules: await trialRules() }
+        });
+        t.after(() => env.cleanup());
+        const allowedUids = await Promise.all([a, b].map(({ page }) => page.evaluate(async () => {
+            const { connectRoom } = await import('/room.js');
+            return (await connectRoom(window.location)).uid;
+        })));
+        await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'remoteTrial', 'window'),
+            { enabled: true, closesAt: Timestamp.fromMillis(Date.now() + 30 * 60_000), allowedUids }));
+        t.diagnostic('Remote trial gate enabled only for the two browser test users');
+    }
     await a.page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
     // Diagnose the browser front half before starting a room write. Only fixed
     // emulator URLs and aggregate status are reported.
@@ -247,7 +270,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         + Math.abs(clockA - clockB) + ' s');
 
     await verifyOnlineRegression(t, a, b, ready);
-    await b.page.evaluate(() => window.stopRegressionWatch());
+    await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));
 
     await t.test('authenticated fake audio/video', { skip: process.env.TCG_TEST_MEDIA !== '1' }, async () => {
         await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));

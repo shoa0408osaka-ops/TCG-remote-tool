@@ -13,16 +13,30 @@ export async function verifyOnlineRegression(t, a, b, ready) {
             if (match) window.regressionMatch = match;
         }, error => { throw error; });
     });
-    await observe(b.page);
-    await b.page.waitForFunction(() => window.regressionMatch);
+    await Promise.all(pages.map(observe));
+    await both(() => window.regressionMatch);
     const wait = (predicate, arg) => b.page.waitForFunction(predicate, arg, { timeout: 10000 });
     const fire = (page, selector) => page.locator(selector).dispatchEvent('click');
-    async function command(selector) {
+    async function waitForActor() {
+        // B may see the commit before A receives its own listener update.
+        // Sequential actions start once the acting browser has caught up.
+        const latest = await b.page.evaluate(() => {
+            const { revision, toolVersions } = window.regressionMatch;
+            return { revision, toolVersions };
+        });
+        await a.page.waitForFunction(({ revision, toolVersions }) => {
+            const match = window.regressionMatch;
+            return match.revision >= revision && Object.entries(toolVersions).every(([title, version]) =>
+                (match.toolVersions[title] ?? 0) >= version);
+        }, latest);
         await ready(a.page);
+    }
+    async function command(selector) {
+        await waitForActor();
         await fire(a.page, selector);
     }
     async function settings(title, format, mode, duration = 1200) {
-        await ready(a.page);
+        await waitForActor();
         await fire(a.page, '#btn-open-settings');
         await a.page.selectOption('#game-title-select', title);
         await fire(a.page, '[data-match-format="' + format + '"]');
@@ -164,7 +178,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
                 await fire(a.page, '#lp-popover-close');
             }
         }
-        await ready(a.page);
+        await waitForActor();
         await a.page.evaluate(actions => {
             // Run the actual counter handlers in one event turn, so one transaction
             // carries all changed slots. BO tests above exercise sequential clicks.
@@ -181,7 +195,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         await wait(({ title, expected }) => Object.entries(expected).every(([key, value]) =>
             JSON.stringify(window.regressionMatch.state.tools[title][key]) === JSON.stringify(value)), { title, expected });
         if (title === 'dm') {
-            await ready(a.page);
+            await waitForActor();
             await a.page.evaluate(() => {
                 window.modDmManaAvail('a', -1);
                 window.modDmManaAvail('b', -1);
@@ -193,7 +207,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
     // The last lamp ends the game. Exercise each player's final slot in a separate round.
     for (const side of ['a', 'b']) {
         if (side === 'b') await command('#btn-start-match');
-        await ready(a.page);
+        await waitForActor();
         await a.page.evaluate(side => {
             const start = side === 'a' ? 6 : 0;
             for (let i = start; i < 7; i++) window.toggleNijiSquare(side, i);
