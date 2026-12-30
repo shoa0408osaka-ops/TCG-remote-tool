@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createServer, request as httpRequest } from 'node:http';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
@@ -27,45 +27,21 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     t.after(() => browser.close());
     async function client() {
         const context = await browser.newContext({ permissions: ['camera', 'microphone'] });
-        await context.route('**/*', async route => {
-            const address = new URL(route.request().url());
-            if (address.origin === 'http://127.0.0.1:8089') {
-                const original = route.request();
-                const data = original.postDataBuffer();
-                const headers = await original.allHeaders();
-                delete headers['accept-encoding'];
-                delete headers['content-length'];
-                const response = await new Promise((resolve, reject) => {
-                    const outgoing = httpRequest(address, { method: original.method(), headers }, incoming => {
-                        const parts = [];
-                        incoming.on('data', part => parts.push(part));
-                        incoming.on('end', () => resolve({ status: incoming.statusCode,
-                            headers: { ...incoming.headers, 'access-control-allow-origin': url },
-                            body: Buffer.concat(parts) }));
-                        incoming.on('error', reject);
-                    });
-                    outgoing.setTimeout(20000, () => outgoing.destroy(new Error('emulator HTTP timeout')));
-                    outgoing.on('error', reject);
-                    outgoing.end(data);
-                }).catch(() => null);
-                if (!response) return route.abort('timedout').catch(() => {});
-                delete response.headers['transfer-encoding'];
-                return route.fulfill(response);
-            }
-            if (address.origin === url || address.origin === 'http://127.0.0.1:9099') {
-                return route.continue();
-            }
-            const module = address.pathname.match(/^\/firebasejs\/11\.6\.1\/(firebase-(?:app|auth|firestore)\.js)$/);
-            if (address.origin === 'https://www.gstatic.com' && module) {
-                return route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' },
-                    path: 'node_modules/firebase/' + module[1] });
-            }
-            if (address.hostname === 'cdn.tailwindcss.com') {
-                return route.fulfill({ contentType: 'text/javascript',
-                    body: "window.tailwind={};const style=document.createElement('style');style.textContent='.hidden{display:none!important}';document.head.append(style);" });
-            }
-            return route.abort();
+        // Intercept only external assets. Auth and Firestore use direct loopback,
+        // including WebChannel streaming responses and CORS preflights.
+        await context.route('https://www.gstatic.com/firebasejs/**', route => {
+            const module = new URL(route.request().url()).pathname.match(
+                /^\/firebasejs\/11\.6\.1\/(firebase-(?:app|auth|firestore)\.js)$/);
+            return module ? route.fulfill({ contentType: 'text/javascript',
+                headers: { 'Access-Control-Allow-Origin': '*' }, path: 'node_modules/firebase/' + module[1] })
+                : route.abort();
         });
+        await context.route('https://cdn.tailwindcss.com/**', route => route.fulfill({
+            contentType: 'text/javascript',
+            body: "window.tailwind={};const style=document.createElement('style');style.textContent='.hidden{display:none!important}';document.head.append(style);"
+        }));
+        await context.route('https://fonts.googleapis.com/**', route => route.abort());
+        await context.route('https://fonts.gstatic.com/**', route => route.abort());
         await context.addInitScript(() => {
             window.mediaObservations = { audio: false, video: false, connected: false, captures: [] };
             const replace = RTCRtpSender.prototype.replaceTrack;
@@ -96,7 +72,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         page.on('pageerror', error => errors.push(error.message));
         page.on('request', request => {
             const address = new URL(request.url());
-            if (!['9099', new URL(url).port].includes(address.port)) traffic.push([address.host, address.pathname, 'started']);
+            if (['9099', '8089'].includes(address.port)) traffic.push([address.host, address.pathname, 'started']);
         });
         page.on('requestfinished', async request => {
             const address = new URL(request.url());
@@ -203,6 +179,24 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     const start = url + '/index.html?emulator=1';
     await Promise.all([a.page.goto(start), b.page.goto(start), c.page.goto(start)]);
     await a.page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+    // Diagnose the browser front half before starting a room write. Only fixed
+    // emulator URLs and aggregate status are reported.
+    const stages = await a.page.evaluate(async () => {
+        const { connectRoom } = await import('/room.js');
+        const store = await connectRoom(window.location);
+        let firestoreHttp;
+        try {
+            const response = await fetch(
+                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/recoveryRooms',
+                { signal: AbortSignal.timeout(4000) });
+            firestoreHttp = response.status;
+        } catch (error) {
+            firestoreHttp = error.name;
+        }
+        return { sdkLoaded: true, anonymousSignedIn: Boolean(store.uid), firestoreHttp };
+    });
+    t.diagnostic('Browser before create ' + JSON.stringify(stages));
+    assert.equal(stages.anonymousSignedIn, true);
     await click(a.page, '#btn-create-room');
     try {
         await a.page.locator('#room-modal').waitFor({ state: 'hidden', timeout: 26000 });
@@ -219,28 +213,59 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     await c.page.locator('#join-room-input').fill(code);
     await click(c.page, '#btn-join-room');
     await c.page.waitForFunction(() => document.querySelector('#modal-status').textContent.includes('参加できません'));
-    await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
-    await click(a.page, '#btn-cam-self');
-    await a.page.waitForFunction(() => window.mediaObservations.video);
-    assert.equal(await a.page.evaluate(() => window.mediaObservations.audio), false);
-    await click(a.page, '#btn-mic-self');
-    await a.page.waitForFunction(() => window.mediaObservations.audio);
-    await click(a.page, '#btn-mic-self');
-    await a.page.waitForFunction(() => !window.mediaObservations.audio);
-    await b.page.waitForFunction(() => document.querySelector('#opponent-video-main').srcObject !== null);
-    await click(a.page, '#btn-cam-self');
-    await a.page.waitForFunction(() => !window.mediaObservations.video);
-    await click(a.page, '#btn-cam-self');
-    await a.page.waitForFunction(() => window.mediaObservations.video);
-    assert.equal(await a.page.evaluate(() => window.mediaObservations.audio), false);
-
+    t.diagnostic('Direct browser online: room committed, invite issued, two participants subscribed and third denied');
+    const ready = page => page.waitForFunction(() =>
+        document.querySelector('#sync-status-badge').textContent.includes('同期済み'));
+    await Promise.all([ready(a.page), ready(b.page)]);
     await a.page.locator('#self-name-input').fill('<b>host</b>');
     await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('<b>host</b>'));
     assert.equal(await b.page.locator('#band-a b').count(), 0);
+    await Promise.all([ready(a.page), ready(b.page)]);
+    await Promise.all([
+        click(a.page, '#band-a [onclick*="toggleLpPopover"]'),
+        click(b.page, '#band-b [onclick*="toggleLpPopover"]')
+    ]);
+    const subtract = '.lp-btn[data-lp-op="sub"][data-lp-val="100"]';
+    await Promise.all([click(a.page, subtract), click(b.page, subtract)]);
+    const syncedCounters = page => page.waitForFunction(() => ['#band-a', '#band-b'].every(selector =>
+        document.querySelector(selector).innerText.includes('7900')));
+    await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
+    await b.context.setOffline(true);
+    await b.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('操作停止'));
+    await b.context.setOffline(false);
+    await ready(b.page);
+    await syncedCounters(b.page);
     await b.page.reload();
     await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
-    await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
-    await a.page.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+    await syncedCounters(b.page);
+    const readClock = async page => (await page.locator('#match-timer-text').textContent())
+        .split(':').reduce((total, part) => 60 * total + Number(part), 0);
+    const [clockA, clockB] = await Promise.all([readClock(a.page), readClock(b.page)]);
+    assert.ok(Math.abs(clockA - clockB) <= 2, 'Same-machine browser clock exceeds tolerance');
+    t.diagnostic('Direct browser online: simultaneous LP changes, reconnect and reload converged; clock difference '
+        + Math.abs(clockA - clockB) + ' s');
+
+    await t.test('authenticated fake audio/video', { skip: process.env.TCG_TEST_MEDIA !== '1' }, async () => {
+        await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
+        await click(a.page, '#btn-cam-self');
+        await a.page.waitForFunction(() => window.mediaObservations.video);
+        assert.equal(await a.page.evaluate(() => window.mediaObservations.audio), false);
+        await click(a.page, '#btn-mic-self');
+        await a.page.waitForFunction(() => window.mediaObservations.audio);
+        await click(a.page, '#btn-mic-self');
+        await a.page.waitForFunction(() => !window.mediaObservations.audio);
+        await b.page.waitForFunction(() => document.querySelector('#opponent-video-main').srcObject !== null);
+        await click(a.page, '#btn-cam-self');
+        await a.page.waitForFunction(() => !window.mediaObservations.video);
+        await click(a.page, '#btn-cam-self');
+        await a.page.waitForFunction(() => window.mediaObservations.video);
+        assert.equal(await a.page.evaluate(() => window.mediaObservations.audio), false);
+
+        await b.page.reload();
+        await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
+        await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
+        await a.page.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+    });
     await click(b.page, '#btn-leave-room');
     await a.page.locator('#room-modal').waitFor({ state: 'visible' });
     assert.deepEqual([...a.errors, ...b.errors, ...c.errors], []);

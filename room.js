@@ -22,9 +22,26 @@ export function onlineMode(location) {
         && new URLSearchParams(location.search).get('emulator') === '1';
 }
 
+// A slow acknowledgement is still an in-flight write. Its caller keeps the
+// lobby locked until the actual result arrives.
+export async function awaitLobbyResult(operation, onSlow, warnAfterMs = 22000) {
+    const timer = setTimeout(onSlow, warnAfterMs);
+    try {
+        return await operation();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+export function isCurrentMatch(previous, next) {
+    return !previous || (next.revision >= previous.revision
+        && Object.entries(previous.toolVersions).every(([title, version]) =>
+            (next.toolVersions[title] ?? 0) >= version));
+}
+
 export function createRoomStore(db, sdk, uid) {
     const { doc, collection, getDocFromServer, getDocsFromServer, runTransaction, writeBatch, serverTimestamp,
-        Timestamp, onSnapshot } = sdk;
+        Timestamp, onSnapshot, onSnapshotsInSync } = sdk;
     const room = id => doc(db, 'recoveryRooms', id);
     const invitation = secret => doc(db, 'recoveryInvites', secret);
     const match = id => doc(db, 'recoveryRooms', id, 'match', 'current');
@@ -37,10 +54,14 @@ export function createRoomStore(db, sdk, uid) {
         const data = snapshot.data();
         if (!data) throw new Error('ルームに参加できません');
         const tools = createInitialTools();
+        const toolVersions = {};
         for (const item of toolDocuments) {
-            if (titles.includes(item.id)) tools[item.id] = item.data().values;
+            if (!titles.includes(item.id)) continue;
+            const { values, version } = item.data();
+            tools[item.id] = values;
+            toolVersions[item.id] = version;
         }
-        return { revision: data.revision, state: { ...data.state, tools } };
+        return { revision: data.revision, toolVersions, state: { ...data.state, tools } };
     }
 
     async function resume(id) {
@@ -138,14 +159,15 @@ export function createRoomStore(db, sdk, uid) {
             }
             const stopMatch = onSnapshot(match(id), { includeMetadataChanges: true }, snap => {
                 metadata = valid(snap) && snap.exists() ? snap : null;
-                emit();
             }, error);
             const stopTools = onSnapshot(collection(db, 'recoveryRooms', id, 'tools'),
                 { includeMetadataChanges: true }, snap => {
                     counters = valid(snap) ? snap : null;
-                    emit();
                 }, error);
-            return () => { stopMatch(); stopTools(); };
+            // Firestore calls this after the listeners affected by an event have
+            // fired, so a transaction changing both documents is rendered once.
+            const stopBarrier = onSnapshotsInSync(db, emit);
+            return () => { stopBarrier(); stopMatch(); stopTools(); };
         },
         watchSignal(id, side, next, error) {
             return onSnapshot(signal(id, side), { includeMetadataChanges: true }, next, error);

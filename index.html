@@ -496,7 +496,7 @@
     <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-lg bg-slate-800/95 border border-slate-600 text-[11px] font-semibold text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
     <script type="module">
-        import { connectRoom, randomId } from './room.js';
+        import { awaitLobbyResult, connectRoom, isCurrentMatch, randomId } from './room.js';
         import { createDefaultState, createInitialTools } from './match-state.js';
         import { createMediaLink } from './media.js';
         import { clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
@@ -843,12 +843,7 @@
                 saving = true;
                 setSyncBadge('同期中…', 'text-amber-300', 'bg-amber-400');
                 try {
-                    const accepted = await store.update(active.id, before, proposed);
-                    if (session === active && committed.revision < accepted.revision) {
-                        committed = accepted;
-                        state = structuredClone(accepted.state);
-                        displayAction();
-                    }
+                    await store.update(active.id, before, proposed);
                 } catch (error) {
                     if (session === active) showToast(error.message.startsWith('同時操作')
                         ? error.message : '同期できませんでした。接続を確認し、最新状態で再操作してください');
@@ -934,7 +929,7 @@
                     matchReady = Boolean(data);
                     if (matchReady) {
                         const first = !committed;
-                        if (!committed || data.revision >= committed.revision) committed = data;
+                        if (isCurrentMatch(committed, data)) committed = data;
                         state = structuredClone(committed.state);
                         if (first) {
                             lastSeenActionId = state.lastAction?.id;
@@ -958,19 +953,12 @@
             lobbyBusy = true;
             els.modalStatus.textContent = '接続を確認中…';
             try {
-                let timeout;
-                try {
-                    const connect = async () => {
-                        store ??= await connectRoom(window.location);
-                        return operation();
-                    };
-                    const deadline = new Promise((resolve, reject) => {
-                        timeout = setTimeout(() => reject(new Error('接続の応答がありません。状態を確認して再試行してください')), 22000);
-                    });
-                    session = await Promise.race([connect(), deadline]);
-                } finally {
-                    clearTimeout(timeout);
-                }
+                session = await awaitLobbyResult(async () => {
+                    store ??= await connectRoom(window.location);
+                    return operation();
+                }, () => {
+                    els.modalStatus.textContent = 'サーバーの応答待ちです。確認後に画面が切り替わります';
+                });
                 myRole = session.side;
                 roomId = session.id;
                 isOnline = true;

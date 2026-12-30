@@ -58,3 +58,24 @@ test('concurrent disjoint counter changes merge; same counters and changed game 
     assert.throws(() => reconcileState(old, a, a), /同時操作/);
     assert.throws(() => reconcileState(old, a, { ...b, currentTurn: 'b' }), /同時操作/);
 });
+
+test('a late lobby acknowledgement remains the result of the original operation', async () => {
+    const { awaitLobbyResult } = await import('../room.js');
+    let settle, warn;
+    const warning = new Promise(resolve => { warn = resolve; });
+    const write = new Promise(resolve => { settle = resolve; });
+    let calls = 0;
+    const result = awaitLobbyResult(() => { calls++; return write; }, warn, 1);
+    await warning;
+    settle({ id: 'original' });
+    assert.deepEqual(await result, { id: 'original' });
+    assert.equal(calls, 1);
+});
+
+test('a same-revision stale counter snapshot cannot replace newer state', async () => {
+    const { isCurrentMatch } = await import('../room.js');
+    const current = { revision: 2, toolVersions: { yugioh: 3 } };
+    assert.equal(isCurrentMatch(current, { revision: 2, toolVersions: { yugioh: 2 } }), false);
+    assert.equal(isCurrentMatch(current, { revision: 3, toolVersions: {} }), false);
+    assert.equal(isCurrentMatch(current, { revision: 2, toolVersions: { yugioh: 4 } }), true);
+});

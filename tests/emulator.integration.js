@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import { assertFails, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import * as sdk from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import { createDefaultState } from '../match-state.js';
-import { createRoomStore, DEMO_PROJECT } from '../room.js';
+import { awaitLobbyResult, createRoomStore, DEMO_PROJECT } from '../room.js';
 
 test('isolated Auth and Firestore enforce room, seat, state and media permissions', async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
@@ -81,6 +82,140 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
     await b.store.close(first.id);
     await assertFails(sdk.getDocFromServer(matchDoc(a)));
     await assertFails(sdk.getDocFromServer(signal(a, 'b')));
+
+    let warn;
+    const warning = new Promise(resolve => { warn = resolve; });
+    await sdk.disableNetwork(a.db);
+    let creates = 0;
+    const late = awaitLobbyResult(() => { creates++; return a.store.create(createDefaultState()); }, warn, 5);
+    await warning;
+    await sdk.enableNetwork(a.db);
+    const originalRoom = await late;
+    assert.equal(creates, 1);
+    assert.equal((await a.store.resume(originalRoom.id)).code, originalRoom.code);
+    await a.store.close(originalRoom.id);
+    t.diagnostic('Delayed create resumed the original room after network restoration');
+
+    // Count calls observed at the SDK boundary. Subscription deliveries and
+    // transaction retries are separate from backend RPCs and billable reads.
+    const stats = { batches: 0, transactions: 0, attempts: 0, txReads: 0, requestedWrites: 0,
+        directReads: 0, deliveries: 0, deliveredDocs: 0, signalingPayloadBytes: 0 };
+    // Observe the Node SDK transport actually used by this demo run. Count
+    // calls without logging document paths, auth tokens or payloads.
+    const { Channel } = createRequire(import.meta.url)('@grpc/grpc-js');
+    const createCall = Channel.prototype.createCall;
+    stats.grpcCalls = 0;
+    Channel.prototype.createCall = function (method, ...args) {
+        if (method.startsWith('/google.firestore.v1.Firestore/')) stats.grpcCalls++;
+        return createCall.call(this, method, ...args);
+    };
+    t.after(() => { Channel.prototype.createCall = createCall; });
+    const instrumented = {
+        ...sdk,
+        getDocFromServer(ref) {
+            stats.directReads++;
+            return sdk.getDocFromServer(ref);
+        },
+        async getDocsFromServer(ref) {
+            const result = await sdk.getDocsFromServer(ref);
+            stats.directReads += result.size;
+            return result;
+        },
+        writeBatch(db) {
+            const batch = sdk.writeBatch(db);
+            return {
+                set(ref, value) { stats.requestedWrites++; batch.set(ref, value); },
+                commit() { stats.batches++; return batch.commit(); }
+            };
+        },
+        runTransaction(db, operation) {
+            stats.transactions++;
+            return sdk.runTransaction(db, tx => {
+                stats.attempts++;
+                return operation({
+                    get(ref) { stats.txReads++; return tx.get(ref); },
+                    set(ref, value) { stats.requestedWrites++; tx.set(ref, value); },
+                    update(ref, value) { stats.requestedWrites++; tx.update(ref, value); }
+                });
+            });
+        },
+        onSnapshot(ref, options, next, error) {
+            return sdk.onSnapshot(ref, options, snap => {
+                if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
+                    stats.deliveries++;
+                    stats.deliveredDocs += snap.docs ? snap.size : Number(snap.exists());
+                }
+                next(snap);
+            }, error);
+        }
+    };
+    const measure = (label, baseline) => {
+        const delta = Object.fromEntries(Object.entries(stats).map(([key, count]) => [key, count - (baseline[key] ?? 0)]));
+        t.diagnostic(label + ' ' + JSON.stringify(delta));
+        return { ...stats };
+    };
+    const host = createRoomStore(a.db, instrumented, a.uid);
+    const guest = createRoomStore(b.db, instrumented, b.uid);
+    const simulated = await host.create({ ...createDefaultState(), matchFormat: 'BO3' });
+    await guest.join(simulated.code);
+    let baseline = measure('representative setup', {});
+    const observed = [];
+    let observerError;
+    const watch = () => guest.watchMatch(simulated.id, value => {
+        if (value) observed.push(value);
+    }, error => { observerError = error; });
+    const waitFor = async predicate => {
+        for (let attempt = 0; attempt < 100 && !predicate(); attempt++) {
+            if (observerError) throw observerError;
+            await new Promise(resolve => setTimeout(resolve, 40));
+        }
+        assert.ok(predicate(), 'Server snapshot did not reach the expected state');
+    };
+    let unsubscribe = watch();
+    try {
+        await waitFor(() => observed.length > 0);
+        for (let index = 0; index < 6; index++) {
+            const source = observed.at(-1);
+            const updated = structuredClone(source.state);
+            updated.tools.yugioh.lpB -= 100;
+            await (index % 2 === 0 ? host : guest).update(simulated.id, source, updated);
+            await waitFor(() => observed.at(-1).state.tools.yugioh.lpB === updated.tools.yugioh.lpB);
+        }
+        const current = observed.at(-1);
+        const finished = structuredClone(current.state);
+        finished.tools.yugioh.lpB = 0;
+        finished.result = 'a';
+        finished.matchWinsA = 1;
+        finished.timerRunning = false;
+        await host.update(simulated.id, current, finished);
+        await waitFor(() => observed.at(-1).state.result === 'a');
+        assert.ok(observed.filter(frame => frame.state.result === 'a')
+            .every(frame => frame.state.tools.yugioh.lpB === 0));
+        assert.deepEqual([...new Set(observed.map(frame => frame.toolVersions.yugioh ?? 0))],
+            [0, 1, 2, 3, 4, 5, 6, 7]);
+        baseline = measure('representative six counters and atomic victory', baseline);
+
+        // Synthetic payload size is reported separately from WebRTC and wire size.
+        for (const [store, side] of [[host, 'a'], [guest, 'b']]) {
+            const message = { session: '2'.repeat(32), target: '3'.repeat(32), sdp: 'synthetic signaling fixture' };
+            stats.signalingPayloadBytes += Buffer.byteLength(JSON.stringify(message));
+            await store.publish(simulated.id, side, message);
+        }
+        baseline = measure('representative signaling', baseline);
+
+        unsubscribe();
+        await sdk.disableNetwork(b.db);
+        await sdk.enableNetwork(b.db);
+        await guest.resume(simulated.id);
+        const oldCount = observed.length;
+        unsubscribe = watch();
+        await waitFor(() => observed.length > oldCount);
+        assert.equal(observed.at(-1).state.tools.yugioh.lpB, 0);
+        measure('representative reconnect', baseline);
+    } finally {
+        unsubscribe();
+    }
+    await guest.close(simulated.id);
 
     const expires = await a.store.create(createDefaultState());
     const [id, secret] = expires.code.split('.');

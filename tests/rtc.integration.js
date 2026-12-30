@@ -17,13 +17,47 @@ test('Chromium WebRTC connects two verified mock signaling slots and stops track
     t.after(() => server.close());
     const browser = await chromium.launch({
         executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-        args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
-            '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection']
+        args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
     });
     t.after(() => browser.close());
     const context = await browser.newContext({ permissions: ['camera', 'microphone'] });
     const page = await context.newPage();
     await page.goto('http://127.0.0.1:' + server.address().port);
+    const probe = await page.evaluate(async () => {
+        // Raw browser SDP exchange without application code, Firestore, STUN or TURN.
+        const a = new RTCPeerConnection();
+        const b = new RTCPeerConnection();
+        const channel = a.createDataChannel('loopback');
+        const gather = async peer => {
+            const deadline = performance.now() + 3500;
+            while (peer.iceGatheringState !== 'complete' && performance.now() < deadline) {
+                await new Promise(resolve => setTimeout(resolve, 30));
+            }
+            return peer.localDescription.sdp.match(/^a=candidate:/gm)?.length ?? 0;
+        };
+        try {
+            await a.setLocalDescription(await a.createOffer());
+            const offerCandidates = await gather(a);
+            await b.setRemoteDescription(a.localDescription);
+            await b.setLocalDescription(await b.createAnswer());
+            const answerCandidates = await gather(b);
+            await a.setRemoteDescription(b.localDescription);
+            if (offerCandidates && answerCandidates) {
+                const end = performance.now() + 3500;
+                while (channel.readyState !== 'open' && performance.now() < end) {
+                    await new Promise(resolve => setTimeout(resolve, 30));
+                }
+            }
+            return { sdpExchanged: true, offerCandidates, answerCandidates,
+                dataChannelOpen: channel.readyState === 'open' };
+        } finally {
+            a.close();
+            b.close();
+        }
+    });
+    t.diagnostic('Native loopback: ' + JSON.stringify(probe));
+    assert.ok(probe.offerCandidates && probe.answerCandidates && probe.dataChannelOpen,
+        'Native WebRTC transport unavailable; application media stage was not executed');
     const result = await page.evaluate(async () => {
         const { createMediaLink } = await import('/media.js');
         const realPeer = window.RTCPeerConnection;
