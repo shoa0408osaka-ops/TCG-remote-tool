@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function validId(value) { return value is string && value.matches('^[0-9a-f]{32}$'); }
+    function roomPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id); }
+    function invitePath(id) { return /databases/$(db)/documents/recoveryInvites/$(id); }
+    function active(room) { return !room.closed && room.expiresAt > request.time; }
+    function member(room) { return signedIn() && (room.host == uid() || room.guest == uid()); }
+    function fresh(invite) { return request.time < invite.createdAt + duration.value(30, 'm'); }
+    function exact(data, fields) {
+      return data is map && data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+    function integer(value, low, high) { return value is int && value >= low && value <= high; }
+    function count(value) { return integer(value, 0, 1000000); }
+    function text(value, size) { return value is string && value.size() <= size; }
+    function side(value) { return value in ['a', 'b']; }
+    function color(value) { return value in ['sky', 'rose', 'emerald', 'amber', 'violet', 'cyan']; }
+    function mode(value) { return value in ['start', 'turn-a', 'turn-b', 'phase', 'win-a', 'win-b']; }
+    function counters3(v) {
+      return v is list && v.size() == 3 && count(v[0]) && count(v[1]) && count(v[2]);
+    }
+    function counters5(v) {
+      return v is list && v.size() == 5 && count(v[0]) && count(v[1]) && count(v[2])
+        && count(v[3]) && count(v[4]);
+    }
+    function counters6(v) {
+      return v is list && v.size() == 6 && count(v[0]) && count(v[1]) && count(v[2])
+        && count(v[3]) && count(v[4]) && count(v[5]);
+    }
+    function lights(v) {
+      return v is list && v.size() == 7 && v[0] is bool && v[1] is bool && v[2] is bool
+        && v[3] is bool && v[4] is bool && v[5] is bool && v[6] is bool;
+    }
+    function yugioh(v) {
+      return exact(v, ['lpA','lpB','countersA','countersB','phaseIndex','chainCount','noChainA','noChainB'])
+        && integer(v.lpA, -1000000, 1000000) && integer(v.lpB, -1000000, 1000000)
+        && counters5(v.countersA) && counters5(v.countersB)
+        && integer(v.phaseIndex, 0, 5) && count(v.chainCount)
+        && v.noChainA is bool && v.noChainB is bool;
+    }
+    function dm(v) {
+      return exact(v, ['shieldA','shieldB','manaMaxA','manaMaxB','manaAvailA','manaAvailB','countersA','countersB'])
+        && count(v.shieldA) && count(v.shieldB) && count(v.manaMaxA) && count(v.manaMaxB)
+        && integer(v.manaAvailA, 0, v.manaMaxA) && integer(v.manaAvailB, 0, v.manaMaxB)
+        && counters3(v.countersA) && counters3(v.countersB);
+    }
+    function loveca(v) {
+      return exact(v, ['noteCountA','noteCountB','heartsA','heartsB','cyalumeA','cyalumeB','phaseIndex'])
+        && integer(v.noteCountA, 0, 3) && integer(v.noteCountB, 0, 3)
+        && counters6(v.heartsA) && counters6(v.heartsB) && count(v.cyalumeA) && count(v.cyalumeB)
+        && integer(v.phaseIndex, 0, 3);
+    }
+    function toolValues(title, v) {
+      return (title == 'yugioh' && yugioh(v)) || (title == 'dm' && dm(v))
+        || (title == 'loveca' && loveca(v))
+        || (title == 'pokeca' && exact(v, ['sideA','sideB']) && count(v.sideA) && count(v.sideB))
+        || (title == 'digimon' && exact(v, ['secA','secB','memory'])
+          && count(v.secA) && count(v.secB) && integer(v.memory,-10,10))
+        || (title == 'mtg' && exact(v, ['lifeA','lifeB','countersA','countersB','phaseIndex'])
+          && count(v.lifeA) && count(v.lifeB) && counters5(v.countersA)
+          && counters5(v.countersB) && integer(v.phaseIndex,0,6))
+        || (title == 'nijisanji' && exact(v, ['litA','litB','phaseIndex'])
+          && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4));
+    }
+    function matchPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id)/match/current; }
+    function resultTransition(old, next) {
+      let sameScore = old.matchWinsA == next.matchWinsA && old.matchWinsB == next.matchWinsB;
+      return (old.result == next.result && sameScore)
+        || (old.result == null && next.result != null && !next.timerRunning
+          && old.matchFormat == next.matchFormat
+          && (next.matchFormat == 'BO1' || next.result == 'timeup' ? sameScore
+            : next.matchWinsA == old.matchWinsA + (next.result == 'a' ? 1 : 0)
+              && next.matchWinsB == old.matchWinsB + (next.result == 'b' ? 1 : 0)))
+        || (next.result == null
+          && ((next.lastAction != null && next.lastAction.type == 'match_start' && sameScore)
+            || (next.lastAction == null && next.matchWinsA == 0 && next.matchWinsB == 0)));
+    }
+    function event(v) {
+      return v == null || (v is map && validId(v.id) && (
+        (v.type == 'dice' && exact(v, ['id','type','value']) && integer(v.value, 1, 6))
+        || (v.type == 'coin' && exact(v, ['id','type','value']) && v.value in ['heads','tails'])
+        || (v.type == 'order' && exact(v, ['id','type','value']) && side(v.value))
+        || (v.type in ['banner','timeup'] && exact(v, ['id','type','msg','mode'])
+          && text(v.msg, 200) && mode(v.mode))
+        || (v.type == 'victory' && exact(v, ['id','type','msg','winner'])
+          && text(v.msg, 200) && side(v.winner))
+        || (v.type in ['turn_count','match_start'] && exact(v, ['id','type','turn','turnCount'])
+          && side(v.turn) && count(v.turnCount))));
+    }
+    function state(v) {
+      return exact(v, ['nameA','nameB','colorA','colorB','firstPlayer','currentTurn',
+        'turnCountA','turnCountB','gameTitle','matchFormat','matchWinsA','matchWinsB',
+        'timerMode','timeLimitSec','byoyomiSec','timerSharedSec','timerASec','timerBSec',
+        'timerRunning','clockAt','result','lastAction'])
+        && text(v.nameA, 40) && text(v.nameB, 40) && color(v.colorA) && color(v.colorB)
+        && side(v.firstPlayer) && side(v.currentTurn) && count(v.turnCountA) && count(v.turnCountB)
+        && v.gameTitle in ['yugioh','dm','pokeca','digimon','loveca','mtg','nijisanji']
+        && v.matchFormat in ['BO1','BO3','BO5'] && count(v.matchWinsA) && count(v.matchWinsB)
+        && v.timerMode in ['countup','countdown','stopwatch','chess']
+        && integer(v.timeLimitSec,0,5999) && integer(v.byoyomiSec,0,120)
+        && integer(v.timerSharedSec,0,5999) && integer(v.timerASec,0,6000)
+        && integer(v.timerBSec,0,6000) && v.timerRunning is bool
+        && integer(v.clockAt,0,9007199254740991)
+        && v.result in [null,'a','b','timeup'] && event(v.lastAction);
+    }
+    function matchData(v) {
+      return exact(v, ['revision','state','changedAt'])
+        && integer(v.revision,0,100000000) && v.changedAt == request.time;
+    }
+    function acceptSeat(id, old, next) {
+      let before = get(invitePath(old.invite)).data;
+      let after = getAfter(invitePath(old.invite)).data;
+      return old.host != uid() && old.guest == null && next.guest == uid()
+        && next.diff(old).affectedKeys().hasOnly(['guest']) && before.room == id
+        && before.guest == null && fresh(before) && after.guest == uid();
+    }
+    match /recoveryRooms/{id} {
+      allow get: if member(resource.data) && active(resource.data);
+      allow create: if signedIn() && validId(id)
+        && exact(request.resource.data, ['host','guest','invite','expiresAt','closed'])
+        && request.resource.data.host == uid() && request.resource.data.guest == null
+        && request.resource.data.closed == false && validId(request.resource.data.invite)
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(12, 'h') + duration.value(1, 'm')
+        && getAfter(invitePath(request.resource.data.invite)).data.room == id
+        && getAfter(invitePath(request.resource.data.invite)).data.createdAt == request.time;
+      allow update: if signedIn() && active(resource.data)
+        && (acceptSeat(id, resource.data, request.resource.data)
+          || (member(resource.data) && request.resource.data.closed == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed'])));
+
+      function advanceMatch(id) {
+      let roster = get(roomPath(id)).data;
+      let old = resource.data;
+      let next = request.resource.data;
+      return member(roster) && active(roster)
+        && next.revision == old.revision + 1
+        && next.changedAt == request.time
+        && next.diff(old).affectedKeys().hasOnly(['revision','changedAt','state']);
+    }
+    function updateState(id) {
+      let roster = get(roomPath(id)).data;
+      let old = resource.data.state;
+      let next = request.resource.data.state;
+      return state(next)
+        && ((roster.host == uid() && old.nameB == next.nameB && old.colorB == next.colorB)
+          || (roster.guest == uid() && old.nameA == next.nameA && old.colorA == next.colorA))
+        && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
+        && resultTransition(old, next);
+    }
+    function clockCheckpoint(value) {
+        return value >= request.time.toMillis() - 60000 && value <= request.time.toMillis() + 60000;
+      }
+      match /match/current {
+        allow get: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);
+        allow create: if signedIn() && getAfter(roomPath(id)).data.host == uid()
+          && active(getAfter(roomPath(id)).data)
+          && request.resource.data.revision == 0 && matchData(request.resource.data)
+          && state(request.resource.data.state) && clockCheckpoint(request.resource.data.state.clockAt)
+          && request.resource.data.state.result == null
+          && request.resource.data.state.matchWinsA == 0 && request.resource.data.state.matchWinsB == 0;
+        allow update: if advanceMatch(id)
+          && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision','changedAt'])
+            || updateState(id));
+      }
+      match /tools/{title} {
+        function updateTool(id, title, value, version) {
+          let next = getAfter(matchPath(id)).data;
+          let roster = get(roomPath(id)).data;
+          return member(roster) && active(roster)
+            && exact(value, ['context','version','values']) && value.version == version
+            && next.revision == value.context && toolValues(title, value.values);
+        }
+        allow get, list: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);
+        allow create: if updateTool(id, title, request.resource.data, 1);
+        allow update: if updateTool(id, title, request.resource.data, resource.data.version + 1);
+      }
+      match /media/{slot} {
+        function owner(room) {
+          return room.guest != null && ((slot == 'a' && room.host == uid())
+            || (slot == 'b' && room.guest == uid()));
+        }
+        function signal(v) {
+          return exact(v, ['session','target','sdp','writtenAt']) && validId(v.session)
+            && v.writtenAt == request.time && (
+              (v.target == null && v.sdp == null)
+              || (validId(v.target) && text(v.sdp, 48000) && v.sdp.size() > 0));
+        }
+        allow get: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);
+        allow create, update: if signedIn() && active(get(roomPath(id)).data)
+          && owner(get(roomPath(id)).data) && signal(request.resource.data);
+      }
+    }
+    match /recoveryInvites/{secret} {
+      allow get: if signedIn() && validId(secret) && resource.data.guest == null && fresh(resource.data);
+      allow create: if signedIn() && validId(secret)
+        && exact(request.resource.data, ['room','createdAt','guest'])
+        && validId(request.resource.data.room) && request.resource.data.createdAt == request.time
+        && request.resource.data.guest == null
+        && getAfter(roomPath(request.resource.data.room)).data.host == uid()
+        && getAfter(roomPath(request.resource.data.room)).data.invite == secret
+        && !exists(roomPath(request.resource.data.room));
+      allow update: if signedIn() && resource.data.guest == null && fresh(resource.data)
+        && request.resource.data.guest == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest'])
+        && getAfter(roomPath(resource.data.room)).data.guest == uid()
+        && get(roomPath(resource.data.room)).data.guest == null;
+    }
+  }
+}
