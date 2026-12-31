@@ -211,10 +211,10 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.match(await band('#sub-tool-bar'), /MEM: -10/);
 
     await choose('loveca', 'BO3', 'countdown');
-    assert.equal(await localPage.locator('#phase-strip button').count(), 4);
+    assert.equal(await localPage.locator('#phase-strip button').count(), 6);
     await fire('#sub-tool-bar [onclick*="modLovecaHeart"]');
     await fire('#sub-tool-bar [onclick*="modLovecaCyalume"]');
-    assert.match(await band('#sub-tool-bar'), /必要♥/);
+    assert.match(await band('#sub-tool-bar'), /所持♡/);
     for (let i = 0; i < 3; i++) await fire('#band-a [onclick*="modLovecaNotes"][onclick$=", 1)"]');
     assert.match(await band('#persistent-text'), /1-0/);
     await fire('#persistent-overlay');

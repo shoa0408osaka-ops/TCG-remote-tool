@@ -1,11 +1,32 @@
+export const fixedColors = () => [0, 1, 2, 3, 4, 5, 6];
+
+export function shuffleColors(random = Math.random) {
+    const colors = fixedColors();
+    for (let index = colors.length - 1; index > 0; index--) {
+        const other = Math.floor(random() * (index + 1));
+        [colors[index], colors[other]] = [colors[other], colors[index]];
+    }
+    return colors;
+}
+
+export function heartRequirements(held, required) {
+    const fulfilled = held.map((count, color) => count >= required[color]);
+    const surplus = held.reduce((total, count, color) => total + Math.max(0, count - required[color]), 0);
+    return { fulfilled, surplus, met: fulfilled.every(Boolean) && surplus >= required[6] };
+}
+
+export function lovecaTurn(first, phase) {
+    return phase === 1 || phase === 4 ? (first === 'a' ? 'b' : 'a') : first;
+}
+
 export const createInitialTools = () => ({
     yugioh: { lpA: 8000, lpB: 8000, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0, chainCount: 1, noChainA: false, noChainB: false },
     dm: { shieldA: 5, shieldB: 5, manaMaxA: 0, manaAvailA: 0, manaMaxB: 0, manaAvailB: 0, countersA: [0,0,0], countersB: [0,0,0] },
     pokeca: { sideA: 6, sideB: 6 },
     digimon: { secA: 5, secB: 5, memory: 0 },
-    loveca: { noteCountA: 0, noteCountB: 0, heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, phaseIndex: 0 },
+    loveca: { noteCountA: 0, noteCountB: 0, heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, requiredA: Array(7).fill(0), requiredB: Array(7).fill(0), phaseIndex: 0 },
     mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
-    nijisanji: { litA: [false,false,false,false,false,false,false], litB: [false,false,false,false,false,false,false], phaseIndex: 0 }
+    nijisanji: { litA: Array(7).fill(0), litB: Array(7).fill(0), colorsA: fixedColors(), colorsB: fixedColors(), mode: 1, phaseIndex: 0 }
 });
 
 export const createDefaultState = () => ({

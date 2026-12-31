@@ -200,7 +200,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         ['loveca', [['modLovecaNotes'], ['modLovecaHeart', 6], ['modLovecaCyalume']],
             { noteCountA: 1, noteCountB: 1, heartsA: repeat(6, 1), heartsB: repeat(6, 1), cyalumeA: 1, cyalumeB: 1 }],
         ['mtg', [['modMtgLife'], ['modTitleCounter', 5]], { lifeA: 21, lifeB: 21, countersA: repeat(5, 1), countersB: repeat(5, 1) }],
-        ['nijisanji', [['toggleNijiSquare', 7]], { litA: repeat(6, true).concat(false), litB: repeat(6, true).concat(false) }]
+        ['nijisanji', [['toggleNijiSquare', 7, 2]], { litA: repeat(6, 2).concat(0), litB: repeat(6, 2).concat(0) }]
     ];
     for (const [title, counters, expected] of titles) {
         await settings(title, 'BO1', 'countup');
@@ -216,12 +216,14 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         await a.page.evaluate(actions => {
             // Run the actual counter handlers in one event turn, so one transaction
             // carries all changed slots. BO tests above exercise sequential clicks.
-            for (const [action, arg] of actions) {
+            for (const [action, arg, repetitions = 1] of actions) {
                 if (action === 'setDigimonMemory') { window[action](arg); continue; }
                 for (const side of ['a', 'b']) {
                     if (arg > 0) {
                         const size = action === 'toggleNijiSquare' ? arg - 1 : arg;
-                        for (let i = 0; i < size; i++) window[action](side, i, 1);
+                        for (let i = 0; i < size; i++) {
+                            for (let count = 0; count < repetitions; count++) window[action](side, i, 1);
+                        }
                     } else window[action](side, arg ?? 1);
                 }
             }
@@ -244,9 +246,12 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         await waitForActor();
         await a.page.evaluate(side => {
             const start = side === 'a' ? 6 : 0;
-            for (let i = start; i < 7; i++) window.toggleNijiSquare(side, i);
+            for (let i = start; i < 7; i++) {
+                window.toggleNijiSquare(side, i);
+                window.toggleNijiSquare(side, i);
+            }
         }, side);
-        await wait(side => window.regressionMatch.state.tools.nijisanji['lit' + side.toUpperCase()].every(Boolean), side);
+        await wait(side => window.regressionMatch.state.tools.nijisanji['lit' + side.toUpperCase()].every(light => light === 2), side);
     }
     t.diagnostic('T09: all seven title counter families and both players’ indexed slots persisted online');
 

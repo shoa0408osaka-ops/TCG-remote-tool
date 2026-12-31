@@ -30,10 +30,10 @@ service cloud.firestore {
     function member(room) { return signedIn() && (room.host == uid() || room.guest == uid()); }
     function fresh(invite) { return request.time < invite.createdAt + duration.value(30, 'm'); }
     function exact(data, fields) {
-      return data is map && data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+      return data is map && data.size() == fields.size() && data.keys().hasOnly(fields);
     }
     function integer(value, low, high) { return value is int && value >= low && value <= high; }
-    function count(value) { return integer(value, 0, 1000000); }
+    function count(value) { return value is int && value >= 0 && value <= 1000000; }
     function text(value, size) { return value is string && value.size() <= size; }
     function side(value) { return value in ['a', 'b']; }
     function color(value) { return value in ['sky', 'rose', 'emerald', 'amber', 'violet', 'cyan']; }
@@ -49,9 +49,30 @@ service cloud.firestore {
       return v is list && v.size() == 6 && count(v[0]) && count(v[1]) && count(v[2])
         && count(v[3]) && count(v[4]) && count(v[5]);
     }
+    function counters7(v) {
+      return v is list && v.size() == 7 && count(v[0]) && count(v[1]) && count(v[2]) && count(v[3])
+        && count(v[4]) && count(v[5]) && count(v[6]);
+    }
     function lights(v) {
-      return v is list && v.size() == 7 && v[0] is bool && v[1] is bool && v[2] is bool
-        && v[3] is bool && v[4] is bool && v[5] is bool && v[6] is bool;
+      return v is list && v.size() == 7 && v.hasOnly([0,1,2]);
+    }
+    function arrangement(v) {
+      return v is list && v.size() == 7 && v.toSet() == [0,1,2,3,4,5,6].toSet();
+    }
+    function niji(v) {
+      return exact(v, ['litA','litB','colorsA','colorsB','mode','phaseIndex'])
+        && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4)
+        && (v.mode == 1 ? v.colorsA == [0,1,2,3,4,5,6] && v.colorsB == v.colorsA
+          : v.mode == 2 && arrangement(v.colorsA) && arrangement(v.colorsB));
+    }
+    function newNijiLayout(old, next, previous, current) {
+      let action = current.lastAction;
+      let modeChanged = next.mode != old.mode;
+      let layoutChanged = next.colorsA != old.colorsA || next.colorsB != old.colorsB;
+      return (!modeChanged && !layoutChanged)
+        || (next.litA == [0,0,0,0,0,0,0] && next.litB == next.litA
+          && current.gameTitle == 'nijisanji' && action != null && action != previous.lastAction
+          && (modeChanged ? action.type == 'niji_mode' : action.type == 'match_start'));
     }
     function yugioh(v) {
       return exact(v, ['lpA','lpB','countersA','countersB','phaseIndex','chainCount','noChainA','noChainB'])
@@ -67,10 +88,10 @@ service cloud.firestore {
         && counters3(v.countersA) && counters3(v.countersB);
     }
     function loveca(v) {
-      return exact(v, ['noteCountA','noteCountB','heartsA','heartsB','cyalumeA','cyalumeB','phaseIndex'])
+      return exact(v, ['noteCountA','noteCountB','heartsA','heartsB','cyalumeA','cyalumeB','requiredA','requiredB','phaseIndex'])
         && integer(v.noteCountA, 0, 3) && integer(v.noteCountB, 0, 3)
         && counters6(v.heartsA) && counters6(v.heartsB) && count(v.cyalumeA) && count(v.cyalumeB)
-        && integer(v.phaseIndex, 0, 3);
+        && counters7(v.requiredA) && counters7(v.requiredB) && integer(v.phaseIndex, 0, 5);
     }
     function toolValues(title, v) {
       return (title == 'yugioh' && yugioh(v)) || (title == 'dm' && dm(v))
@@ -81,8 +102,7 @@ service cloud.firestore {
         || (title == 'mtg' && exact(v, ['lifeA','lifeB','countersA','countersB','phaseIndex'])
           && count(v.lifeA) && count(v.lifeB) && counters5(v.countersA)
           && counters5(v.countersB) && integer(v.phaseIndex,0,6))
-        || (title == 'nijisanji' && exact(v, ['litA','litB','phaseIndex'])
-          && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4));
+        || (title == 'nijisanji' && niji(v));
     }
     function matchPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id)/match/current; }
     function seriesComplete(v) {
@@ -108,7 +128,7 @@ service cloud.firestore {
     }
     function eventPayload(v, type) {
       return type == 'dice' ? exact(v, ['id','type','value']) && integer(v.value, 1, 6)
-        : type == 'shield_break' ? exact(v, ['id','type'])
+        : type in ['shield_break','niji_mode'] ? exact(v, ['id','type'])
         : type == 'coin' ? exact(v, ['id','type','value']) && v.value in ['heads','tails']
         : type == 'order' ? exact(v, ['id','type','value']) && side(v.value)
         : type in ['banner','timeup'] ? exact(v, ['id','type','msg','mode']) && text(v.msg, 200) && mode(v.mode)
@@ -216,7 +236,10 @@ service cloud.firestore {
           let roster = get(roomPath(id)).data;
           return member(roster) && active(roster)
             && exact(value, ['context','version','values']) && value.version == version
-            && next.revision == value.context && toolValues(title, value.values);
+            && next.revision == value.context && toolValues(title, value.values)
+            && (title != 'nijisanji' || newNijiLayout(
+              version == 1 ? { 'mode': 1, 'colorsA': [0,1,2,3,4,5,6], 'colorsB': [0,1,2,3,4,5,6] }
+                : resource.data.values, value.values, get(matchPath(id)).data.state, next.state));
         }
         allow get, list: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);
         allow create: if updateTool(id, title, request.resource.data, 1);
