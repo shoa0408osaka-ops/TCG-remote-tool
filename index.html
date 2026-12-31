@@ -4,34 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>カードゲームリモート対戦ツール</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS (WebRTC 双方向カメラ通信) -->
-    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="./app.css">
     <!-- Google Fonts: Inter & Noto Sans JP -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
-
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
-                    },
-                    colors: {
-                        slate: {
-                            850: '#151e2e',
-                            925: '#0b101b',
-                            950: '#06090f',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         html, body {
@@ -187,14 +164,20 @@
                 <div class="border-t border-slate-800 w-full"></div>
             </div>
             <div class="flex flex-col gap-2">
-                <label for="join-room-input" class="text-[11px] font-bold text-slate-300">ルームIDを入力して参加（プレイヤーB）</label>
+                <label for="join-room-input" class="text-[11px] font-bold text-slate-300">4桁のルームIDで参加</label>
                 <div class="flex gap-2">
-                    <input id="join-room-input" type="text" maxlength="10" placeholder="例: ABC123" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-rose-500" />
+                    <input id="join-room-input" type="text" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" spellcheck="false" autocomplete="off" placeholder="4桁のルームID" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-rose-500" />
                     <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition cursor-pointer shrink-0">参加する</button>
                 </div>
             </div>
             <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
                 <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">1人でテストする（ローカルモード）</button>
+                <button id="btn-friend-uid" type="button" class="text-[11px] text-slate-400 hover:text-white underline cursor-pointer">友人登録用のUIDを表示</button>
+                <input id="friend-uid" aria-label="自分の登録用UID" readonly spellcheck="false" autocomplete="off" class="hidden w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white select-all" />
+                <details id="ended-history" class="hidden text-xs text-slate-300">
+                    <summary>直前の操作履歴</summary>
+                    <ul id="ended-log" class="max-h-28 overflow-y-auto"></ul>
+                </details>
                 <p id="modal-status" class="text-[11px] text-center text-slate-400 min-h-[16px]"></p>
             </div>
         </div>
@@ -351,7 +334,7 @@
                 <span id="match-timer-dot" class="w-3 h-3 rounded-full bg-emerald-400"></span>
                 <span id="match-timer-text" class="font-mono text-3xl font-black tracking-wider text-white tabular-nums leading-none">00:00</span>
             </button>
-            <div id="dual-timer-box" class="hidden flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-slate-900/90 border border-slate-500/80 backdrop-blur-md shadow-xl font-mono font-black">
+            <button type="button" id="dual-timer-box" title="クリックで一時停止 / 再開" class="hidden flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-slate-900/90 border border-slate-500/80 backdrop-blur-md shadow-xl font-mono font-black">
                 <div class="flex items-baseline gap-1">
                     <span id="timer-a-label" class="text-xs">A</span>
                     <span id="timer-a-text" class="text-2xl text-white tabular-nums leading-none">20:00</span>
@@ -361,7 +344,7 @@
                     <span id="timer-b-label" class="text-xs">B</span>
                     <span id="timer-b-text" class="text-2xl text-white tabular-nums leading-none">20:00</span>
                 </div>
-            </div>
+            </button>
             <div class="px-2 py-1.5 rounded-lg bg-slate-900/65 border border-slate-700/50 backdrop-blur-md text-[9px] text-slate-300 flex items-center gap-1 pointer-events-none">
                 <kbd class="px-1 rounded bg-slate-800 border border-slate-600 text-slate-100 font-mono text-[8px] font-bold">Space</kbd>
                 <span id="shortcut-space-desc">進行</span>
@@ -423,9 +406,12 @@
                 <span id="self-cam-order" class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/50 text-[8px] font-bold text-amber-300">先攻</span>
                 <div class="absolute bottom-1.5 right-1.5 flex gap-1">
                     <button id="btn-cam-self" type="button" class="px-2 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">カメラON</button>
+                    <button id="btn-send-video" type="button" disabled class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[9px] text-white disabled:opacity-50">映像を送信</button>
+                    <button id="btn-reconnect-media" type="button" class="hidden px-2 py-0.5 rounded bg-slate-800 text-[9px] text-white">映像再接続</button>
                     <button id="btn-mic-self" type="button" class="px-1.5 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">🎤</button>
                 </div>
             </div>
+            <p id="media-status" role="status" class="mt-1 text-[9px] text-slate-300">相手の入室待ち</p>
         </div>
 
         <div class="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
@@ -438,7 +424,8 @@
                 </div>
                 <div class="flex items-center gap-1">
                     <span id="room-id-display" class="flex-1 font-mono text-xs font-black tracking-widest text-amber-300 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-center">------</span>
-                    <button id="btn-copy-room" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-slate-200 cursor-pointer shrink-0">コピー</button>
+                    <button id="btn-copy-room" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-slate-200 cursor-pointer shrink-0">招待をコピー</button>
+                    <button id="btn-leave-room" type="button" class="px-2 py-1 rounded bg-slate-800 text-[9px] text-white">退出</button>
                 </div>
             </div>
 
@@ -496,22 +483,10 @@
     <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-lg bg-slate-800/95 border border-slate-600 text-[11px] font-semibold text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const appId = 'tcg-remote-tool';
-        let db = null, auth = null, currentUser = null, roomDocRef = null, unsubscribeRoom = null;
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyDVuWudEnZZB4YHJrUIKEZIz95v7CtWYYk",
-            authDomain: "tcg-remote-tool.firebaseapp.com",
-            projectId: "tcg-remote-tool",
-            storageBucket: "tcg-remote-tool.firebasestorage.app",
-            messagingSenderId: "1076112817367",
-            appId: "1:1076112817367:web:adec27aaa637db380ac492",
-            measurementId: "G-DG7LHRN1WC"
-        };
+        import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
+        import { createDefaultState, createInitialTools } from './match-state.js';
+        import { createMediaLink } from './media.js';
+        import { clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
 
         const PLAYER_COLORS = {
             sky:     { hex: '#38bdf8', bandBg: 'rgba(2, 132, 199, 0.34)',   border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.92)',  soft: 'rgba(56, 189, 248, 0.32)',  text: '#7dd3fc', badgeBg: 'rgba(14, 165, 233, 0.28)',  gradient: 'linear-gradient(180deg, #ffffff 0%, #7dd3fc 50%, #0284c7 100%)' },
@@ -560,33 +535,20 @@
             { id: 'yellow', label: '黄', hex: '#eab308' },   { id: 'purple', label: '紫', hex: '#a855f7' },
         ];
 
-        const createInitialTools = () => ({
-            yugioh: { lpA: 8000, lpB: 8000, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0, chainCount: 1, noChainA: false, noChainB: false },
-            dm: { shieldA: 5, shieldB: 5, manaMaxA: 0, manaAvailA: 0, manaMaxB: 0, manaAvailB: 0, countersA: [0,0,0], countersB: [0,0,0] },
-            pokeca: { sideA: 6, sideB: 6 },
-            digimon: { secA: 5, secB: 5, memory: 0 },
-            loveca: { noteCountA: 0, noteCountB: 0, heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, phaseIndex: 0 },
-            mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
-            nijisanji: { litA: [false,false,false,false,false,false,false], litB: [false,false,false,false,false,false,false], phaseIndex: 0 }
-        });
-
-        const createDefaultState = () => ({
-            nameA: 'プレイヤーA', nameB: 'プレイヤーB', colorA: 'sky', colorB: 'rose',
-            firstPlayer: 'a', currentTurn: 'a', turnCountA: 0, turnCountB: 0,
-            gameTitle: 'yugioh', matchFormat: 'BO1', matchWinsA: 0, matchWinsB: 0,
-            timerMode: 'countup', timeLimitSec: 1200, byoyomiSec: 30,
-            timerSharedSec: 0, timerASec: 1200, timerBSec: 1200, timerRunning: true,
-            tools: createInitialTools(), lastAction: null, updatedAt: Date.now()
-        });
-
         let state = createDefaultState();
         let myRole = 'a', roomId = null, isOnline = false, lastSeenActionId = null;
         let overlayTimer = null, bannerTimer = null, bannerChainTimer = null;
         let lpPopoverTarget = null, prevShieldA = 5, prevShieldB = 5;
-        let victoryTriggered = false, timeUpTriggered = false;
         let timerInterval = null, draftMatchFormat = 'BO1', draftTimerMode = 'countup';
         let audioCtx = null, isSeEnabled = true, seVolume = 0.5;
-        let peer = null, selfStream = null, isMicMuted = false, activeCall = null;
+        let selfStream = null, micStream = null, sendingVideo = false, media = null;
+        let cameraRequest = 0, micRequest = 0, sendGeneration = 0;
+        let networkInterrupted = false, mediaConnected = false;
+        const sendVideoBtn = document.getElementById('btn-send-video');
+        const mediaStatus = document.getElementById('media-status');
+        let store, session, roomReady = false, matchReady = false, lobbyBusy = false;
+        let committed, saving = false, scheduled = false, subscriptions = [], expiryTimer;
+        const resumeKey = 'tcg-recovery-room';
 
         const els = {
             roomModal: document.getElementById('room-modal'), modalStatus: document.getElementById('modal-status'),
@@ -648,35 +610,43 @@
         window.setMyColor = (key) => { if (!PLAYER_COLORS[key]) return; if (myRole === 'a') state.colorA = key; else state.colorB = key; pushState(); };
 
         function startTimerLoop() {
-            if (timerInterval) clearInterval(timerInterval);
+            clearInterval(timerInterval);
             timerInterval = setInterval(() => {
-                if (!state.timerRunning || timeUpTriggered) return;
-                if (state.timerMode === 'countup') {
-                    state.timerSharedSec = (state.timerSharedSec + 1) % 6000;
-                    renderTimerUI();
-                } else if (state.timerMode === 'countdown') {
-                    if (state.timerSharedSec > 0) { state.timerSharedSec -= 1; renderTimerUI(); if (state.timerSharedSec === 0) triggerTimeUp(null); }
-                } else {
-                    if (state.currentTurn === 'a') { if (state.timerASec > 0) { state.timerASec -= 1; renderTimerUI(); if (state.timerASec === 0) triggerTimeUp('b'); } }
-                    else { if (state.timerBSec > 0) { state.timerBSec -= 1; renderTimerUI(); if (state.timerBSec === 0) triggerTimeUp('a'); } }
-                }
-            }, 1000);
+                renderTimerUI();
+                if (isOnline && !canEdit()) return;
+                const expired = timeoutResult(state);
+                if (expired) triggerTimeUp(expired === 'timeup' ? null : expired);
+            }, 200);
+        }
+
+        function checkpointClock() {
+            const now = Date.now();
+            Object.assign(state, clockValues(state, now), { clockAt: now });
         }
 
         function renderTimerUI() {
+            const clock = clockValues(state);
+            els.dualTimerBox.setAttribute('aria-pressed', String(!state.timerRunning));
             if (state.timerMode === 'countup' || state.timerMode === 'countdown') {
                 els.matchTimerBtn.classList.remove('hidden'); els.dualTimerBox.classList.add('hidden');
-                els.matchTimerText.textContent = formatMMSS(state.timerSharedSec);
+                els.matchTimerText.textContent = formatMMSS(clock.timerSharedSec);
                 els.matchTimerDot.className = `w-3 h-3 rounded-full ${state.timerRunning ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
             } else {
                 els.matchTimerBtn.classList.add('hidden'); els.dualTimerBox.classList.remove('hidden');
                 els.timerALabel.style.color = getColorCfg('a').text; els.timerBLabel.style.color = getColorCfg('b').text;
-                els.timerAText.textContent = formatMMSS(state.timerASec); els.timerBText.textContent = formatMMSS(state.timerBSec);
+                els.timerAText.textContent = formatMMSS(clock.timerASec); els.timerBText.textContent = formatMMSS(clock.timerBSec);
                 els.timerAText.className = `text-2xl tabular-nums leading-none ${state.currentTurn === 'a' ? 'text-amber-300' : 'text-slate-300'}`;
                 els.timerBText.className = `text-2xl tabular-nums leading-none ${state.currentTurn === 'b' ? 'text-amber-300' : 'text-slate-300'}`;
             }
         }
-        els.matchTimerBtn.addEventListener('click', () => { state.timerRunning = !state.timerRunning; renderTimerUI(); pushState(); });
+        function toggleClock() {
+            if (state.result !== null) return;
+            checkpointClock();
+            state.timerRunning = !state.timerRunning;
+            pushState();
+        }
+        els.matchTimerBtn.addEventListener('click', toggleClock);
+        els.dualTimerBox.addEventListener('click', toggleClock);
 
         function applyGradientStyle(el, mode) {
             el.style.background = ''; el.style.webkitBackgroundClip = ''; el.style.webkitTextFillColor = ''; el.style.filter = '';
@@ -722,36 +692,39 @@
         }
 
         function showTurnThenSubBanner(turnSide, subText, subMode = 'phase') {
-            if (victoryTriggered || !els.persistentOverlay.classList.contains('hidden')) return;
+            if (state.result !== null || !els.persistentOverlay.classList.contains('hidden')) return;
             if (bannerChainTimer) { clearTimeout(bannerChainTimer); bannerChainTimer = null; }
             showBannerOverlay(`${turnSide === 'a' ? state.nameA : state.nameB}のターン`, turnSide === 'a' ? 'turn-a' : 'turn-b', true);
             if (subText) bannerChainTimer = setTimeout(() => showBannerOverlay(subText, subMode, false), 980);
         }
 
         function triggerTimeUp(winnerSide) {
-            if (timeUpTriggered) return;
-            timeUpTriggered = true; state.timerRunning = false;
-            const msg = winnerSide ? `タイムアップ！ ${winnerSide === 'a' ? state.nameA : state.nameB}の勝利` : 'タイムアップ！';
-            const mode = winnerSide ? (winnerSide === 'a' ? 'win-a' : 'win-b') : 'phase';
-            const act = { id: Date.now() + Math.random(), type: 'timeup', msg, mode };
-            state.lastAction = act; lastSeenActionId = act.id;
-            showPersistentMessage(msg, mode, true); pushState();
+            if (state.result !== null) return;
+            checkpointClock();
+            if (winnerSide) {
+                finishGame(winnerSide, true);
+                return;
+            }
+            registerResult(state, 'timeup');
+            state.lastAction = { id: randomId(), type: 'timeup', msg: 'タイムアップ！', mode: 'phase' };
+            pushState();
         }
 
         function triggerVictory(winnerSide) {
-            if (victoryTriggered) return;
-            victoryTriggered = true;
-            if (state.matchFormat === 'BO3' || state.matchFormat === 'BO5') {
-                if (winnerSide === 'a') state.matchWinsA += 1; else state.matchWinsB += 1;
-            }
-            const targetWins = state.matchFormat === 'BO5' ? 3 : state.matchFormat === 'BO3' ? 2 : 1;
+            if (state.result !== null) return;
+            checkpointClock();
+            finishGame(winnerSide, false);
+        }
+
+        function finishGame(winnerSide, timedOut) {
+            if (!registerResult(state, winnerSide)) return;
+            const winner = winnerSide === 'a' ? state.nameA : state.nameB;
             const wins = winnerSide === 'a' ? state.matchWinsA : state.matchWinsB;
-            const isMatchEnd = state.matchFormat === 'BO1' || wins >= targetWins;
-            const msg = isMatchEnd ? `${winnerSide === 'a' ? state.nameA : state.nameB}の勝利` : `${state.nameA} ${state.matchWinsA}-${state.matchWinsB} ${state.nameB}`;
-            const mode = winnerSide === 'a' ? 'win-a' : 'win-b';
-            const act = { id: Date.now() + Math.random(), type: 'victory', winner: winnerSide, msg };
-            state.lastAction = act; lastSeenActionId = act.id;
-            showPersistentMessage(msg, mode, true); pushState();
+            const message = state.matchFormat === 'BO1' || wins >= targetWins(state.matchFormat)
+                ? `${winner}の勝利` : `${state.nameA} ${state.matchWinsA}-${state.matchWinsB} ${state.nameB}`;
+            state.lastAction = { id: randomId(), type: 'victory', winner: winnerSide,
+                msg: timedOut ? 'タイムアップ！ ' + message : message };
+            pushState();
         }
 
         function closeOverlay() { if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; } els.overlay.classList.add('hidden'); }
@@ -783,7 +756,6 @@
 
         // 設定モーダル
         function syncSettingsModalUI() {
-            els.gameTitleSelect.value = state.gameTitle;
             document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.className = `match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition ${btn.dataset.matchFormat === draftMatchFormat ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`);
             document.querySelectorAll('.timer-mode-btn').forEach(btn => btn.className = `timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition ${btn.dataset.timerMode === draftTimerMode ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`);
             els.timeLimitFields.classList.toggle('hidden', draftTimerMode === 'countup');
@@ -791,6 +763,7 @@
         }
         els.btnOpenSettings.addEventListener('click', () => {
             draftMatchFormat = state.matchFormat; draftTimerMode = state.timerMode;
+            els.gameTitleSelect.value = state.gameTitle;
             els.settingTimeMin.value = Math.floor(state.timeLimitSec / 60); els.settingTimeSec.value = state.timeLimitSec % 60; els.settingByoyomiSec.value = state.byoyomiSec;
             syncSettingsModalUI(); els.settingsModal.classList.remove('hidden');
         });
@@ -798,23 +771,21 @@
         document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.addEventListener('click', () => { draftMatchFormat = btn.dataset.matchFormat; syncSettingsModalUI(); }));
         document.querySelectorAll('.timer-mode-btn').forEach(btn => btn.addEventListener('click', () => { draftTimerMode = btn.dataset.timerMode; syncSettingsModalUI(); }));
         els.btnApplySettings.addEventListener('click', () => {
+            if (isOnline && draftMatchFormat !== state.matchFormat
+                && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
+                showToast('対戦終了済みです。形式を変更する場合は数値をリセットしてください');
+                return;
+            }
             state.gameTitle = els.gameTitleSelect.value; state.matchFormat = draftMatchFormat; state.timerMode = draftTimerMode;
-            state.timeLimitSec = (Math.max(0, Math.min(99, Number(els.settingTimeMin.value) || 0)) * 60) + Math.max(0, Math.min(59, Number(els.settingTimeSec.value) || 0));
-            state.byoyomiSec = Math.max(0, Math.min(120, Number(els.settingByoyomiSec.value) || 30));
-            timeUpTriggered = false;
+            state.timeLimitSec = (Math.max(0, Math.min(99, Math.trunc(Number(els.settingTimeMin.value)) || 0)) * 60) + Math.max(0, Math.min(59, Math.trunc(Number(els.settingTimeSec.value)) || 0));
+            state.byoyomiSec = Math.max(0, Math.min(120, Math.trunc(Number(els.settingByoyomiSec.value || 30)) || 0));
+            state.clockAt = Date.now();
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
             else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
             else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
-            state.timerRunning = true; els.settingsModal.classList.add('hidden'); els.memoPopover.classList.add('hidden'); pushState();
+            state.timerRunning = state.result === null; els.settingsModal.classList.add('hidden'); els.memoPopover.classList.add('hidden'); pushState();
         });
 
-        async function initFirebase() {
-            try {
-                const app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token); else await signInAnonymously(auth);
-                currentUser = auth.currentUser; return !!currentUser;
-            } catch { return false; }
-        }
         async function ensureAudioCtx() {
             if (!audioCtx) { const AudioCtx = window.AudioContext || window.webkitAudioContext; if (AudioCtx) audioCtx = new AudioCtx(); }
             if (audioCtx && audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch {} }
@@ -834,53 +805,512 @@
 
         function showToast(msg) { els.toast.textContent = msg; els.toast.classList.remove('opacity-0'); els.toast.classList.add('opacity-100'); setTimeout(() => { els.toast.classList.remove('opacity-100'); els.toast.classList.add('opacity-0'); }, 2000); }
         function setSyncBadge(text, colorClass, dotClass) { els.syncStatusBadge.className = `text-[9px] font-bold flex items-center gap-1 ${colorClass}`; els.syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>${text}`; }
-        const generateRoomId = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+        function canEdit() {
+            return !isOnline || (roomReady && matchReady && !saving && !scheduled && navigator.onLine);
+        }
 
-        function normalizeTools(raw = {}) {
-            const base = createInitialTools();
-            return {
-                yugioh: { ...base.yugioh, ...(raw.yugioh || {}), countersA: (raw.yugioh?.countersA || base.yugioh.countersA).slice(0,5), countersB: (raw.yugioh?.countersB || base.yugioh.countersB).slice(0,5) },
-                dm: { ...base.dm, ...(raw.dm || {}), countersA: (raw.dm?.countersA || base.dm.countersA).slice(0,3), countersB: (raw.dm?.countersB || base.dm.countersB).slice(0,3) },
-                pokeca: { ...base.pokeca, ...(raw.pokeca || {}) },
-                digimon: { ...base.digimon, ...(raw.digimon || {}) },
-                loveca: { ...base.loveca, ...(raw.loveca || {}) },
-                mtg: { ...base.mtg, ...(raw.mtg || {}), countersA: (raw.mtg?.countersA || base.mtg.countersA).slice(0,5), countersB: (raw.mtg?.countersB || base.mtg.countersB).slice(0,5) },
-                nijisanji: { ...base.nijisanji, ...(raw.nijisanji || {}) }
-            };
+        function displayAction() {
+            const action = state.lastAction;
+            if (action && action.id !== lastSeenActionId) {
+                lastSeenActionId = action.id;
+                triggerSharedAnimation(action);
+            }
         }
-        async function pushState() { state.updatedAt = Date.now(); renderAll(); if (isOnline && roomDocRef && currentUser) { try { await setDoc(roomDocRef, state, { merge: true }); } catch {} } }
-        function enterAppUI() {
-            els.roomModal.classList.add('hidden'); els.roomIdDisplay.textContent = roomId || 'LOCAL';
-            els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole === 'a' ? 'A' : 'B'}）`; els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
-            prevShieldA = state.tools.dm.shieldA; prevShieldB = state.tools.dm.shieldB;
-            startTimerLoop(); renderAll();
-        }
-        function startRoomListener() {
-            if (!roomDocRef) return; if (unsubscribeRoom) unsubscribeRoom();
-            unsubscribeRoom = onSnapshot(roomDocRef, (snap) => {
-                if (!snap.exists()) return; const data = snap.data();
-                state = { ...createDefaultState(), ...data, tools: normalizeTools(data.tools || {}) };
-                if (document.activeElement !== els.selfNameInput) els.selfNameInput.value = myRole === 'a' ? state.nameA : state.nameB;
-                if (state.lastAction?.id && state.lastAction.id !== lastSeenActionId) { lastSeenActionId = state.lastAction.id; triggerSharedAnimation(state.lastAction); }
+
+        function pushState() {
+            if (!isOnline) {
                 renderAll();
+                displayAction();
+                return;
+            }
+            if (scheduled) return;
+            scheduled = true;
+            // One click can update both a counter and its outcome synchronously.
+            queueMicrotask(async () => {
+                scheduled = false;
+                if (!canEdit() || !committed) {
+                    if (committed) state = structuredClone(committed.state);
+                    renderAll();
+                    return;
+                }
+                const active = session;
+                const before = committed;
+                const proposed = structuredClone(state);
+                saving = true;
+                setSyncBadge('同期中…', 'text-amber-300', 'bg-amber-400');
+                try {
+                    const acknowledged = await store.update(active.id, before, proposed);
+                    if (session === active) committed = applyMatchAcknowledgement(committed, acknowledged);
+                } catch (error) {
+                    if (session === active && error.code === 'permission-denied') {
+                        try {
+                            await store.confirmAccess(active.id);
+                            if (session === active) showToast('操作が拒否されました。最新状態を確認してください');
+                        } catch {
+                            if (session === active) leaveRoom('対戦へのアクセスを確認できません。送信を停止しました');
+                        }
+                    } else if (session === active) {
+                        const message = error.message.startsWith('同時操作') ? error.message
+                            : '同期できませんでした。接続を確認し、最新状態で再操作してください';
+                        showToast(message);
+                    }
+                } finally {
+                    if (session === active) {
+                        saving = false;
+                        state = structuredClone(committed.state);
+                        renderAll();
+                        refreshSync();
+                    }
+                }
             });
         }
 
-        els.btnCreateRoom.addEventListener('click', async () => { await ensureAudioCtx(); myRole = 'a'; roomId = generateRoomId(); const ok = await initFirebase(); if (ok && db) { isOnline = true; roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'tcg_rooms', roomId); state = createDefaultState(); await setDoc(roomDocRef, state); startRoomListener(); setSyncBadge('同期中(A)', 'text-emerald-400', 'bg-emerald-400'); initPeerConnection(); } else { isOnline = false; setSyncBadge('ローカル(A)', 'text-amber-300', 'bg-amber-300'); } enterAppUI(); });
-        els.btnJoinRoom.addEventListener('click', async () => { await ensureAudioCtx(); const inputId = els.joinRoomInput.value.trim().toUpperCase(); if (!inputId) return; myRole = 'b'; roomId = inputId; const ok = await initFirebase(); if (ok && db) { isOnline = true; roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'tcg_rooms', roomId); const snap = await getDoc(roomDocRef); if (snap.exists()) { const data = snap.data(); state = { ...createDefaultState(), ...data, tools: normalizeTools(data.tools || {}) }; lastSeenActionId = state.lastAction?.id || null; } startRoomListener(); setSyncBadge('同期中(B)', 'text-emerald-400', 'bg-emerald-400'); initPeerConnection(); } else { isOnline = false; setSyncBadge('ローカル(B)', 'text-amber-300', 'bg-amber-300'); } enterAppUI(); });
-        els.btnLocalMode.addEventListener('click', async () => { await ensureAudioCtx(); myRole = 'a'; roomId = 'LOCAL'; isOnline = false; setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300'); enterAppUI(); });
-
-        function initPeerConnection() {
-            if (typeof Peer === 'undefined' || !roomId || roomId === 'LOCAL') return;
-            try { peer = new Peer(`tcg-room-${roomId}-${myRole.toUpperCase()}`); peer.on('call', (call) => { call.answer(selfStream || undefined); attachRemoteStream(call); }); } catch {}
+        function refreshSync() {
+            if (!isOnline) return;
+            const ready = roomReady && matchReady && navigator.onLine;
+            setSyncBadge(ready ? (saving ? '同期中…' : '同期済み') : '同期待ち・操作停止',
+                ready && !saving ? 'text-emerald-400' : 'text-amber-300',
+                ready && !saving ? 'bg-emerald-400' : 'bg-amber-400');
+            if (ready && networkInterrupted) {
+                networkInterrupted = false;
+                logEvent('再接続しました');
+            } else if (!ready && session.syncWasReady && !networkInterrupted) {
+                networkInterrupted = true;
+                logEvent('対戦の同期が中断されました');
+            }
+            session.syncWasReady = ready;
+            if (ready && committed && !session.nameRestored) {
+                session.nameRestored = true;
+                const name = savedName();
+                const field = myRole === 'a' ? 'nameA' : 'nameB';
+                if (name && state[field] !== name) {
+                    state[field] = name;
+                    els.selfNameInput.value = name;
+                    pushState();
+                }
+            }
+            if (!ready && media) {
+                const old = media;
+                media = null;
+                old.stop('同期停止により映像・音声を停止しました');
+            }
         }
-        function attachRemoteStream(call) { activeCall = call; call.on('stream', (rs) => { els.opponentVideoMain.srcObject = rs; els.opponentVideoMain.classList.remove('hidden'); els.opponentPlaceholderMain.classList.add('hidden'); }); }
-        els.btnCamSelf.addEventListener('click', async () => {
-            await ensureAudioCtx();
-            if (selfStream) { selfStream.getTracks().forEach(t => t.stop()); selfStream = null; els.videoSelf.classList.add('hidden'); els.placeholderSelf.classList.remove('hidden'); els.btnCamSelf.textContent = 'カメラON'; return; }
-            try { selfStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); els.videoSelf.srcObject = selfStream; els.videoSelf.classList.remove('hidden'); els.placeholderSelf.classList.add('hidden'); els.btnCamSelf.textContent = 'カメラOFF'; if (peer && roomId && roomId !== 'LOCAL') { const c = peer.call(`tcg-room-${roomId}-${myRole === 'a' ? 'B' : 'A'}`, selfStream); if (c) attachRemoteStream(c); } } catch { showToast('カメラ未接続のため待機します'); }
+
+        // Guard the existing handlers before they mutate counters or play effects.
+        for (const event of ['click', 'input', 'keydown']) {
+            document.addEventListener(event, e => {
+                if (canEdit() || !isOnline) return;
+                if (e.type === 'click' && e.target.closest(
+                    '#btn-leave-room, #btn-copy-room, #btn-clear-log, #btn-mic-self, #btn-cam-self, #btn-send-video, #btn-reconnect-media')) return;
+                if (e.type === 'keydown' && !['Space', 'Enter', 'ShiftLeft', 'ShiftRight'].includes(e.code)) return;
+                e.stopImmediatePropagation();
+                e.preventDefault();
+                if (e.type === 'input' && e.target === els.selfNameInput) {
+                    els.selfNameInput.value = state[myRole === 'a' ? 'nameA' : 'nameB'];
+                }
+                if (e.type !== 'input') showToast('同期を待ってから再操作してください');
+            }, true);
+        }
+
+        function logEvent(message) {
+            const row = document.createElement('li');
+            const time = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+            row.textContent = time + ' ' + message;
+            els.actionLog.prepend(row);
+            if (!isOnline && !els.roomModal.classList.contains('hidden')) showEndedHistory();
+            while (els.actionLog.children.length > 40) els.actionLog.lastElementChild.remove();
+        }
+        function showEndedHistory() {
+            const items = Array.from(els.actionLog.children, item => item.cloneNode(true));
+            document.getElementById('ended-log').replaceChildren(...items);
+            document.getElementById('ended-history').classList.toggle('hidden', !items.length);
+        }
+        els.btnClearLog.addEventListener('click', () => els.actionLog.replaceChildren());
+
+        function nameKey() {
+            return isOnline ? 'tcg:name:' + store.projectId + ':' + store.uid : 'tcg:name:local';
+        }
+        function savedName() {
+            try { return localStorage.getItem(nameKey())?.trim().slice(0, 40) || ''; }
+            catch { return ''; }
+        }
+
+        let codeExpiryTimer;
+        function renderRoomCode() {
+            const code = session?.code && Date.now() < session.codeExpiresAt ? session.code : '';
+            els.roomIdDisplay.textContent = isOnline ? (code || 'オンライン') : 'LOCAL';
+            els.btnCopyRoom.hidden = !code;
+        }
+        function enterAppUI() {
+            friendUid.value = '';
+            friendUid.classList.add('hidden');
+            els.roomModal.classList.add('hidden');
+            renderRoomCode();
+            els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole.toUpperCase()}）`;
+            els.selfNameInput.value = state[myRole === 'a' ? 'nameA' : 'nameB'];
+            prevShieldA = state.tools.dm.shieldA;
+            prevShieldB = state.tools.dm.shieldB;
+            startTimerLoop();
+            renderAll();
+        }
+
+        function watchSession(active) {
+            let peerPresent = false;
+            function stopSession() {
+                if (session === active) {
+                    logEvent('ルーム終了、またはアクセスを確認できません');
+                    leaveRoom('ルームが終了したか、アクセスを確認できません。操作履歴は画面右側で確認できます');
+                }
+            }
+            let checkingAccess = false;
+            const accessTimer = setInterval(async () => {
+                if (session !== active || checkingAccess || !navigator.onLine) return;
+                checkingAccess = true;
+                try {
+                    await store.confirmAccess(active.id, peerPresent ? (active.side === 'a' ? 'b' : 'a') : null);
+                } catch (error) {
+                    if (error.code === 'permission-denied') stopSession();
+                } finally {
+                    checkingAccess = false;
+                }
+            }, 30000);
+            subscriptions = [
+                () => clearInterval(accessTimer),
+                store.watchRoom(active.id, snap => {
+                    if (session !== active) return;
+                    roomReady = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites;
+                    if (!roomReady) { refreshSync(); return; }
+                    if (!snap.exists() || snap.data().closed || snap.data().expiresAt.toMillis() <= Date.now()) {
+                        stopSession();
+                        return;
+                    }
+                    clearTimeout(expiryTimer);
+                    expiryTimer = setTimeout(stopSession, Math.max(0, snap.data().expiresAt.toMillis() - Date.now()));
+                    if (snap.data().guest) {
+                        active.code = '';
+                        renderRoomCode();
+                    }
+                    else active.sawEmptySeat = true;
+                    refreshSync();
+                    if (snap.data().guest && !peerPresent) {
+                        peerPresent = true;
+                        if (active.side === 'a' && !active.peerLogged && (active.entry !== 'resume' || active.sawEmptySeat)) {
+                            logEvent((state.nameB === 'プレイヤーB' ? '友人' : state.nameB) + 'が入室しました');
+                        }
+                        active.peerLogged = true;
+                        document.getElementById('btn-reconnect-media').classList.remove('hidden');
+                        if (matchReady) startMedia();
+                    }
+                }, stopSession),
+                store.watchMatch(active.id, data => {
+                    if (session !== active) return;
+                    const wasReady = matchReady;
+                    matchReady = Boolean(data);
+                    if (matchReady) {
+                        const first = !committed;
+                        if (isCurrentMatch(committed, data)) committed = data;
+                        state = structuredClone(committed.state);
+                        if (first) {
+                            lastSeenActionId = state.lastAction?.id;
+                            enterAppUI();
+                        }
+                        if (document.activeElement !== els.selfNameInput) {
+                            els.selfNameInput.value = state[myRole === 'a' ? 'nameA' : 'nameB'];
+                        }
+                        if (state.result === null && committed.state.lastAction?.type === 'match_start') hidePersistentMessage();
+                        displayAction();
+                        renderAll();
+                        if (!wasReady && peerPresent && roomReady && !media) startMedia();
+                    }
+                    refreshSync();
+                }, stopSession)
+            ];
+        }
+
+        async function enterOnline(operation, entry = 'resume') {
+            if (lobbyBusy || isOnline) return;
+            lobbyBusy = true;
+            els.modalStatus.textContent = '接続を確認中…';
+            try {
+                session = await awaitLobbyResult(async () => {
+                    store ??= await connectRoom(window.location);
+                    return operation();
+                }, () => {
+                    els.modalStatus.textContent = 'サーバーの応答待ちです。確認後に画面が切り替わります';
+                });
+                session.entry = entry;
+                if (session.codeExpiresAt) codeExpiryTimer = setTimeout(renderRoomCode,
+                    Math.max(0, session.codeExpiresAt - Date.now()));
+                els.actionLog.replaceChildren();
+                document.getElementById('ended-history').classList.add('hidden');
+                logEvent(entry === 'create' ? 'ルームを作成しました'
+                    : entry === 'join' ? '友人のルームに入室しました' : 'ルームに再接続しました');
+                networkInterrupted = false;
+                setMediaStatus('相手の入室待ち');
+                myRole = session.side;
+                roomId = session.id;
+                isOnline = true;
+                sessionStorage.setItem(resumeKey, roomId);
+                watchSession(session);
+            } catch (error) {
+                els.modalStatus.textContent = error.code === 'permission-denied'
+                    ? 'ルームに参加できません。友人登録が必要です。登録済みの場合は招待・有効期限・定員を確認してください'
+                    : error.message.startsWith('Firebase') ? '接続できませんでした' : error.message;
+            } finally {
+                lobbyBusy = false;
+            }
+        }
+
+        function leaveRoom(message, preserveSession = false) {
+            subscriptions.forEach(stop => stop());
+            subscriptions = [];
+            clearTimeout(expiryTimer);
+            clearTimeout(codeExpiryTimer);
+            clearInterval(timerInterval);
+            media?.stop();
+            media = null;
+            stopCapture();
+            setRemote(null);
+            session = null;
+            committed = null;
+            roomReady = matchReady = isOnline = saving = scheduled = false;
+            if (!preserveSession) sessionStorage.removeItem(resumeKey);
+            document.getElementById('btn-reconnect-media').classList.add('hidden');
+            els.roomModal.classList.remove('hidden');
+            showEndedHistory();
+            els.settingsModal.classList.add('hidden');
+            hidePersistentMessage();
+            els.modalStatus.textContent = message;
+        }
+
+        const friendUid = document.getElementById('friend-uid');
+        document.getElementById('btn-friend-uid').addEventListener('click', async () => {
+            if (lobbyBusy || isOnline) return;
+            lobbyBusy = true;
+            try {
+                store ??= await connectRoom(window.location);
+                friendUid.value = store.uid;
+                friendUid.classList.remove('hidden');
+                friendUid.select();
+                els.modalStatus.textContent = '自分のUIDをコピーし、オーナーにだけ送ってください';
+            } catch {
+                els.modalStatus.textContent = '登録用UIDを取得できません。このサイトの接続先を確認してください';
+            } finally {
+                lobbyBusy = false;
+            }
         });
-        els.btnMicSelf.addEventListener('click', () => { isMicMuted = !isMicMuted; if (selfStream) selfStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted); els.btnMicSelf.textContent = isMicMuted ? '🔇' : '🎤'; });
+
+        els.btnCreateRoom.addEventListener('click', () => enterOnline(() => store.create(createDefaultState()), 'create'));
+        els.btnJoinRoom.addEventListener('click', () => enterOnline(() => store.join(els.joinRoomInput.value), 'join'));
+        els.btnLocalMode.addEventListener('click', () => {
+            if (lobbyBusy || isOnline) return;
+            myRole = 'a';
+            roomId = 'LOCAL';
+            state = createDefaultState();
+            state.nameA = savedName() || state.nameA;
+            els.actionLog.replaceChildren();
+            setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300');
+            enterAppUI();
+        });
+        document.getElementById('btn-leave-room').addEventListener('click', async () => {
+            const active = session;
+            if (active && !navigator.onLine) {
+                leaveRoom('端末での対戦と送信を停止しました。ルーム終了は未確認です', true);
+                return;
+            }
+            leaveRoom(active ? 'ルーム終了を送信中…' : '退出しました', Boolean(active));
+            if (!active) return;
+            try {
+                await store.close(active.id);
+                if (sessionStorage.getItem(resumeKey) === active.id) sessionStorage.removeItem(resumeKey);
+                logEvent('ルームを終了しました');
+                els.modalStatus.textContent = 'ルームを終了しました';
+            } catch { els.modalStatus.textContent = '送信は停止済みです。ルーム終了を確認できません'; }
+        });
+        window.addEventListener('offline', () => {
+            if (session && !networkInterrupted) {
+                networkInterrupted = true;
+                logEvent('通信が切断されました');
+                setMediaStatus('通信切断。再接続が必要です');
+            }
+            roomReady = matchReady = false;
+            refreshSync();
+        });
+        window.addEventListener('online', async () => {
+            const active = session;
+            if (!active) return;
+            subscriptions.forEach(stop => stop());
+            watchSession(active);
+        });
+        window.addEventListener('pagehide', () => {
+            if (isOnline) leaveRoom('接続を終了しました', true);
+            else stopCapture();
+        });
+        window.addEventListener('pageshow', () => {
+            const previous = sessionStorage.getItem(resumeKey);
+            if (previous && !isOnline) enterOnline(() => store.resume(previous));
+        });
+
+        function setRemote(stream) {
+            els.opponentVideoMain.srcObject = stream;
+            els.opponentVideoMain.classList.toggle('hidden', !stream);
+            els.opponentPlaceholderMain.classList.toggle('hidden', Boolean(stream));
+        }
+
+        function setMediaStatus(message) {
+            mediaStatus.textContent = message;
+            sendVideoBtn.disabled = !selfStream || !media?.verified;
+        }
+
+        function stopSending() {
+            // Invalidate permission to send without cancelling a pending local preview.
+            sendGeneration++;
+            micRequest++;
+            micStream?.getTracks().forEach(track => track.stop());
+            micStream = null;
+            sendingVideo = false;
+            els.btnMicSelf.textContent = '🔇';
+            sendVideoBtn.textContent = '映像を送信';
+            sendVideoBtn.disabled = true;
+            if (mediaConnected) logEvent('映像・音声が切断されました');
+            mediaConnected = false;
+        }
+
+        function stopCapture() {
+            cameraRequest++;
+            stopSending();
+            selfStream?.getTracks().forEach(track => track.stop());
+            selfStream = null;
+            els.videoSelf.srcObject = null;
+            els.videoSelf.classList.add('hidden');
+            els.placeholderSelf.classList.remove('hidden');
+            els.btnCamSelf.textContent = 'カメラON';
+        }
+
+        function startMedia() {
+            if (!session || !roomReady || !matchReady) return;
+            media?.stop();
+            stopSending();
+            const active = session;
+            media = createMediaLink({
+                store, id: active.id, side: myRole, onRemote: setRemote,
+                onStatus(message) {
+                    if (message === '映像・音声接続済み' && !mediaConnected) {
+                        mediaConnected = true;
+                        logEvent('映像・音声が接続されました');
+                    }
+                    setMediaStatus(message === '映像・音声接続済み' ? message + '。送信ボタンで開始' : message);
+                },
+                onStop: stopSending,
+                onAccessDenied() {
+                    if (session === active) {
+                        logEvent('接続権限を確認できないため終了しました');
+                        leaveRoom('ルームが終了したか、アクセスを確認できません。送信を停止しました');
+                    }
+                },
+                iceServers: store.iceServers
+            });
+        }
+
+        function captureError(device, error) {
+            const message = error.name === 'NotAllowedError' ? device + 'の権限が拒否されました'
+                : error.name === 'NotFoundError' ? device + 'が接続されていません'
+                    : device + 'を取得できません';
+            setMediaStatus(message);
+            showToast(message);
+        }
+
+        async function sendTracks(link) {
+            if (!link?.verified || link !== media) return;
+            const tracks = [
+                ...(sendingVideo ? selfStream?.getVideoTracks() ?? [] : []),
+                ...(micStream?.getAudioTracks() ?? [])
+            ];
+            await link.send(new MediaStream(tracks), !micStream);
+        }
+
+        document.getElementById('btn-reconnect-media').addEventListener('click', startMedia);
+        els.btnCamSelf.addEventListener('click', async () => {
+            if (selfStream) {
+                cameraRequest++;
+                selfStream.getTracks().forEach(track => track.stop());
+                selfStream = null;
+                sendingVideo = false;
+                els.videoSelf.srcObject = null;
+                els.videoSelf.classList.add('hidden');
+                els.placeholderSelf.classList.remove('hidden');
+                els.btnCamSelf.textContent = 'カメラON';
+                sendVideoBtn.textContent = '映像を送信';
+                sendVideoBtn.disabled = true;
+                await sendTracks(media);
+                return;
+            }
+            const request = ++cameraRequest;
+            const link = media;
+            const permittedGeneration = link?.verified ? sendGeneration : null;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                if (request !== cameraRequest) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                selfStream = stream;
+                stream.getVideoTracks()[0].addEventListener('ended', () => {
+                    if (selfStream === stream) {
+                        els.btnCamSelf.click();
+                        setMediaStatus('カメラが切断されました');
+                    }
+                }, { once: true });
+                els.videoSelf.srcObject = stream;
+                els.videoSelf.classList.remove('hidden');
+                els.placeholderSelf.classList.add('hidden');
+                els.btnCamSelf.textContent = 'カメラOFF';
+                sendVideoBtn.disabled = !media?.verified;
+                if (permittedGeneration === sendGeneration && link === media && link.verified) {
+                    sendingVideo = true;
+                    sendVideoBtn.textContent = '映像送信を停止';
+                    await sendTracks(link);
+                }
+            } catch (error) { if (request === cameraRequest) captureError('カメラ', error); }
+        });
+        sendVideoBtn.addEventListener('click', async () => {
+            if (!selfStream || !media?.verified) return;
+            sendingVideo = !sendingVideo;
+            sendVideoBtn.textContent = sendingVideo ? '映像送信を停止' : '映像を送信';
+            await sendTracks(media);
+        });
+        els.btnMicSelf.textContent = '🔇';
+        els.btnMicSelf.addEventListener('click', async () => {
+            const request = ++micRequest;
+            const link = media;
+            if (micStream) {
+                micStream.getTracks().forEach(track => track.stop());
+                micStream = null;
+                els.btnMicSelf.textContent = '🔇';
+                await sendTracks(link);
+                return;
+            }
+            if (!link?.verified) { showToast('接続後にマイクをオンにできます'); return; }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                if (request !== micRequest || link !== media || !link.verified) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                micStream = stream;
+                stream.getAudioTracks()[0].addEventListener('ended', () => {
+                    if (micStream === stream) {
+                        els.btnMicSelf.click();
+                        setMediaStatus('マイクが切断されました');
+                    }
+                }, { once: true });
+                els.btnMicSelf.textContent = '🎤';
+                await sendTracks(link);
+            } catch (error) { if (request === micRequest) captureError('マイク', error); }
+        });
+
+        const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
         function renderAll() { renderCommonState(); renderTitleTools(); renderColorSwatches(); renderTimerUI(); }
 
@@ -946,23 +1376,23 @@
             if (title === 'nijisanji') {
                 const nj = state.tools.nijisanji;
                 const buildSq = (side, arr) => NIJI_COLORS.map((c, i) => `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" class="niji-square ${arr[i] ? 'is-lit' : 'is-dim'}" style="background:${c.hex}; box-shadow:${arr[i] ? `0 0 14px ${c.hex}` : 'none'};"></button>`).join('');
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5">${buildSq('a', nj.litA)}</div>`;
-                els.bandB.innerHTML = `<div class="flex items-center gap-1.5">${buildSq('b', nj.litB)}</div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span><div class="flex items-center gap-1.5">${buildSq('a', nj.litA)}</div>`;
+                els.bandB.innerHTML = `<div class="flex items-center gap-1.5">${buildSq('b', nj.litB)}</div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
                 renderPhaseStrip('nijisanji', nj.phaseIndex); return;
             }
             if (title === 'yugioh') {
                 const yg = state.tools.yugioh;
                 const ncA = yg.noChainA ? `<span class="text-[9px] font-black text-amber-300 leading-none">チェーンなし</span>` : '';
                 const ncB = yg.noChainB ? `<span class="text-[9px] font-black text-amber-300 leading-none">チェーンなし</span>` : '';
-                els.bandA.innerHTML = `<div class="flex flex-col leading-tight"><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${ncA}</div><button onclick="window.toggleLpPopover('a')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer" style="border-color:${cfgA.border}"><span class="text-[10px] font-bold" style="color:${cfgA.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpA}</span></button>`;
-                els.bandB.innerHTML = `<button onclick="window.toggleLpPopover('b')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer" style="border-color:${cfgB.border}"><span class="text-[10px] font-bold" style="color:${cfgB.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpB}</span></button><div class="flex flex-col items-end leading-tight"><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>${ncB}</div>`;
+                els.bandA.innerHTML = `<div class="flex flex-col leading-tight"><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span>${ncA}</div><button onclick="window.toggleLpPopover('a')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer" style="border-color:${cfgA.border}"><span class="text-[10px] font-bold" style="color:${cfgA.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpA}</span></button>`;
+                els.bandB.innerHTML = `<button onclick="window.toggleLpPopover('b')" class="flex items-baseline gap-1.5 px-3 py-1 rounded-lg bg-slate-950/75 border cursor-pointer" style="border-color:${cfgB.border}"><span class="text-[10px] font-bold" style="color:${cfgB.text}">LP</span><span class="text-xl font-black text-white tabular-nums leading-none">${yg.lpB}</span></button><div class="flex flex-col items-end leading-tight"><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>${ncB}</div>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderCountersGrid('a', yg.countersA, 'border-white/20', 'resetYugiohSide')}</div><div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}">${renderCountersGrid('b', yg.countersB, 'border-white/20', 'resetYugiohSide')}</div>`;
                 els.subToolRow.classList.remove('hidden'); renderPhaseStrip('yugioh', yg.phaseIndex); return;
             }
             if (title === 'dm') {
                 const d = state.tools.dm;
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">シールド</span><button onclick="window.modDmShield('a',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${d.shieldA}</span><button onclick="window.modDmShield('a',1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div>`;
-                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">シールド</span><button onclick="window.modDmShield('b',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${d.shieldB}</span><button onclick="window.modDmShield('b',1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span><div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">シールド</span><button onclick="window.modDmShield('a',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${d.shieldA}</span><button onclick="window.modDmShield('a',1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div>`;
+                els.bandB.innerHTML = `<div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/80 border" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">シールド</span><button onclick="window.modDmShield('b',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${d.shieldB}</span><button onclick="window.modDmShield('b',1)" class="w-5 h-5 rounded bg-slate-800 text-xs font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderCountersGrid('a', d.countersA, 'border-white/20', 'resetDmSideCounters')}</div><div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}">${renderCountersGrid('b', d.countersB, 'border-white/20', 'resetDmSideCounters')}</div>`;
                 const manaPanel = (side, maxV, avV, cfg) => `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border" style="border-color:${cfg.border}"><div class="flex items-center gap-1.5"><span class="text-[11px] font-black" style="color:${cfg.text}">MAXマナ</span><button onclick="window.modDmManaMax('${side}',-1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${maxV}</span><button onclick="window.modDmManaMax('${side}',1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">+</button></div><div class="flex items-center gap-1.5"><span class="text-[11px] font-black text-emerald-300">使用可能</span><button onclick="window.modDmManaAvail('${side}',-1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">-</button><span class="text-xl font-black text-emerald-200 w-6 text-center">${avV}</span><button onclick="window.modDmManaAvail('${side}',1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">+</button></div></div>`;
                 els.dmManaRow.innerHTML = `${manaPanel('a', d.manaMaxA, d.manaAvailA, cfgA)}${manaPanel('b', d.manaMaxB, d.manaAvailB, cfgB)}`;
@@ -970,8 +1400,8 @@
             }
             if (title === 'pokeca') {
                 const pk = state.tools.pokeca;
-                els.bandA.innerHTML = `<div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border" style="border-color:${cfgA.border}"><span class="text-xs font-black" style="color:${cfgA.text}">サイド</span><button onclick="window.modPokecaSide('a',-1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">-</button><span class="text-2xl font-black text-white w-7 text-center">${pk.sideA}</span><button onclick="window.modPokecaSide('a',1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>`;
-                els.bandB.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span><div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border" style="border-color:${cfgB.border}"><span class="text-xs font-black" style="color:${cfgB.text}">サイド</span><button onclick="window.modPokecaSide('b',-1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">-</button><span class="text-2xl font-black text-white w-7 text-center">${pk.sideB}</span><button onclick="window.modPokecaSide('b',1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">+</button></div>`; return;
+                els.bandA.innerHTML = `<div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border" style="border-color:${cfgA.border}"><span class="text-xs font-black" style="color:${cfgA.text}">サイド</span><button onclick="window.modPokecaSide('a',-1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">-</button><span class="text-2xl font-black text-white w-7 text-center">${pk.sideA}</span><button onclick="window.modPokecaSide('a',1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">+</button></div><span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span>`;
+                els.bandB.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span><div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border" style="border-color:${cfgB.border}"><span class="text-xs font-black" style="color:${cfgB.text}">サイド</span><button onclick="window.modPokecaSide('b',-1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">-</button><span class="text-2xl font-black text-white w-7 text-center">${pk.sideB}</span><button onclick="window.modPokecaSide('b',1)" class="w-6 h-6 rounded bg-slate-800 font-black cursor-pointer">+</button></div>`; return;
             }
             if (title === 'digimon') {
                 const dg = state.tools.digimon;
@@ -980,22 +1410,22 @@
                 const circlesB = Array.from({ length: 10 }, (_, idx) => { const i = idx + 1; return `<button onclick="window.setDigimonMemory(${-i})" class="w-[22px] h-[22px] rounded-full border text-[10px] font-bold flex items-center justify-center cursor-pointer ${dg.memory === -i ? 'memory-active-b' : 'bg-slate-950/65 text-slate-200 border-white/25'}">${i}</button>`; }).join('');
                 els.bandA.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border" style="border-color:${cfgA.border}"><span class="text-[11px] font-black" style="color:${cfgA.text}">Sec</span><button onclick="window.modDigimonSec('a',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">-</button><span class="text-lg font-black text-white w-5 text-center">${dg.secA}</span><button onclick="window.modDigimonSec('a',1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">+</button></div><div class="flex items-center gap-0.5 flex-wrap justify-end">${circlesA}</div>`;
                 els.bandB.innerHTML = `<div class="flex items-center gap-0.5 flex-wrap justify-start">${circlesB}</div><div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 border" style="border-color:${cfgB.border}"><span class="text-[11px] font-black" style="color:${cfgB.text}">Sec</span><button onclick="window.modDigimonSec('b',-1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">-</button><span class="text-lg font-black text-white w-5 text-center">${dg.secB}</span><button onclick="window.modDigimonSec('b',1)" class="w-5 h-5 rounded bg-slate-800 text-xs cursor-pointer">+</button></div>`;
-                els.subToolBar.innerHTML = `<div class="col-span-2 flex items-center justify-center gap-3 px-3 py-1 rounded-xl bg-slate-950/75 border border-white/15"><button onclick="window.stepDigimonMemory(1)" class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold cursor-pointer">◀ ${state.nameA}側</button><button onclick="window.setDigimonMemory(0)" class="px-2.5 py-0.5 rounded border text-[10px] font-black cursor-pointer ${zeroActive}">MEM: ${dg.memory}</button><button onclick="window.stepDigimonMemory(-1)" class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold cursor-pointer">${state.nameB}側 ▶</button></div>`;
+                els.subToolBar.innerHTML = `<div class="col-span-2 flex items-center justify-center gap-3 px-3 py-1 rounded-xl bg-slate-950/75 border border-white/15"><button onclick="window.stepDigimonMemory(1)" class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold cursor-pointer">◀ ${escapeHtml(state.nameA)}側</button><button onclick="window.setDigimonMemory(0)" class="px-2.5 py-0.5 rounded border text-[10px] font-black cursor-pointer ${zeroActive}">MEM: ${dg.memory}</button><button onclick="window.stepDigimonMemory(-1)" class="px-2.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold cursor-pointer">${escapeHtml(state.nameB)}側 ▶</button></div>`;
                 els.subToolRow.classList.remove('hidden'); return;
             }
             if (title === 'loveca') {
                 const lv = state.tools.loveca, isAFirst = state.firstPlayer === 'a';
                 const notesBlock = (side, count, cfg) => `<div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25"><div class="flex items-center gap-1"><button onclick="window.modLovecaNotes('${side}', -1)" class="w-5 h-5 rounded bg-slate-900/90 text-xs font-black text-white cursor-pointer">-</button><span class="text-sm font-black px-1 tabular-nums" style="color:${cfg.border}">♪ ${count}/3</span><button onclick="window.modLovecaNotes('${side}', 1)" class="w-5 h-5 rounded bg-slate-900/90 text-xs font-black text-white cursor-pointer">+</button></div><span class="text-[11px] font-black ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span></div>`;
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span>${notesBlock('a', lv.noteCountA, cfgA)}`;
-                els.bandB.innerHTML = `${notesBlock('b', lv.noteCountB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span>${notesBlock('a', lv.noteCountA, cfgA)}`;
+                els.bandB.innerHTML = `${notesBlock('b', lv.noteCountB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
                 const renderHearts = (side, arr, cy) => `<div class="flex items-center gap-1 flex-wrap"><span class="text-[9px] font-bold text-slate-300 mr-0.5">必要♥</span>${arr.map((val, i) => `<div class="flex flex-col items-center leading-none gap-0.5"><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none cursor-pointer" style="color:${HEART_COLORS[i].hex}">♥</button><div class="flex items-center gap-0.5 bg-slate-950/75 rounded px-1 py-0.5 border border-white/15"><button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${val}</span><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] cursor-pointer">+</button></div></div>`).join('')}<div class="flex flex-col items-center leading-none gap-0.5 pl-1 border-l border-white/20"><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black text-fuchsia-300 cursor-pointer">ペンラ</button><div class="flex items-center gap-0.5 bg-fuchsia-950/75 rounded px-1 py-0.5 border border-fuchsia-400/40"><button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${cy}</span><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] cursor-pointer">+</button></div></div></div>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderHearts('a', lv.heartsA, lv.cyalumeA)}<button onclick="window.resetLovecaSide('a')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Aリセット</button></div><div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}"><button onclick="window.resetLovecaSide('b')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Bリセット</button>${renderHearts('b', lv.heartsB, lv.cyalumeB)}</div>`;
                 els.subToolRow.classList.remove('hidden'); renderPhaseStrip('loveca', lv.phaseIndex); return;
             }
             if (title === 'mtg') {
                 const mtg = state.tools.mtg;
-                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${state.nameA}</span><div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border" style="border-color:${cfgA.border}"><div class="flex items-baseline gap-1"><span class="text-[9px] font-bold" style="color:${cfgA.text}">LIFE</span><span class="text-xl font-black text-white leading-none">${mtg.lifeA}</span></div><div class="flex items-center gap-1 mt-0.5"><button onclick="window.modMtgLife('a',-1)" class="px-2 rounded bg-rose-600/40 text-[10px] font-black cursor-pointer">-1</button><button onclick="window.modMtgLife('a',1)" class="px-2 rounded bg-emerald-600/40 text-[10px] font-black cursor-pointer">+1</button></div></div>`;
-                els.bandB.innerHTML = `<div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border" style="border-color:${cfgB.border}"><div class="flex items-baseline gap-1"><span class="text-[9px] font-bold" style="color:${cfgB.text}">LIFE</span><span class="text-xl font-black text-white leading-none">${mtg.lifeB}</span></div><div class="flex items-center gap-1 mt-0.5"><button onclick="window.modMtgLife('b',-1)" class="px-2 rounded bg-rose-600/40 text-[10px] font-black cursor-pointer">-1</button><button onclick="window.modMtgLife('b',1)" class="px-2 rounded bg-emerald-600/40 text-[10px] font-black cursor-pointer">+1</button></div></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${state.nameB}</span>`;
+                els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span><div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border" style="border-color:${cfgA.border}"><div class="flex items-baseline gap-1"><span class="text-[9px] font-bold" style="color:${cfgA.text}">LIFE</span><span class="text-xl font-black text-white leading-none">${mtg.lifeA}</span></div><div class="flex items-center gap-1 mt-0.5"><button onclick="window.modMtgLife('a',-1)" class="px-2 rounded bg-rose-600/40 text-[10px] font-black cursor-pointer">-1</button><button onclick="window.modMtgLife('a',1)" class="px-2 rounded bg-emerald-600/40 text-[10px] font-black cursor-pointer">+1</button></div></div>`;
+                els.bandB.innerHTML = `<div class="flex flex-col items-center px-3 py-0.5 rounded-lg bg-slate-950/75 border" style="border-color:${cfgB.border}"><div class="flex items-baseline gap-1"><span class="text-[9px] font-bold" style="color:${cfgB.text}">LIFE</span><span class="text-xl font-black text-white leading-none">${mtg.lifeB}</span></div><div class="flex items-center gap-1 mt-0.5"><button onclick="window.modMtgLife('b',-1)" class="px-2 rounded bg-rose-600/40 text-[10px] font-black cursor-pointer">-1</button><button onclick="window.modMtgLife('b',1)" class="px-2 rounded bg-emerald-600/40 text-[10px] font-black cursor-pointer">+1</button></div></div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center flex-wrap justify-start gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderCountersGrid('a', mtg.countersA, 'border-white/20', 'resetMtgSide')}</div><div class="flex items-center flex-wrap justify-end gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}">${renderCountersGrid('b', mtg.countersB, 'border-white/20', 'resetMtgSide')}</div>`;
                 els.subToolRow.classList.remove('hidden'); renderPhaseStrip('mtg', mtg.phaseIndex);
             }
@@ -1014,7 +1444,7 @@
             pushState();
             if (next > prev) {
                 const msg = `${state.nameA} ${cA} ー ${cB} ${state.nameB}`;
-                const act = { id: Date.now() + Math.random(), type: 'banner', msg, mode: 'phase' };
+                const act = { id: randomId(), type: 'banner', msg, mode: 'phase' };
                 state.lastAction = act; lastSeenActionId = act.id;
                 showBannerOverlay(msg, 'phase', true);
             }
@@ -1032,12 +1462,12 @@
         window.modDmManaAvail = (side, d) => { const dm = state.tools.dm; if (side === 'a') dm.manaAvailA = Math.max(0, Math.min(dm.manaMaxA, dm.manaAvailA + d)); else dm.manaAvailB = Math.max(0, Math.min(dm.manaMaxB, dm.manaAvailB + d)); pushState(); };
         window.modPokecaSide = (side, d) => { const k = side === 'a' ? 'sideA' : 'sideB'; const next = Math.max(0, state.tools.pokeca[k] + d); state.tools.pokeca[k] = next; pushState(); if (next === 0) triggerVictory(side); };
         window.modDigimonSec = (side, d) => { const k = side === 'a' ? 'secA' : 'secB'; const cur = state.tools.digimon[k]; if (cur === 0 && d < 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; } state.tools.digimon[k] = Math.max(0, cur + d); pushState(); };
-        window.setDigimonMemory = (val) => { const c = Math.max(-10, Math.min(10, val)); state.tools.digimon.memory = c; if (c > 0) state.currentTurn = 'a'; else if (c < 0) state.currentTurn = 'b'; pushState(); };
+        window.setDigimonMemory = (val) => { checkpointClock(); const c = Math.max(-10, Math.min(10, val)); state.tools.digimon.memory = c; if (c > 0) state.currentTurn = 'a'; else if (c < 0) state.currentTurn = 'b'; pushState(); };
         window.stepDigimonMemory = (d) => window.setDigimonMemory(state.tools.digimon.memory + d);
         window.modLovecaHeart = (side, i, d) => { const k = side === 'a' ? 'heartsA' : 'heartsB'; state.tools.loveca[k][i] = Math.max(0, state.tools.loveca[k][i] + d); pushState(); };
         window.modLovecaCyalume = (side, d) => { const k = side === 'a' ? 'cyalumeA' : 'cyalumeB'; state.tools.loveca[k] = Math.max(0, state.tools.loveca[k] + d); pushState(); };
         window.resetLovecaSide = (side) => { if (side === 'a') { state.tools.loveca.heartsA = [0,0,0,0,0,0]; state.tools.loveca.cyalumeA = 0; } else { state.tools.loveca.heartsB = [0,0,0,0,0,0]; state.tools.loveca.cyalumeB = 0; } pushState(); };
-        window.toggleFirstOrder = () => { state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a'; state.currentTurn = state.firstPlayer; state.tools.loveca.phaseIndex = 0; const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB; const act = { id: Date.now() + Math.random(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum }; state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState(); };
+        window.toggleFirstOrder = () => { checkpointClock(); state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a'; state.currentTurn = state.firstPlayer; state.tools.loveca.phaseIndex = 0; const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB; const act = { id: randomId(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum }; state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState(); };
         window.modMtgLife = (side, d) => { const k = side === 'a' ? 'lifeA' : 'lifeB'; const next = Math.max(0, state.tools.mtg[k] + d); state.tools.mtg[k] = next; pushState(); if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a'); };
 
         window.jumpToPhase = (title, idx) => {
@@ -1045,11 +1475,12 @@
             state.tools[title].phaseIndex = ((idx % list.length) + list.length) % list.length;
             if (title === 'yugioh') resetYugiohChain();
             const item = list[state.tools[title].phaseIndex]; const label = typeof item === 'string' ? item : item.label;
-            const act = { id: Date.now() + Math.random(), type: 'banner', msg: label, mode: 'phase' };
+            const act = { id: randomId(), type: 'banner', msg: label, mode: 'phase' };
             state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay(label, 'phase', true); pushState();
         };
 
         function switchTurn() {
+            checkpointClock();
             const endingSide = state.currentTurn;
             if (state.timerMode === 'stopwatch') {
                 if (endingSide === 'a' && state.timerASec % 60 !== 0) state.timerASec = Math.ceil(state.timerASec / 60) * 60;
@@ -1065,7 +1496,7 @@
             if (state.gameTitle === 'mtg') state.tools.mtg.phaseIndex = 0;
             if (state.gameTitle === 'nijisanji') state.tools.nijisanji.phaseIndex = 0;
             const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
-            const act = { id: Date.now() + Math.random(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum };
+            const act = { id: randomId(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum };
             state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState();
         }
 
@@ -1074,23 +1505,28 @@
         els.overlay.addEventListener('click', closeOverlay);
 
         els.btnStartMatch.addEventListener('click', async () => {
-            await ensureAudioCtx(); state.tools = createInitialTools(); state.currentTurn = state.firstPlayer;
+            await ensureAudioCtx(); if (!canEdit()) return;
+            if (isOnline && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
+                showToast('対戦終了済みです。続ける場合は数値をリセットしてください');
+                return;
+            }
+            state.tools = createInitialTools(); state.currentTurn = state.firstPlayer;
             state.turnCountA = state.currentTurn === 'a' ? 1 : 0; state.turnCountB = state.currentTurn === 'b' ? 1 : 0;
-            victoryTriggered = false; timeUpTriggered = false; prevShieldA = 5; prevShieldB = 5;
+            state.result = null; state.clockAt = Date.now(); prevShieldA = 5; prevShieldB = 5;
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
             else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
             else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
             state.timerRunning = true; hidePersistentMessage();
             const tNum = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
-            const act = { id: Date.now() + Math.random(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
+            const act = { id: randomId(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
             state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState();
         });
 
         els.btnSwitchTurn.addEventListener('click', switchTurn);
-        els.btnAutoOrder.addEventListener('click', async () => { await ensureAudioCtx(); const first = Math.random() < 0.5 ? 'a' : 'b'; state.firstPlayer = first; state.currentTurn = first; state.tools.loveca.phaseIndex = 0; const act = { id: Date.now() + Math.random(), type: 'order', value: first }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
-        els.btnManualOrder.addEventListener('click', async () => { await ensureAudioCtx(); window.toggleFirstOrder(); });
-        els.btnRollDice.addEventListener('click', async () => { await ensureAudioCtx(); const val = Math.floor(Math.random() * 6) + 1; const act = { id: Date.now() + Math.random(), type: 'dice', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
-        els.btnFlipCoin.addEventListener('click', async () => { await ensureAudioCtx(); const val = Math.random() < 0.5 ? 'heads' : 'tails'; const act = { id: Date.now() + Math.random(), type: 'coin', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
+        els.btnAutoOrder.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; checkpointClock(); const first = Math.random() < 0.5 ? 'a' : 'b'; state.firstPlayer = first; state.currentTurn = first; state.tools.loveca.phaseIndex = 0; const act = { id: randomId(), type: 'order', value: first }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
+        els.btnManualOrder.addEventListener('click', async () => { await ensureAudioCtx(); if (canEdit()) window.toggleFirstOrder(); });
+        els.btnRollDice.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; const val = Math.floor(Math.random() * 6) + 1; const act = { id: randomId(), type: 'dice', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
+        els.btnFlipCoin.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; const val = Math.random() < 0.5 ? 'heads' : 'tails'; const act = { id: randomId(), type: 'coin', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
 
         els.btnResetAll.addEventListener('click', () => {
             state.tools = createInitialTools(); state.turnCountA = 0; state.turnCountB = 0; state.matchWinsA = 0; state.matchWinsB = 0;
@@ -1098,13 +1534,24 @@
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
             else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
             else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
-            state.timerRunning = true; victoryTriggered = false; timeUpTriggered = false; hidePersistentMessage(); pushState(); showToast('数値・勝利数・タイマーを初期値に戻しました');
+            state.timerRunning = true; state.result = null; state.lastAction = null; state.clockAt = Date.now(); hidePersistentMessage(); pushState(); showToast('数値・勝利数・タイマーを初期値に戻しました');
         });
 
         els.btnToggleSe.addEventListener('click', () => { isSeEnabled = !isSeEnabled; els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF'; });
         els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
-        els.selfNameInput.addEventListener('input', (e) => { const val = e.target.value.trim() || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
-        els.btnCopyRoom.addEventListener('click', () => { if (!roomId) return; navigator.clipboard?.writeText(roomId); showToast(`ルームID「${roomId}」をコピーしました`); });
+        els.selfNameInput.addEventListener('input', (e) => { const name = e.target.value.trim().slice(0, 40); try { localStorage.setItem(nameKey(), name); } catch {} const val = name || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
+        els.btnCopyRoom.addEventListener('click', async () => {
+            if (!session?.code || Date.now() >= session.codeExpiresAt) {
+                renderRoomCode();
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(session.code);
+                showToast('招待コードをコピーしました');
+            } catch {
+                window.prompt('招待コードをコピーしてください', session.code);
+            }
+        });
         els.btnClearLog.addEventListener('click', () => { els.actionLog.innerHTML = ''; });
 
         window.addEventListener('keydown', async (e) => {
@@ -1113,13 +1560,13 @@
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden')) return;
             if (e.code === 'Space') {
-                e.preventDefault(); await ensureAudioCtx(); const t = state.gameTitle;
+                e.preventDefault(); await ensureAudioCtx(); if (!canEdit()) return; const t = state.gameTitle;
                 if (PHASES[t]) { const nextIdx = state.tools[t].phaseIndex + 1; if (nextIdx >= PHASES[t].length) switchTurn(); else window.jumpToPhase(t, nextIdx); } else switchTurn();
             } else if (e.code === 'Enter') {
-                e.preventDefault(); await ensureAudioCtx(); const mode = myRole === 'a' ? 'turn-a' : 'turn-b';
-                if (state.gameTitle === 'yugioh') { const yg = state.tools.yugioh; yg.chainCount += 1; yg.noChainA = false; yg.noChainB = false; const msg = `チェーン${yg.chainCount}`; const act = { id: Date.now() + Math.random(), type: 'banner', msg, mode }; state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay(msg, mode, true); pushState(); }
-                else if (state.gameTitle === 'mtg') { const act = { id: Date.now() + Math.random(), type: 'banner', msg: 'スタック', mode }; state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay('スタック', mode, true); pushState(); }
-                else if (state.gameTitle === 'digimon' || state.gameTitle === 'dm') { const act = { id: Date.now() + Math.random(), type: 'banner', msg: '！！！！！', mode }; state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay('！！！！！', mode, true); pushState(); }
+                e.preventDefault(); await ensureAudioCtx(); if (!canEdit()) return; const mode = myRole === 'a' ? 'turn-a' : 'turn-b';
+                if (state.gameTitle === 'yugioh') { const yg = state.tools.yugioh; yg.chainCount += 1; yg.noChainA = false; yg.noChainB = false; const msg = `チェーン${yg.chainCount}`; const act = { id: randomId(), type: 'banner', msg, mode }; state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay(msg, mode, true); pushState(); }
+                else if (state.gameTitle === 'mtg') { const act = { id: randomId(), type: 'banner', msg: 'スタック', mode }; state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay('スタック', mode, true); pushState(); }
+                else if (state.gameTitle === 'digimon' || state.gameTitle === 'dm') { const act = { id: randomId(), type: 'banner', msg: '！！！！！', mode }; state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay('！！！！！', mode, true); pushState(); }
             } else if (e.key === 'Shift' && state.gameTitle === 'yugioh') {
                 const yg = state.tools.yugioh; if (myRole === 'a') yg.noChainA = true; else yg.noChainB = true; if (yg.noChainA && yg.noChainB) resetYugiohChain(); pushState();
             } else if (e.code === 'Escape') { closeOverlay(); els.lpPopover.classList.add('hidden'); els.memoPopover.classList.add('hidden'); }

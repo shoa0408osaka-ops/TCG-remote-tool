@@ -1,0 +1,18 @@
+    function trialOpen(trial) {
+      return exact(trial, ['enabled', 'closesAt', 'allowedUids'])
+        && trial.enabled == true && trial.closesAt is timestamp && request.time < trial.closesAt
+        && trial.allowedUids is list && trial.allowedUids.size() == 2
+        && text(trial.allowedUids[0], 128) && trial.allowedUids[0].size() > 0
+        && text(trial.allowedUids[1], 128) && trial.allowedUids[1].size() > 0
+        && trial.allowedUids[0] != trial.allowedUids[1]
+        && uid() in trial.allowedUids;
+    }
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && trialOpen(get(/databases/$(db)/documents/remoteTrial/window).data);
+    }
+    function mediaParticipantsAllowed(roster) {
+      let allowed = get(/databases/$(db)/documents/remoteTrial/window).data.allowedUids;
+      return roster.guest != null && roster.host in allowed && roster.guest in allowed;
+    }
