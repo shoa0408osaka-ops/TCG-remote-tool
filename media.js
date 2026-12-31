@@ -44,15 +44,23 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, o
         return kinds.size > 0;
     }
 
+    // A link can outlive its peer. Revoke sending before a replacement is created.
+    function invalidatePeer() {
+        verified = false;
+        const previous = peer;
+        peer = null;
+        peerSession = null;
+        previous?.close();
+        onRemote(null);
+        onStop();
+    }
+
     function stop(message) {
         if (closed) return;
         closed = true;
-        verified = false;
         clearTimeout(timeout);
         unsubscribe?.();
-        peer?.close();
-        onRemote(null);
-        onStop();
+        invalidatePeer();
         if (message) onStatus(message);
     }
 
@@ -94,13 +102,7 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, o
         if (closed || !snapshot.exists() || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
         const data = snapshot.data();
         if (peerSession && peerSession !== data.session) {
-            verified = false;
-            const previous = peer;
-            peer = null;
-            peerSession = null;
-            previous?.close();
-            onRemote(null);
-            onStop();
+            invalidatePeer();
             clearTimeout(timeout);
             timeout = setTimeout(() => stop('映像・音声の再接続を確認できません'), 25000);
             onStatus('相手の再接続を確認中。送信を停止しました');
@@ -111,6 +113,7 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, o
             peer.addTransceiver('audio', { direction: 'sendrecv' });
             peer.addTransceiver('video', { direction: 'sendrecv' });
             await peer.setLocalDescription(await peer.createOffer());
+            if (closed) return;
             seeking();
             await gatherIce(peer);
             if (closed) return;
@@ -128,6 +131,7 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, o
             if (closed) return;
             peer.getTransceivers().forEach(item => { item.direction = 'sendrecv'; });
             await peer.setLocalDescription(await peer.createAnswer());
+            if (closed) return;
             seeking();
             await gatherIce(peer);
             if (closed) return;

@@ -542,7 +542,7 @@
         let timerInterval = null, draftMatchFormat = 'BO1', draftTimerMode = 'countup';
         let audioCtx = null, isSeEnabled = true, seVolume = 0.5;
         let selfStream = null, micStream = null, sendingVideo = false, media = null;
-        let cameraRequest = 0, micRequest = 0;
+        let cameraRequest = 0, micRequest = 0, sendGeneration = 0;
         let networkInterrupted = false, mediaConnected = false;
         const sendVideoBtn = document.getElementById('btn-send-video');
         const mediaStatus = document.getElementById('media-status');
@@ -1163,6 +1163,8 @@
         }
 
         function stopSending() {
+            // Invalidate permission to send without cancelling a pending local preview.
+            sendGeneration++;
             micRequest++;
             micStream?.getTracks().forEach(track => track.stop());
             micStream = null;
@@ -1245,7 +1247,7 @@
             }
             const request = ++cameraRequest;
             const link = media;
-            const maySend = Boolean(link?.verified);
+            const permittedGeneration = link?.verified ? sendGeneration : null;
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
                 if (request !== cameraRequest) {
@@ -1264,7 +1266,7 @@
                 els.placeholderSelf.classList.add('hidden');
                 els.btnCamSelf.textContent = 'カメラOFF';
                 sendVideoBtn.disabled = !media?.verified;
-                if (maySend && link === media && link.verified) {
+                if (permittedGeneration === sendGeneration && link === media && link.verified) {
                     sendingVideo = true;
                     sendVideoBtn.textContent = '映像送信を停止';
                     await sendTracks(link);

@@ -53,7 +53,7 @@ test('media waits for the registered slot and never restores tracks after the pe
     const link = createMediaLink({ store, id: 'isolated', side: 'a', onRemote() {},
         onStatus(message) { statuses.push(message); },
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'turn:example.invalid' }],
-        onStop() { captureStops++; } });
+        onStop() { captureStops++; assert.equal(link.verified, false); } });
     t.after(() => link.stop());
     const tracks = [{ kind: 'audio' }, { kind: 'video' }];
     const stream = { getTracks: () => tracks };

@@ -133,6 +133,9 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
                 if (window.captureErrorForTest) throw new DOMException('fixture', window.captureErrorForTest);
                 const stream = await acquire(constraints);
                 window.mediaObservations.captures.push(...stream.getTracks());
+                if (constraints.video && window.holdCameraForTest) {
+                    await new Promise(resolve => { window.releaseCameraForTest = resolve; });
+                }
                 return stream;
             };
         });
@@ -499,7 +502,26 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     await a.page.evaluate(() => window.testMediaTransport.connect());
     assert.deepEqual(await a.page.evaluate(() => window.testMediaTransport.tracks), []);
     assert.ok(await a.page.evaluate(() => document.querySelector('#video-self').srcObject !== null));
+
+    await click(a.page, '#btn-cam-self');
+    await a.page.evaluate(() => { window.holdCameraForTest = true; });
+    await click(a.page, '#btn-cam-self');
+    await a.page.waitForFunction(() => typeof window.releaseCameraForTest === 'function');
+    await a.page.evaluate(() => {
+        // Reconnect without creating a new link object, as on a peer-session replacement.
+        window.testMediaTransport.disconnect();
+        window.testMediaTransport.connect();
+        window.holdCameraForTest = false;
+        window.releaseCameraForTest();
+    });
+    await a.page.waitForFunction(() => document.querySelector('#video-self').srcObject !== null);
+    assert.deepEqual(await a.page.evaluate(() => window.testMediaTransport.tracks), []);
+    assert.equal(await a.page.locator('#btn-send-video').innerText(), '映像を送信');
     await click(a.page, '#btn-send-video');
+    await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('video'));
+    await click(a.page, '#btn-cam-self');
+    await click(a.page, '#btn-cam-self');
+    t.diagnostic('Delayed camera preview survived same-link reconnection without sending; a new explicit action sent video');
     await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('video'));
     if (!trial) {
         await setGate({ ...gateState, enabled: false });
