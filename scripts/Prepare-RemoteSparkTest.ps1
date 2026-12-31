@@ -8,7 +8,9 @@ param(
     [Parameter(Mandatory)][string]$TrialAppId,
     [Parameter(Mandatory)][string]$TrialProjectNumber,
     [Parameter(Mandatory)][string]$WebConfigJson,
-    [switch]$ApprovedGoogleStun
+    [switch]$ApprovedGoogleStun,
+    [switch]$PersistentFriends,
+    [switch]$PassThru
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -16,6 +18,9 @@ Set-StrictMode -Version Latest
 if ($TrialProject -eq 'tcg-remote-tool' -or $TrialProject -like 'demo-*' -or
     $TrialSite -cne $TrialProject -or $TrialOrigin -cne "https://$TrialSite.web.app") {
     throw 'Production/demo projects are excluded. Confirm the exact trial site and HTTPS origin.'
+}
+if ($PersistentFriends -and ($TrialProject -cne 'tcg-remote-tool-test' -or $ApprovedGoogleStun)) {
+    throw 'Persistent friends staging is limited to the isolated test project without STUN.'
 }
 $configPath = (Resolve-Path -LiteralPath $WebConfigJson).ProviderPath
 $git = (Get-Command git -CommandType Application).Source
@@ -39,7 +44,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Checkout failed.' }
 
 $stun = 'none'
 if ($ApprovedGoogleStun) { $stun = 'google' }
-& $node (Join-Path $source 'scripts/remote-trial.mjs') $output $configPath $TrialProject $TrialSite $TrialOrigin $TrialAppId $TrialProjectNumber $stun
+$mode = 'trial'
+if ($PersistentFriends) { $mode = 'friends' }
+& $node (Join-Path $source 'scripts/remote-trial.mjs') $output $configPath $TrialProject $TrialSite $TrialOrigin $TrialAppId $TrialProjectNumber $stun $mode
 if ($LASTEXITCODE -ne 0) { throw 'Local staging failed. Do not deploy partial output.' }
 
 Write-Host "Reviewed commit: $Sha"
@@ -49,3 +56,4 @@ Write-Host "STUN: $stun"
 Write-Host "Stage directory: $output"
 Write-Host "Initial and emergency deny-all config: firebase.json"
 Write-Host 'Local preparation finished. Follow the approved deployment and stop steps in REMOTE_SPARK_TEST.md.'
+if ($PassThru) { $output }

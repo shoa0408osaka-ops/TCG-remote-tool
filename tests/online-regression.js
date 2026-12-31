@@ -82,29 +82,51 @@ export async function verifyOnlineRegression(t, a, b, ready) {
     for (const page of pages) await fire(page, '#lp-popover-close');
     t.diagnostic('T05: same-field conflict displayed and retry applied once');
 
+    const clockSamples = {};
+    const readSeconds = (page, selector) => page.locator(selector).evaluate(el => el.textContent
+        .trim().split(':').reduce((seconds, value) => seconds * 60 + Number(value), 0));
     for (const mode of ['countup', 'countdown', 'stopwatch', 'chess']) {
         const dual = mode === 'stopwatch' || mode === 'chess';
-        await settings('pokeca', 'BO1', mode, 6);
+        await settings('pokeca', 'BO1', mode, 12);
         const button = dual ? '#dual-timer-box' : '#match-timer-btn';
         const previousTurn = (await current()).currentTurn;
         await command('#btn-switch-turn');
         await wait(side => window.regressionMatch.state.currentTurn !== side, previousTurn);
         await command(button);
         await wait(() => !window.regressionMatch.state.timerRunning);
-        await Promise.all(pages.map(page => page.waitForFunction(dual => dual
-            ? document.querySelector('#dual-timer-box').getAttribute('aria-pressed') === 'true'
-            : document.querySelector('#match-timer-dot').classList.contains('bg-amber-400'), dual)));
+        try {
+            await Promise.all(pages.map(page => page.waitForFunction(dual => dual
+                ? document.querySelector('#dual-timer-box').getAttribute('aria-pressed') === 'true'
+                : document.querySelector('#match-timer-dot').classList.contains('bg-amber-400'), dual,
+                { timeout: 10000 })));
+        } catch (error) {
+            const views = await Promise.all(pages.map(page => page.evaluate(() => ({
+                status: document.querySelector('#sync-status-badge').textContent,
+                lobby: !document.querySelector('#room-modal').classList.contains('hidden'),
+                toast: document.querySelector('#toast').textContent,
+                time: window.regressionMatch?.state.timerRunning,
+                result: window.regressionMatch?.state.result
+            }))));
+            throw new Error(mode + ' pause display: ' + JSON.stringify(views), { cause: error });
+        }
         const selector = dual ? '#timer-a-text' : '#match-timer-text';
         const [paused, counterpart] = await Promise.all(pages.map(page => page.locator(selector).innerText()));
         assert.equal(paused, counterpart, mode + ' paused clocks diverged');
         await command(button);
         await wait(() => window.regressionMatch.state.timerRunning);
+        const [runningA, runningB] = await Promise.all(pages.map(page => readSeconds(page, selector)));
+        clockSamples[mode] = Math.max(Math.abs(runningA - runningB),
+            Math.abs(paused.split(':').reduce((n, x) => n * 60 + Number(x), 0)
+                - counterpart.split(':').reduce((n, x) => n * 60 + Number(x), 0)));
+        assert.ok(clockSamples[mode] <= 2, mode + ' exceeded the loopback clock tolerance');
+
         if (mode === 'countup') {
             await b.page.waitForFunction(selector => document.querySelector(selector).textContent !== '00:00', selector);
         } else {
             const outcome = mode === 'countdown' ? 'timeup' : previousTurn;
             try {
-                await wait(result => window.regressionMatch.state.result === result, outcome);
+                await b.page.waitForFunction(result => window.regressionMatch.state.result === result, outcome,
+                    { timeout: 20000 });
             } catch (error) {
                 const s = await current();
                 throw new Error(mode + ' timeout not applied: ' + JSON.stringify({
@@ -118,7 +140,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         }
     }
     await settings('pokeca', 'BO1', 'countup');
-    t.diagnostic('T06: four online modes, turn, pause, resume, timeout and restart');
+    t.diagnostic('T06: four online modes, turn, pause, resume, timeout and restart; max sampled delta (s) ' + JSON.stringify(clockSamples));
 
     for (const [format, wins] of [['BO1', 2], ['BO3', 2], ['BO5', 3]]) {
         await command('#btn-reset-all');
@@ -144,6 +166,14 @@ export async function verifyOnlineRegression(t, a, b, ready) {
             await wait(({ score }) => window.regressionMatch.state.result === 'a'
                 && window.regressionMatch.state.matchWinsA === score, { score: format === 'BO1' ? 0 : game });
             await both(() => !document.querySelector('#persistent-overlay').classList.contains('hidden'));
+            if (format === 'BO3' && game === 1) {
+                await b.page.reload();
+                await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
+                await observe(b.page);
+                await wait(() => window.regressionMatch?.state.matchWinsA === 1
+                    && window.regressionMatch.state.result === 'a');
+                assert.equal(await b.page.locator('#score-win-a').innerText(), '1');
+            }
         }
         if (format !== 'BO1') {
             await command('#btn-start-match');
@@ -153,8 +183,12 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         }
     }
     await command('#btn-reset-all');
-    await wait(() => window.regressionMatch.state.result === null);
-    t.diagnostic('T07: BO1 consecutive rounds, BO3 two wins, BO5 three wins, no duplicate or extra round');
+    await wait(() => {
+        const state = window.regressionMatch.state;
+        return state.result === null && state.matchWinsA === 0 && state.matchWinsB === 0
+            && state.timerSharedSec === 0 && state.tools.loveca.noteCountA === 0;
+    });
+    t.diagnostic('T07: BO1/3/5, no duplicate or extra round, reload retains BO3 score, reset clears score, clock and counters');
 
     const repeat = (length, value) => Array(length).fill(value);
     const titles = [

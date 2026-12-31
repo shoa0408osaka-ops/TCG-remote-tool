@@ -12,3 +12,7 @@
         && request.auth.token.firebase.sign_in_provider == 'anonymous'
         && trialOpen(get(/databases/$(db)/documents/remoteTrial/window).data);
     }
+    function mediaParticipantsAllowed(roster) {
+      let allowed = get(/databases/$(db)/documents/remoteTrial/window).data.allowedUids;
+      return roster.guest != null && roster.host in allowed && roster.guest in allowed;
+    }

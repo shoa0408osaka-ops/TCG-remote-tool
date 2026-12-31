@@ -12,11 +12,12 @@ import { verifyOnlineRegression } from './online-regression.js';
 test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 360000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
-    const files = new Set(['/index.html', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
+    const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
     const server = createServer(async (request, response) => {
         const path = new URL(request.url, 'http://127.0.0.1').pathname;
         if (files.has(path)) {
-            const mime = path.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript';
+            const mime = path.endsWith('.html') ? 'text/html; charset=utf-8'
+                : path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript';
             response.writeHead(200, { 'Content-Type': mime }).end(await readFile('.' + path));
         } else {
             response.writeHead(404).end();
@@ -77,13 +78,12 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
             const source = roomModule.replace('export async function connectRoom(', 'async function connectRoomImpl(');
             await route.fulfill({ contentType: 'text/javascript', body: source + fixture });
         });
-        await context.route('https://cdn.tailwindcss.com/**', route => route.fulfill({
-            contentType: 'text/javascript',
-            body: "window.tailwind={};const style=document.createElement('style');style.textContent='.hidden{display:none!important}';document.head.append(style);"
-        }));
+        await context.route('https://cdn.tailwindcss.com/**', route => route.abort());
         await context.route('https://fonts.googleapis.com/**', route => route.abort());
         await context.route('https://fonts.gstatic.com/**', route => route.abort());
         await context.addInitScript(() => {
+            const wallClock = Date.now;
+            Date.now = () => wallClock() + (window.clockOffsetForTest ?? 0);
             window.mediaObservations = { audio: false, video: false, connected: false, captures: [] };
             const replace = RTCRtpSender.prototype.replaceTrack;
             RTCRtpSender.prototype.replaceTrack = async function(track) {
@@ -102,6 +102,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
             };
             const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
             navigator.mediaDevices.getUserMedia = async constraints => {
+                if (window.captureErrorForTest) throw new DOMException('fixture', window.captureErrorForTest);
                 const stream = await acquire(constraints);
                 window.mediaObservations.captures.push(...stream.getTracks());
                 return stream;
@@ -172,7 +173,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.match(await band('#band-a'), /3/);
     assert.ok(await localPage.locator('.glass-shield-breaking').count());
     await fire('#dm-mana-row [onclick*="modDmManaMax"][onclick$=",1)"]');
-    assert.match(await band('#dm-mana-row'), /MAXマナ\s*-1\+\s*使用可能\s*-1/);
+    assert.match(await band('#dm-mana-row'), /MAXマナ\s*-\s*1\s*\+\s*使用可能\s*-\s*1/);
 
     await choose('digimon', 'BO1', 'countup');
     await fire('#band-b [onclick="window.setDigimonMemory(-10)"]');
@@ -213,8 +214,21 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.equal(await local.page.locator('#band-a b').count(), 0);
     assert.match(await local.page.locator('#band-a').innerText(), /<b>guest<\/b>/);
     await local.page.keyboard.press('Escape');
+    for (const name of ['NotAllowedError', 'NotFoundError']) {
+        await localPage.evaluate(name => { window.captureErrorForTest = name; }, name);
+        await click(localPage, '#btn-cam-self');
+        await localPage.waitForFunction(() => document.querySelector('#toast').textContent.includes('取得できません'));
+        assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject), null);
+    }
+    await localPage.evaluate(() => { window.captureErrorForTest = null; });
     await click(localPage, '#btn-cam-self');
     await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
+    await localPage.evaluate(() => window.mediaObservations.captures.find(track => track.kind === 'video')
+        .dispatchEvent(new Event('ended')));
+    await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+    await click(localPage, '#btn-cam-self');
+    await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
+    assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject.getAudioTracks()[0].enabled), false);
     await localPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
     await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
     await localPage.close();
@@ -224,20 +238,28 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     const [a, b, c] = await Promise.all([client(), client(), client()]);
     const start = url + '/index.html?emulator=1';
     await Promise.all([a.page.goto(start), b.page.goto(start), c.page.goto(start)]);
-    if (process.env.TCG_TEST_TRIAL === '1') {
-        const env = await initializeTestEnvironment({
-            projectId: DEMO_PROJECT,
-            firestore: { host: '127.0.0.1', port: 8089, rules: await trialRules() }
-        });
-        t.after(() => env.cleanup());
-        const allowedUids = await Promise.all([a, b].map(({ page }) => page.evaluate(async () => {
-            const { connectRoom } = await import('/room.js');
-            return (await connectRoom(window.location)).uid;
-        })));
-        await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'remoteTrial', 'window'),
-            { enabled: true, closesAt: Timestamp.fromMillis(Date.now() + 30 * 60_000), allowedUids }));
-        t.diagnostic('Remote trial gate enabled only for the two browser test users');
-    }
+    const trial = process.env.TCG_TEST_TRIAL === '1';
+    const env = await initializeTestEnvironment({
+        projectId: DEMO_PROJECT,
+        firestore: { host: '127.0.0.1', port: 8089,
+            rules: trial ? await trialRules() : await readFile('firestore.rules', 'utf8') }
+    });
+    t.after(() => env.cleanup());
+    const allowedUids = await Promise.all([a, b].map(({ page }) => page.evaluate(async () => {
+        const { connectRoom } = await import('/room.js');
+        return (await connectRoom(window.location)).uid;
+    })));
+    const gateState = trial
+        ? { enabled: true, closesAt: Timestamp.fromMillis(Date.now() + 30 * 60_000), allowedUids }
+        : { enabled: true, allowedUids };
+    const setGate = data => env.withSecurityRulesDisabled(context =>
+        setDoc(doc(context.firestore(), ...(trial ? ['remoteTrial', 'window'] : ['friendAccess', 'current'])), data));
+    await setGate(gateState);
+    await click(c.page, '#btn-friend-uid');
+    await c.page.locator('#friend-uid').waitFor({ state: 'visible' });
+    assert.match(await c.page.locator('#friend-uid').inputValue(), /^[A-Za-z0-9_-]+$/);
+    assert.ok(!allowedUids.includes(await c.page.locator('#friend-uid').inputValue()));
+    t.diagnostic(trial ? 'Trial time gate initialized' : 'Permanent friends gate initialized');
     await a.page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
     // Diagnose the browser front half before starting a room write. Only fixed
     // emulator URLs and aggregate status are reported.
@@ -292,9 +314,12 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
     await b.context.setOffline(true);
     await b.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('操作停止'));
+    const reconnectStart = performance.now();
     await b.context.setOffline(false);
     await ready(b.page);
     await syncedCounters(b.page);
+    const reconnectMs = Math.round(performance.now() - reconnectStart);
+    t.diagnostic('Loopback restoration from network re-enable to ready and current counters: ' + reconnectMs + ' ms');
     await b.page.reload();
     await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
     await syncedCounters(b.page);
@@ -378,6 +403,11 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
     t.diagnostic('A-only, B-only and alternating UI actions passed with reordered maps and delayed listener delivery');
 
+    await b.page.evaluate(() => { window.clockOffsetForTest = 4000; });
+    await b.page.waitForTimeout(1100);
+    const skewed = await Promise.all([readClock(a.page), readClock(b.page)]);
+    t.diagnostic('Injected B wall-clock offset +4 s, count-up shown difference ' + Math.abs(skewed[0] - skewed[1]) + ' s');
+    await b.page.evaluate(() => { window.clockOffsetForTest = 0; });
     await verifyOnlineRegression(t, a, b, ready);
     await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));
 
@@ -404,5 +434,14 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     });
     await click(b.page, '#btn-leave-room');
     await a.page.locator('#room-modal').waitFor({ state: 'visible' });
+    if (!trial) {
+        await click(a.page, '#btn-create-room');
+        await a.page.locator('#room-modal').waitFor({ state: 'hidden' });
+        await ready(a.page);
+        await setGate({ ...gateState, enabled: false });
+        await a.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
+        assert.match(await a.page.locator('#modal-status').innerText(), /終了|拒否/);
+        t.diagnostic('Active page left the match on loss of service access');
+    }
     assert.deepEqual([...a.errors, ...b.errors, ...c.errors], []);
 });

@@ -23,7 +23,7 @@ npm run test:emulator
 npm run test:rtc
 ```
 
-手動確認は `npx firebase emulators:start --project demo-tcg-recovery --only auth,firestore` と `python3 -m http.server 8000 --bind 127.0.0.1` を別端末で起動し、独立した A・B・C のブラウザプロファイルから `http://127.0.0.1:8000/index.html?emulator=1` を開く。ローカルのAuthとFirestoreだけを使用する。隔離時は本番設定へのフォールバックがなく、STUN/TURNを使用しない。自動ブラウザテストはFirebase SDKをローカルから供給する。通常の試験は対戦同期まで実行し、通信可能なPCで環境変数 `TCG_TEST_MEDIA=1` を指定すると、合成メディアによる認証済み双方向接続・ミュート・停止のブラウザ試験も実行する。実機と離れたネットワークでの確認は別途記録する。
+No.012以降の手動確認では[ローカルUID登録手順](ISOLATED_PC_TEST.md)も実施する。手動確認は `npx firebase emulators:start --project demo-tcg-recovery --only auth,firestore` と `python3 -m http.server 8000 --bind 127.0.0.1` を別端末で起動し、独立した A・B・C のブラウザプロファイルから `http://127.0.0.1:8000/index.html?emulator=1` を開く。ローカルのAuthとFirestoreだけを使用する。隔離時は本番設定へのフォールバックがなく、STUN/TURNを使用しない。自動ブラウザテストはFirebase SDKをローカルから供給する。通常の試験は対戦同期まで実行し、通信可能なPCで環境変数 `TCG_TEST_MEDIA=1` を指定すると、合成メディアによる認証済み双方向接続・ミュート・停止のブラウザ試験も実行する。実機と離れたネットワークでの確認は別途記録する。
 
 ## No.004の検証結果
 

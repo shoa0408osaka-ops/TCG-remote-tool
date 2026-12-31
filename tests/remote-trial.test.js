@@ -38,7 +38,7 @@ test('remote staging is closed by default and publishes only the selected client
         await stageTrial(staged, web, { ...expected, stun: mode });
         const read = path => readFile(join(staged, path), 'utf8');
         assert.deepEqual((await readdir(join(staged, 'public'))).sort(),
-            ['clock.js', 'index.html', 'match-state.js', 'media.js', 'online-config.js', 'room.js']);
+            ['app.css', 'clock.js', 'index.html', 'match-state.js', 'media.js', 'online-config.js', 'room.js']);
         assert.deepEqual(JSON.parse(await read('firebase.json')), { firestore: { rules: 'firestore.deny.rules' } });
         assert.match(await read('firestore.deny.rules'), /allow read, write: if false/);
         assert.deepEqual(JSON.parse(await read('firebase.trial.json')), { firestore: { rules: 'firestore.trial.rules' } });
@@ -53,5 +53,20 @@ test('remote staging is closed by default and publishes only the selected client
             mode === 'google' ? [{ urls: 'stun:stun.l.google.com:19302' }] : []);
         await assert.rejects(() => stageTrial(staged, web, expected), { code: 'EEXIST' });
     }
+    await assert.rejects(() => stageTrial(join(root, 'wrong'), web, { ...expected, friends: true }),
+        /did not match/);
+    const temporaryProject = 'tcg-remote-tool-test';
+    const temporarySite = { ...expected, project: temporaryProject, site: temporaryProject,
+        origin: 'https://' + temporaryProject + '.web.app', friends: true };
+    const temporaryWeb = { ...web, projectId: temporaryProject, authDomain: temporaryProject + '.firebaseapp.com' };
+    await assert.rejects(() => stageTrial(join(root, 'wrong-stun'), temporaryWeb,
+        { ...temporarySite, stun: 'google' }), /did not match/);
+    const staging = join(root, 'friends');
+    await stageTrial(staging, temporaryWeb, temporarySite);
+    assert.deepEqual(JSON.parse(await readFile(join(staging, 'firebase.friends.json'), 'utf8')),
+        { firestore: { rules: 'firestore.friends.rules' } });
+    assert.equal(await readFile(join(staging, 'firestore.friends.rules'), 'utf8'),
+        await readFile('firestore.rules', 'utf8'));
+    assert.equal((await readdir(staging)).includes('firebase.trial.json'), false);
     assert.match(await readFile('online-config.js', 'utf8'), /export const approvedOnline = null;/);
 });

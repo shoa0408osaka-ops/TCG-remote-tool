@@ -17,7 +17,7 @@ export async function trialRules() {
         readFile(join(sourceRoot, 'firestore.rules'), 'utf8'),
         readFile(join(sourceRoot, 'rules/remote-trial-gate.rules'), 'utf8')
     ]);
-    const anchor = '    function signedIn() { return request.auth != null; }';
+    const anchor = /    \/\/ BEGIN SERVICE GATE[\s\S]+?    \/\/ END SERVICE GATE/;
     if (base.split(anchor).length !== 2) throw new Error('Base auth rule changed. Review the trial overlay.');
     return '// Remote trial only. Generated from firestore.rules and rules/remote-trial-gate.rules.\n'
         + base.replace(anchor, () => gate.trimEnd());
@@ -25,7 +25,7 @@ export async function trialRules() {
 
 export async function stageTrial(output, web, expected) {
     const { projectId, authDomain, appId, messagingSenderId, apiKey } = web;
-    const { project, site, origin, app, number, stun } = expected;
+    const { project, site, origin, app, number, stun, friends = false } = expected;
     if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)
         || project === productionProject || project.startsWith('demo-')
         || projectId !== project || site !== project || origin !== `https://${site}.web.app`
@@ -33,7 +33,8 @@ export async function stageTrial(output, web, expected) {
         || !/^\d+$/.test(number) || messagingSenderId !== number
         || appId !== app || !/^1:\d+:web:[a-f0-9]+$/.test(app) || !app.startsWith(`1:${number}:web:`)
         || typeof apiKey !== 'string' || !/^AIza[\w-]{35}$/.test(apiKey)
-        || !['none', 'google'].includes(stun)) {
+        || !['none', 'google'].includes(stun)
+        || (friends && (project !== 'tcg-remote-tool-test' || stun !== 'none'))) {
         throw new Error('Trial Console identity, web config or STUN selection did not match.');
     }
 
@@ -41,7 +42,9 @@ export async function stageTrial(output, web, expected) {
     if (!/^export const approvedOnline = null;\s*$/m.test(disabled)) {
         throw new Error('Source online configuration is not disabled.');
     }
-    const rules = await trialRules();
+    const rules = friends ? await readFile(join(sourceRoot, 'firestore.rules'), 'utf8') : await trialRules();
+    const rulesFile = friends ? 'firestore.friends.rules' : 'firestore.trial.rules';
+    const rulesConfig = friends ? 'firebase.friends.json' : 'firebase.trial.json';
     // mkdir without recursive mode prevents reuse of an existing staging directory.
     await mkdir(output);
     const publicDir = join(output, 'public');
@@ -53,19 +56,19 @@ export async function stageTrial(output, web, expected) {
     const json = data => JSON.stringify(data, null, 2) + '\n';
     const file = (name, data) => writeFile(join(output, name), data);
     await Promise.all([
-        ...['index.html', 'room.js', 'clock.js', 'match-state.js', 'media.js'].map(name =>
+        ...['index.html', 'room.js', 'clock.js', 'match-state.js', 'media.js', 'app.css'].map(name =>
             copyFile(join(sourceRoot, name), join(publicDir, name))),
         file('public/online-config.js', 'export const approvedOnline = ' + json(settings).trimEnd() + ';\n'),
         file('firestore.deny.rules', denyAll),
-        file('firestore.trial.rules', rules),
+        file(rulesFile, rules),
         file('firebase.json', json({ firestore: { rules: 'firestore.deny.rules' } })),
-        file('firebase.trial.json', json({ firestore: { rules: 'firestore.trial.rules' } })),
+        file(rulesConfig, json({ firestore: { rules: rulesFile } })),
         file('firebase.hosting.json', json({ hosting: { site, public: 'public' } }))
     ]);
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-    const [output, config, project, site, origin, app, number, stun] = process.argv.slice(2);
+    const [output, config, project, site, origin, app, number, stun, mode] = process.argv.slice(2);
     const web = JSON.parse((await readFile(config, 'utf8')).replace(/^\uFEFF/, ''));
-    await stageTrial(output, web, { project, site, origin, app, number, stun });
+    await stageTrial(output, web, { project, site, origin, app, number, stun, friends: mode === 'friends' });
 }

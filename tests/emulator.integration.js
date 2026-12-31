@@ -31,6 +31,10 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
         return { uid: user.uid, db, store: createRoomStore(db, sdk, user.uid) };
     }
     const [a, b, c] = await Promise.all(['a', 'b', 'c'].map(client));
+    await env.withSecurityRulesDisabled(context => sdk.setDoc(
+        sdk.doc(context.firestore(), 'friendAccess', 'current'),
+        { enabled: true, allowedUids: [a.uid, b.uid, c.uid] }));
+
     const first = await a.store.create(createDefaultState());
     const matchDoc = client => sdk.doc(client.db, 'recoveryRooms', first.id, 'match', 'current');
     const roomDoc = client => sdk.doc(client.db, 'recoveryRooms', first.id);

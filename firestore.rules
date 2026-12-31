@@ -1,7 +1,27 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    function signedIn() { return request.auth != null; }
+    // BEGIN SERVICE GATE
+    function friendsOpen(gate) {
+      return exact(gate, ['enabled', 'allowedUids']) && gate.enabled == true
+        && gate.allowedUids is list && gate.allowedUids.size() <= 16
+        && validFriendList(gate.allowedUids) && uid() in gate.allowedUids;
+    }
+    function validFriendList(entries) {
+      let joined = entries.join(',');
+      return joined.matches('^[A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128}){0,15}$')
+        && joined.split(',') == entries;
+    }
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && friendsOpen(get(/databases/$(db)/documents/friendAccess/current).data);
+    }
+    function mediaParticipantsAllowed(roster) {
+      let allowed = get(/databases/$(db)/documents/friendAccess/current).data.allowedUids;
+      return roster.guest != null && roster.host in allowed && roster.guest in allowed;
+    }
+    // END SERVICE GATE
     function uid() { return request.auth.uid; }
     function validId(value) { return value is string && value.matches('^[0-9a-f]{32}$'); }
     function roomPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id); }
@@ -65,16 +85,22 @@ service cloud.firestore {
           && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4));
     }
     function matchPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id)/match/current; }
+    function seriesComplete(v) {
+      return v.matchFormat != 'BO1'
+        && (v.matchWinsA >= (v.matchFormat == 'BO3' ? 2 : 3)
+          || v.matchWinsB >= (v.matchFormat == 'BO3' ? 2 : 3));
+    }
     function resultTransition(old, next) {
       let sameScore = old.matchWinsA == next.matchWinsA && old.matchWinsB == next.matchWinsB;
-      return (old.result == next.result && sameScore)
-        || (old.result == null && next.result != null && !next.timerRunning
+      return (old.result == next.result && sameScore
+          && (next.matchFormat == old.matchFormat || !seriesComplete(old)))
+        || (old.result == null && next.result != null && !next.timerRunning && !seriesComplete(old)
           && old.matchFormat == next.matchFormat
           && (next.matchFormat == 'BO1' || next.result == 'timeup' ? sameScore
             : next.matchWinsA == old.matchWinsA + (next.result == 'a' ? 1 : 0)
               && next.matchWinsB == old.matchWinsB + (next.result == 'b' ? 1 : 0)))
         || (next.result == null
-          && ((next.lastAction != null && next.lastAction.type == 'match_start' && sameScore)
+          && ((next.lastAction != null && next.lastAction.type == 'match_start' && sameScore && !seriesComplete(old))
             || (next.lastAction == null && next.matchWinsA == 0 && next.matchWinsB == 0)));
     }
     function event(v) {
@@ -204,8 +230,12 @@ service cloud.firestore {
               (v.target == null && v.sdp == null)
               || (validId(v.target) && text(v.sdp, 48000) && v.sdp.size() > 0));
         }
-        allow get: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);
-        allow create, update: if signedIn() && active(get(roomPath(id)).data)
+        function mediaRoomOpen() {
+          let roster = get(roomPath(id)).data;
+          return member(roster) && active(roster) && mediaParticipantsAllowed(roster);
+        }
+        allow get: if mediaRoomOpen();
+        allow create, update: if mediaRoomOpen()
           && owner(get(roomPath(id)).data) && signal(request.resource.data);
       }
     }

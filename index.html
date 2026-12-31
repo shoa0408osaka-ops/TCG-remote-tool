@@ -4,32 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>カードゲームリモート対戦ツール</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./app.css">
     <!-- Google Fonts: Inter & Noto Sans JP -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
-
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
-                    },
-                    colors: {
-                        slate: {
-                            850: '#151e2e',
-                            925: '#0b101b',
-                            950: '#06090f',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         html, body {
@@ -193,6 +172,8 @@
             </div>
             <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
                 <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">1人でテストする（ローカルモード）</button>
+                <button id="btn-friend-uid" type="button" class="text-[11px] text-slate-400 hover:text-white underline cursor-pointer">友人登録用のUIDを表示</button>
+                <input id="friend-uid" aria-label="自分の登録用UID" readonly spellcheck="false" autocomplete="off" class="hidden w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white select-all" />
                 <p id="modal-status" class="text-[11px] text-center text-slate-400 min-h-[16px]"></p>
             </div>
         </div>
@@ -780,6 +761,11 @@
         document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.addEventListener('click', () => { draftMatchFormat = btn.dataset.matchFormat; syncSettingsModalUI(); }));
         document.querySelectorAll('.timer-mode-btn').forEach(btn => btn.addEventListener('click', () => { draftTimerMode = btn.dataset.timerMode; syncSettingsModalUI(); }));
         els.btnApplySettings.addEventListener('click', () => {
+            if (isOnline && draftMatchFormat !== state.matchFormat
+                && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
+                showToast('対戦終了済みです。形式を変更する場合は数値をリセットしてください');
+                return;
+            }
             state.gameTitle = els.gameTitleSelect.value; state.matchFormat = draftMatchFormat; state.timerMode = draftTimerMode;
             state.timeLimitSec = (Math.max(0, Math.min(99, Math.trunc(Number(els.settingTimeMin.value)) || 0)) * 60) + Math.max(0, Math.min(59, Math.trunc(Number(els.settingTimeSec.value)) || 0));
             state.byoyomiSec = Math.max(0, Math.min(120, Math.trunc(Number(els.settingByoyomiSec.value || 30)) || 0));
@@ -846,11 +832,16 @@
                     const acknowledged = await store.update(active.id, before, proposed);
                     if (session === active) committed = applyMatchAcknowledgement(committed, acknowledged);
                 } catch (error) {
-                    if (session === active) {
-                        const message = error.code === 'permission-denied'
-                            ? '操作が拒否されました。参加資格とルーム状態を確認してください'
-                            : error.message.startsWith('同時操作') ? error.message
-                                : '同期できませんでした。接続を確認し、最新状態で再操作してください';
+                    if (session === active && error.code === 'permission-denied') {
+                        try {
+                            await store.confirmAccess(active.id);
+                            if (session === active) showToast('操作が拒否されました。最新状態を確認してください');
+                        } catch {
+                            if (session === active) leaveRoom('対戦へのアクセスを確認できません。送信を停止しました');
+                        }
+                    } else if (session === active) {
+                        const message = error.message.startsWith('同時操作') ? error.message
+                            : '同期できませんでした。接続を確認し、最新状態で再操作してください';
                         showToast(message);
                     }
                 } finally {
@@ -894,6 +885,8 @@
         }
 
         function enterAppUI() {
+            friendUid.value = '';
+            friendUid.classList.add('hidden');
             els.roomModal.classList.add('hidden');
             els.roomIdDisplay.textContent = isOnline ? 'オンライン' : 'LOCAL';
             els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole.toUpperCase()}）`;
@@ -910,7 +903,20 @@
             function stopSession() {
                 if (session === active) leaveRoom('ルームが終了したか、アクセスを確認できません');
             }
+            let checkingAccess = false;
+            const accessTimer = setInterval(async () => {
+                if (session !== active || checkingAccess || !navigator.onLine) return;
+                checkingAccess = true;
+                try {
+                    await store.confirmAccess(active.id, peerPresent ? (active.side === 'a' ? 'b' : 'a') : null);
+                } catch (error) {
+                    if (error.code === 'permission-denied') stopSession();
+                } finally {
+                    checkingAccess = false;
+                }
+            }, 30000);
             subscriptions = [
+                () => clearInterval(accessTimer),
                 store.watchRoom(active.id, snap => {
                     if (session !== active) return;
                     roomReady = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites;
@@ -972,7 +978,7 @@
                 watchSession(session);
             } catch (error) {
                 els.modalStatus.textContent = error.code === 'permission-denied'
-                    ? 'ルームに参加できません。招待・有効期限・定員を確認してください'
+                    ? 'ルームに参加できません。友人登録が必要です。登録済みの場合は招待・有効期限・定員を確認してください'
                     : error.message.startsWith('Firebase') ? '接続できませんでした' : error.message;
             } finally {
                 lobbyBusy = false;
@@ -998,6 +1004,23 @@
             hidePersistentMessage();
             els.modalStatus.textContent = message;
         }
+
+        const friendUid = document.getElementById('friend-uid');
+        document.getElementById('btn-friend-uid').addEventListener('click', async () => {
+            if (lobbyBusy || isOnline) return;
+            lobbyBusy = true;
+            try {
+                store ??= await connectRoom(window.location);
+                friendUid.value = store.uid;
+                friendUid.classList.remove('hidden');
+                friendUid.select();
+                els.modalStatus.textContent = '自分のUIDをコピーし、オーナーにだけ送ってください';
+            } catch {
+                els.modalStatus.textContent = '登録用UIDを取得できません。このサイトの接続先を確認してください';
+            } finally {
+                lobbyBusy = false;
+            }
+        });
 
         els.btnCreateRoom.addEventListener('click', () => enterOnline(() => store.create(createDefaultState())));
         els.btnJoinRoom.addEventListener('click', () => enterOnline(() => store.join(els.joinRoomInput.value)));
@@ -1087,6 +1110,14 @@
                     return;
                 }
                 stream.getAudioTracks().forEach(track => { track.enabled = !isMicMuted; });
+                for (const track of stream.getTracks()) {
+                    track.addEventListener('ended', () => {
+                        if (selfStream !== stream) return;
+                        stopCapture();
+                        void link?.send(null, true);
+                        showToast('機器の接続が切れました。カメラを再取得してください');
+                    }, { once: true });
+                }
                 selfStream = stream;
                 els.videoSelf.srcObject = stream;
                 els.videoSelf.classList.remove('hidden');

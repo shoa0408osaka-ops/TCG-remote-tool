@@ -217,6 +217,15 @@ try {
         $null = Start-Owned $BrowserPath ('--user-data-dir="' + $profile + '" --no-first-run --new-window "' + $url + '"') "browser-$side"
     }
     Write-Host "A and B: $url"
+    Write-Host 'In each local browser window, select the friend UID button and copy the displayed demo UID.'
+    $uidA = Read-Host 'Demo UID A'
+    $uidB = Read-Host 'Demo UID B'
+    Push-Location -LiteralPath $checkout
+    try {
+        "$uidA $uidB" | & $node 'scripts/owner-isolated.mjs' register
+        if ($LASTEXITCODE -ne 0) { throw 'Local friend registration failed.' }
+    } finally { Pop-Location }
+
     Write-Host "Logs: $root"
     $header = @("SHA: $actual", "Browser: $browserVersion", "Timestamp: $([DateTimeOffset]::Now.ToString('o'))")
     $summary = $header + @(1..11 | ForEach-Object { "$($_): NOT RUN" })

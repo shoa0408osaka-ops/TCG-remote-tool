@@ -124,6 +124,10 @@ export function createRoomStore(db, sdk, uid) {
             return { id: roomId, side: 'b', code: '' };
         },
         resume,
+        // A fresh server check also covers a quiet room with no recent listener events.
+        confirmAccess(id, peerSide) {
+            return runTransaction(db, tx => tx.get(peerSide ? signal(id, peerSide) : room(id)), { maxAttempts: 1 });
+        },
         async close(id) {
             await runTransaction(db, async tx => {
                 tx.update(room(id), { closed: true });

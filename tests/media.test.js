@@ -38,13 +38,14 @@ test('media waits for the registered slot and never restores tracks after the pe
     });
 
     const sent = [];
-    let receive;
+    let receive, accessDenied;
     let captureStops = 0;
     const store = {
         async publish(id, side, signal) { sent.push({ id, side, signal }); },
-        watchSignal(id, side, handler) {
+        watchSignal(id, side, handler, onError) {
             assert.equal(side, 'b');
             receive = handler;
+            accessDenied = onError;
             return () => { receive = null; };
         }
     };
@@ -83,4 +84,12 @@ test('media waits for the registered slot and never restores tracks after the pe
     assert.equal(peers[0].connectionState, 'closed');
     assert.equal(await link.send(stream, false), false);
     assert.deepEqual(peers[1].tracks.map(track => track.sender.track), [null, null]);
+    receive(snapshot({ session: 'b'.repeat(32), target: session, sdp: 'test-answer' }));
+    await setImmediate();
+    assert.equal(await link.send(stream, false), true);
+    accessDenied({ code: 'permission-denied' });
+    assert.equal(peers[1].connectionState, 'closed');
+    assert.equal(captureStops, 2);
+    assert.equal(await link.send(stream, false), false);
+
 });
