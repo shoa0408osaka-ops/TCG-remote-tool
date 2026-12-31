@@ -63,11 +63,11 @@ export function applyMatchAcknowledgement(current, acknowledged) {
 export function createRoomStore(db, sdk, uid, allocateCode = randomRoomCode) {
     const { doc, collection, getDocFromServer, getDocsFromServer, runTransaction, writeBatch, serverTimestamp,
         Timestamp, onSnapshot, onSnapshotsInSync } = sdk;
-    const room = id => doc(db, 'recoveryRooms', id);
-    const invitation = secret => doc(db, 'recoveryInvites', secret);
-    const match = id => doc(db, 'recoveryRooms', id, 'match', 'current');
-    const signal = (id, side) => doc(db, 'recoveryRooms', id, 'media', side);
-    const tool = (id, title) => doc(db, 'recoveryRooms', id, 'tools', title);
+    const room = id => doc(db, 'expansionRooms', id);
+    const invitation = secret => doc(db, 'expansionInvites', secret);
+    const match = id => doc(db, 'expansionRooms', id, 'match', 'current');
+    const signal = (id, side) => doc(db, 'expansionRooms', id, 'media', side);
+    const tool = (id, title) => doc(db, 'expansionRooms', id, 'tools', title);
     const titles = Object.keys(createInitialTools());
 
     function combineMatch(snapshot, toolDocuments) {
@@ -109,7 +109,7 @@ export function createRoomStore(db, sdk, uid, allocateCode = randomRoomCode) {
 
     async function readMatch(id) {
         const snap = await getDocFromServer(match(id));
-        const tools = await getDocsFromServer(collection(db, 'recoveryRooms', id, 'tools'));
+        const tools = await getDocsFromServer(collection(db, 'expansionRooms', id, 'tools'));
         return combineMatch(snap, tools.docs);
     }
 
@@ -229,7 +229,7 @@ export function createRoomStore(db, sdk, uid, allocateCode = randomRoomCode) {
                 if (pending(snap)) return;
                 metadata = !snap.metadata.fromCache && snap.exists() ? snap : null;
             }, error);
-            const stopTools = onSnapshot(collection(db, 'recoveryRooms', id, 'tools'),
+            const stopTools = onSnapshot(collection(db, 'expansionRooms', id, 'tools'),
                 { includeMetadataChanges: true }, snap => {
                     if (pending(snap)) return;
                 counters = !snap.metadata.fromCache ? snap : null;

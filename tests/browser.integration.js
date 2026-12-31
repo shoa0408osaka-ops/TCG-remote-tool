@@ -300,7 +300,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         let firestoreHttp;
         try {
             const response = await fetch(
-                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/recoveryRooms',
+                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/expansionRooms',
                 { signal: AbortSignal.timeout(4000) });
             firestoreHttp = response.status;
         } catch (error) {

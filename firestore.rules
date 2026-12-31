@@ -24,8 +24,8 @@ service cloud.firestore {
     // END SERVICE GATE
     function uid() { return request.auth.uid; }
     function validId(value) { return value is string && value.matches('^[0-9a-f]{32}$'); }
-    function roomPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id); }
-    function invitePath(id) { return /databases/$(db)/documents/recoveryInvites/$(id); }
+    function roomPath(id) { return /databases/$(db)/documents/expansionRooms/$(id); }
+    function invitePath(id) { return /databases/$(db)/documents/expansionInvites/$(id); }
     function active(room) { return !room.closed && room.expiresAt > request.time; }
     function member(room) { return signedIn() && (room.host == uid() || room.guest == uid()); }
     function fresh(invite) { return request.time < invite.createdAt + duration.value(30, 'm'); }
@@ -197,11 +197,11 @@ service cloud.firestore {
         || (after.gameTitle == 'holoca' && holoWin(id, after.result));
     }
     function xrossWin(id, winner) {
-      let board = getAfter(/databases/$(db)/documents/recoveryRooms/$(id)/tools/xross).data.values;
+      let board = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/xross).data.values;
       return board.started && rowDown(winner == 'a' ? board.leadersB : board.leadersA);
     }
     function holoWin(id, winner) {
-      let board = getAfter(/databases/$(db)/documents/recoveryRooms/$(id)/tools/holoca).data.values;
+      let board = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/holoca).data.values;
       return (winner == 'a' ? board.lifeB : board.lifeA) == 0;
     }
     function toolValues(title, v) {
@@ -215,7 +215,7 @@ service cloud.firestore {
           && counters5(v.countersB) && integer(v.phaseIndex,0,6))
         || (title == 'nijisanji' && niji(v));
     }
-    function matchPath(id) { return /databases/$(db)/documents/recoveryRooms/$(id)/match/current; }
+    function matchPath(id) { return /databases/$(db)/documents/expansionRooms/$(id)/match/current; }
     function seriesComplete(v) {
       return v.matchFormat != 'BO1'
         && (v.matchWinsA >= (v.matchFormat == 'BO3' ? 2 : 3)
@@ -297,7 +297,7 @@ service cloud.firestore {
         && next.diff(old).affectedKeys().hasOnly(['guest']) && before.room == id
         && before.guest == null && fresh(before) && after.room == id && after.guest == uid();
     }
-    match /recoveryRooms/{id} {
+    match /expansionRooms/{id} {
       allow get: if member(resource.data) && active(resource.data);
       allow create: if signedIn() && validId(id)
         && exact(request.resource.data, ['host','guest','invite','expiresAt','closed'])
@@ -331,7 +331,7 @@ service cloud.firestore {
         && (next.gameTitle != 'xross' || !latestAction(old, next, 'match_start') || xrossStarted(id, next));
     }
     function xrossStarted(id, state) {
-      return getAfter(/databases/$(db)/documents/recoveryRooms/$(id)/tools/xross).data.values.roundId == state.lastAction.id;
+      return getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/xross).data.values.roundId == state.lastAction.id;
     }
     function clockCheckpoint(value) {
         return value >= request.time.toMillis() - 60000 && value <= request.time.toMillis() + 60000;
@@ -384,7 +384,7 @@ service cloud.firestore {
           && owner(get(roomPath(id)).data) && signal(request.resource.data);
       }
     }
-    match /recoveryInvites/{code} {
+    match /expansionInvites/{code} {
       function newAllocation(next) {
         return exact(next, ['room','createdAt','guest']) && validId(next.room)
           && next.createdAt == request.time && next.guest == null

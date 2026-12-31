@@ -23,3 +23,10 @@
 テスト報告には対象SHA、環境、実行数、PASS/FAIL/SKIP、証跡、未実行項目を記載する。安全性に関する試験は公式Firebase Local Emulator Suite等で実施する。
 
 暫定環境の日常利用はオーナーの明示承認を得て[No.017で開始](operations/REMOTE_DAILY_USE.md#no017の日常利用開始)した。本番の正式復旧とT13の判定は別工程とする。
+
+## v0.3 の追加検証
+
+- `npm test` は追加の状態計算と公開資産の生成条件を確認する。
+- `npm run test:expansion-ui` は隔離Chromium上で9タイトルのデッキ名、演出、ラブカ、にじさんじ、ホロカ、クロスタの画面操作を確認する。撮影対象は合成データ。
+- `npm run test:friends` は追加の権限・状態遷移を、`test:rules`、`test:emulator`、`test:trial` は既存の認証・同期・対戦回帰を確認する。
+- 実機のメディア通信、回線、端末時計、稼働環境の実使用量は隔離検証の合格範囲から分けて管理する。[v0.3 の反映・確認計画](operations/V03_EXPANSION.md)

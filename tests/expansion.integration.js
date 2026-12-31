@@ -4,29 +4,60 @@ import test from 'node:test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import * as sdk from 'firebase/firestore';
 import { createRoomStore, DEMO_PROJECT, randomId } from '../room.js';
-import { changeLeader, createDefaultState, maxPP, nextXrossGame } from '../match-state.js';
+import { changeLeader, createDefaultState, createInitialTools, maxPP, nextXrossGame } from '../match-state.js';
 import { registerResult } from '../clock.js';
 
 test('nine-title candidate: isolated settings, persistent arrangement and Xross BO5', async t => {
-    assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
+    const emulator = process.env.FIRESTORE_EMULATOR_HOST ?? '';
+    assert.match(emulator, /^127\.0\.0\.1:\d+$/);
+    const port = Number(emulator.split(':')[1]);
     const env = await initializeTestEnvironment({ projectId: DEMO_PROJECT,
-        firestore: { host: '127.0.0.1', port: 8089, rules: await readFile('firestore.rules', 'utf8') } });
+        firestore: { host: '127.0.0.1', port, rules: await readFile('firestore.rules', 'utf8') } });
     t.after(() => env.cleanup());
     await env.clearFirestore();
+    let measurement;
+    const observedSdk = { ...sdk, runTransaction(db, callback, options) {
+        return sdk.runTransaction(db, tx => callback({
+            get(ref) { if (measurement) measurement.reads++; return tx.get(ref); },
+            set(...args) { if (measurement) measurement.writes++; return tx.set(...args); },
+            update(...args) { if (measurement) measurement.writes++; return tx.update(...args); }
+        }), options);
+    } };
     const clients = ['fixtureA', 'fixtureB'].map(uid => createRoomStore(env.authenticatedContext(uid, {
         firebase: { sign_in_provider: 'anonymous' }
-    }).firestore(), sdk, uid));
+    }).firestore(), observedSdk, uid));
     const [a, b] = clients;
     await env.withSecurityRulesDisabled(ctx => sdk.setDoc(sdk.doc(ctx.firestore(), 'friendAccess', 'current'),
         { enabled: true, allowedUids: [a.uid, b.uid] }));
+    const oldRoom = 'recoveryRooms/abcd';
+    const oldInvite = 'recoveryInvites/1234';
+    await env.withSecurityRulesDisabled(async ctx => {
+        await sdk.setDoc(sdk.doc(ctx.firestore(), oldRoom), { host: a.uid });
+        await sdk.setDoc(sdk.doc(ctx.firestore(), oldInvite), { room: 'abcd' });
+    });
+    const currentMember = env.authenticatedContext(a.uid, {
+        firebase: { sign_in_provider: 'anonymous' }
+    }).firestore();
+    for (const path of [oldRoom, oldInvite]) {
+        await assert.rejects(sdk.getDocFromServer(sdk.doc(currentMember, path)), { code: 'permission-denied' });
+    }
+    await assert.rejects(sdk.setDoc(sdk.doc(currentMember, 'recoveryRooms/new-fixture'), { host: a.uid }),
+        { code: 'permission-denied' });
+
     const room = await a.create(createDefaultState());
     await b.join(room.code);
 
-    const write = async (actor, action) => {
+    const write = async (actor, action, label) => {
         const basis = await actor.readMatch(room.id);
         const state = structuredClone(basis.state);
         action(state);
-        return actor.update(room.id, basis, state);
+        if (!label) return actor.update(room.id, basis, state);
+        measurement = { reads: 0, writes: 0 };
+        try {
+            const result = await actor.update(room.id, basis, state);
+            t.diagnostic(`${label}: SDK transaction reads=${measurement.reads}, writes=${measurement.writes}`);
+            return result;
+        } finally { measurement = undefined; }
     };
     const reject = job => assert.rejects(job, { code: 'permission-denied' });
     const event = type => ({ id: randomId(), type });
@@ -42,6 +73,8 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
         state.lastAction = event('match_reset');
     };
 
+    await write(a, state => { state.deckA = '合成デッキ'; }, 'Deck name');
+    await write(a, state => { state.effects = 'deluxe'; }, 'Effect mode');
     await write(a, state => {
         state.gameTitle = 'nijisanji';
         state.lastAction = event('niji_mode');
@@ -60,7 +93,7 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
         state.tools.loveca.requiredA[6] = 2;
         state.tools.loveca.phaseIndex = 5;
     });
-    await write(b, state => { state.tools.loveca.requiredB[0] = 1; });
+    await write(b, state => { state.tools.loveca.requiredB[0] = 1; }, 'Loveca requirement');
     assert.equal((await a.readMatch(room.id)).state.tools.loveca.requiredA[6], 2);
 
     await write(a, state => { state.gameTitle = 'holoca'; state.tools.holoca.initialA = 1; });
@@ -102,7 +135,7 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
         row[index] = changeLeader(row[index], action);
     };
     for (let game = 1; game <= 5; game++) {
-        await write(a, beginXross);
+        await write(a, beginXross, game === 1 ? 'Xross game start' : undefined);
         const current = (await b.readMatch(room.id)).state.tools.xross;
         assert.equal(current.game, game);
         assert.equal(current.ppA, maxPP(game));
@@ -112,6 +145,12 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
                 assert.equal(card.awakened, index < game - 1);
                 assert.equal(card.life, card.awakened ? 30 : 20);
             }
+        }
+        if (game === 3) {
+            const joinedAgain = await b.resume(room.id);
+            const reconnected = (await b.readMatch(joinedAgain.id)).state.tools.xross;
+            assert.deepEqual(reconnected, current);
+            assert.deepEqual((await a.readMatch(room.id)).state.tools.xross.leadersB, current.leadersB);
         }
         if (game === 1) {
             await reject(() => write(b, beginXross));
@@ -125,7 +164,7 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
         if (game <= 4) {
             for (const [side, actor] of [['A', a], ['B', b]]) {
                 await write(actor, operate(side, game - 1, -10));
-                await write(actor, operate(side, game - 1, 'awaken'));
+                await write(actor, operate(side, game - 1, 'awaken'), game === 1 && side === 'A' ? 'Xross awaken' : undefined);
                 assert.equal((await b.readMatch(room.id)).state.tools.xross['leaders' + side][game - 1].life, 20);
             }
         }
@@ -154,4 +193,31 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     assert.equal(fresh.state.tools.xross.ppB, 3);
     assert.ok([...fresh.state.tools.xross.leadersA, ...fresh.state.tools.xross.leadersB]
         .every(card => !card.awakened && card.life === 20 && card.name));
+
+    const edits = {
+        yugioh: tool => { tool.lpA = 7300; },
+        dm: tool => { tool.shieldA = 2; },
+        pokeca: tool => { tool.sideA = 4; },
+        digimon: tool => { tool.secA = 4; },
+        mtg: tool => { tool.lifeA = 18; }
+    };
+    for (const [title, apply] of Object.entries(edits)) {
+        await write(a, state => { apply(state.tools[title]); });
+    }
+    await write(b, beginXross);
+    await write(a, operate('A', 0, 'awaken'));
+    const fullReset = await write(a, state => {
+        scoreReset(state);
+        const previous = state.tools;
+        const fresh = createInitialTools();
+        const { mode, colorsA, colorsB } = previous.nijisanji;
+        const { initialA, initialB } = previous.holoca;
+        fresh.xross = { ...nextXrossGame(previous.xross, 1, false), started: false };
+        Object.assign(fresh.holoca, { initialA, initialB, lifeA: initialA, lifeB: initialB });
+        Object.assign(fresh.nijisanji, { mode, colorsA, colorsB });
+        state.tools = fresh;
+    }, 'All nine tools reset');
+    assert.equal(fullReset.state.tools.xross.leadersA[0].awakened, false);
+    assert.equal(fullReset.state.tools.yugioh.lpA, 8000);
+    assert.deepEqual(fullReset.state.tools.nijisanji.colorsA, [6, 5, 4, 3, 2, 1, 0]);
 });

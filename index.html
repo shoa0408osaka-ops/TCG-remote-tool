@@ -559,7 +559,7 @@
             yugioh: ['ドローフェイズ', 'スタンバイフェイズ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
             loveca: [
                 '先攻 メインフェイズ', '後攻 メインフェイズ', 'セットフェイズ',
-                '先攻 パフォーマンス', '後攻 パフォーマンス', '判定フェイズ'
+                '先攻 パフォーマンスフェイズ', '後攻 パフォーマンスフェイズ', '判定フェイズ'
             ],
             mtg: ['アンタップ・ステップ', 'アップキープ・ステップ', 'ドロー・ステップ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
             nijisanji: ['スタートフェイズ', 'メインフェイズ', 'アクションフェイズ', 'セットフェイズ', 'エンドフェイズ']
@@ -592,7 +592,7 @@
         const mediaStatus = document.getElementById('media-status');
         let store, session, roomReady = false, matchReady = false, lobbyBusy = false;
         let committed, saving = false, scheduled = false, subscriptions = [], expiryTimer;
-        const resumeKey = 'tcg-recovery-room';
+        const resumeKey = 'tcg-expansion-room';
 
         const els = {
             roomModal: document.getElementById('room-modal'), modalStatus: document.getElementById('modal-status'),
@@ -653,11 +653,15 @@
         }
         window.setMyColor = (key) => { if (!PLAYER_COLORS[key]) return; if (myRole === 'a') state.colorA = key; else state.colorB = key; pushState(); };
 
+        function waitingForGame() {
+            return ['holoca', 'xross'].includes(state.gameTitle) && !state.tools[state.gameTitle].started;
+        }
+
         function startTimerLoop() {
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
                 renderTimerUI();
-                if (isOnline && !canEdit()) return;
+                if (waitingForGame() || isOnline && !canEdit()) return;
                 const expired = timeoutResult(state);
                 if (expired) triggerTimeUp(expired === 'timeup' ? null : expired);
             }, 200);
@@ -669,12 +673,13 @@
         }
 
         function renderTimerUI() {
-            const clock = clockValues(state);
-            els.dualTimerBox.setAttribute('aria-pressed', String(!state.timerRunning));
+            const running = state.timerRunning && !waitingForGame();
+            const clock = clockValues(running ? state : { ...state, timerRunning: false });
+            els.dualTimerBox.setAttribute('aria-pressed', String(!running));
             if (state.timerMode === 'countup' || state.timerMode === 'countdown') {
                 els.matchTimerBtn.classList.remove('hidden'); els.dualTimerBox.classList.add('hidden');
                 els.matchTimerText.textContent = formatMMSS(clock.timerSharedSec);
-                els.matchTimerDot.className = `w-3 h-3 rounded-full ${state.timerRunning ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+                els.matchTimerDot.className = `w-3 h-3 rounded-full ${running ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
             } else {
                 els.matchTimerBtn.classList.add('hidden'); els.dualTimerBox.classList.remove('hidden');
                 els.timerALabel.style.color = getColorCfg('a').text; els.timerBLabel.style.color = getColorCfg('b').text;
@@ -684,7 +689,7 @@
             }
         }
         function toggleClock() {
-            if (state.result !== null) return;
+            if (state.result !== null || waitingForGame()) return;
             checkpointClock();
             state.timerRunning = !state.timerRunning;
             pushState();
@@ -1678,7 +1683,7 @@
         };
         window.modHolocaLife = (side, delta) => {
             const board = state.tools.holoca;
-            if (!canEdit() || state.gameTitle !== 'holoca' || state.result !== null || ![-1, 1].includes(delta)) return;
+            if (!canEdit() || state.gameTitle !== 'holoca' || !board.started || state.result !== null || ![-1, 1].includes(delta)) return;
             const key = side === 'a' ? 'lifeA' : 'lifeB';
             board[key] = Math.min(1000000, Math.max(0, board[key] + delta));
             if (board[key] === 0) triggerVictory(side === 'a' ? 'b' : 'a');

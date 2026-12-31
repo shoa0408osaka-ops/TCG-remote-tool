@@ -63,7 +63,8 @@ export async function stageTrial(output, web, expected) {
         file(rulesFile, rules),
         file('firebase.json', json({ firestore: { rules: 'firestore.deny.rules' } })),
         file(rulesConfig, json({ firestore: { rules: rulesFile } })),
-        file('firebase.hosting.json', json({ hosting: { site, public: 'public' } }))
+        file('firebase.hosting.json', json({ hosting: { site, public: 'public',
+            headers: [{ source: '**', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }] } }))
     ]);
 }
 

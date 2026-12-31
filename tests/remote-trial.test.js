@@ -42,7 +42,10 @@ test('remote staging is closed by default and publishes only the selected client
         assert.deepEqual(JSON.parse(await read('firebase.json')), { firestore: { rules: 'firestore.deny.rules' } });
         assert.match(await read('firestore.deny.rules'), /allow read, write: if false/);
         assert.deepEqual(JSON.parse(await read('firebase.trial.json')), { firestore: { rules: 'firestore.trial.rules' } });
-        assert.deepEqual(JSON.parse(await read('firebase.hosting.json')), { hosting: { site, public: 'public' } });
+        assert.deepEqual(JSON.parse(await read('firebase.hosting.json')), {
+            hosting: { site, public: 'public', headers: [{ source: '**',
+                headers: [{ key: 'Cache-Control', value: 'no-cache' }] }] }
+        });
         const stagedJs = await read('public/online-config.js');
         const { approvedOnline } = await import('data:text/javascript;base64,' + Buffer.from(stagedJs).toString('base64'));
         assert.equal(approvedOnline.origin, origin);
