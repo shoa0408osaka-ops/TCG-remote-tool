@@ -152,7 +152,7 @@
 
     <!-- 起動時：ルーム入室モーダル -->
     <div id="room-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 flex flex-col gap-5">
+        <div class="w-full max-w-md max-h-[94vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 flex flex-col gap-5">
             <div class="text-center">
                 <span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[10px] font-bold tracking-widest uppercase mb-2">Online TCG Remote Tool</span>
                 <h1 class="text-xl font-black text-white tracking-wide">カードゲームリモート対戦ツール</h1>
@@ -204,6 +204,8 @@
                     <option value="loveca">ラブカ</option>
                     <option value="mtg">MTG</option>
                     <option value="nijisanji">にじさんじ</option>
+                    <option value="holoca">ホロカ</option>
+                    <option value="xross">クロスタ</option>
                 </select>
             </div>
 
@@ -251,6 +253,11 @@
                     <option value="1">MODE1 選択</option><option value="2">MODE2 シークレット</option>
                 </select>
             </label>
+            <fieldset id="holoca-life-settings" class="hidden text-xs text-slate-200">
+                <legend>ホロカの初期ライフ</legend>
+                <label>A <input id="holoca-initial-a" type="number" min="1" max="1000000" required class="w-20 rounded bg-slate-950 px-2 py-1"></label>
+                <label>B <input id="holoca-initial-b" type="number" min="1" max="1000000" required class="w-20 rounded bg-slate-950 px-2 py-1"></label>
+            </fieldset>
             <button id="btn-apply-settings" type="button" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs tracking-wider cursor-pointer transition">設定を反映して閉じる</button>
         </div>
     </div>
@@ -295,6 +302,12 @@
                 <div id="sub-tool-bar" class="pointer-events-auto w-full grid grid-cols-2 gap-2"></div>
                 <div id="dm-mana-row" class="hidden pointer-events-auto w-full grid grid-cols-2 gap-2"></div>
             </div>
+
+            <div id="deck-caption" class="hidden grid grid-cols-2 gap-3 px-3 py-1 bg-slate-950/85 text-xs font-bold">
+                <span id="deck-caption-a" class="truncate"></span>
+                <span id="deck-caption-b" class="truncate text-right"></span>
+            </div>
+            <div id="xross-board" class="hidden pointer-events-auto grid grid-cols-2 gap-2 px-2 pt-1"></div>
 
             <div id="phase-strip-row" class="hidden w-full px-2 mt-1 pointer-events-auto">
                 <div class="w-full flex items-center justify-center gap-2 flex-wrap px-2 py-1 rounded-xl bg-slate-950/85 border border-white/15 backdrop-blur-md">
@@ -500,11 +513,21 @@
         </div>
     </aside>
 
+    <dialog id="leader-settings" class="max-w-[94vw] rounded-xl border border-slate-600 bg-slate-900 p-4 text-slate-100 backdrop:bg-slate-950/70">
+        <form id="leader-form">
+            <h2 class="mb-2 font-bold">クロスタ リーダー設定</h2>
+            <div id="leader-fields" class="space-y-2"></div>
+            <div class="mt-3 flex justify-end gap-2">
+                <button type="button" id="leader-cancel" class="rounded bg-slate-700 px-3 py-1">閉じる</button>
+                <button type="submit" class="rounded bg-sky-600 px-3 py-1">保存</button>
+            </div>
+        </form>
+    </dialog>
     <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-lg bg-slate-800/95 border border-slate-600 text-[11px] font-semibold text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
     <script type="module">
         import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
-        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn } from './match-state.js';
+        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, maxPP, nextXrossGame, changeLeader } from './match-state.js';
         import { createMediaLink } from './media.js';
         import { clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
 
@@ -519,7 +542,8 @@
 
         const TITLE_LABELS = {
             yugioh: '遊戯王', dm: 'デュエマ', pokeca: 'ポケカ',
-            digimon: 'デジカ', loveca: 'ラブカ', mtg: 'MTG', nijisanji: 'にじさんじ'
+            digimon: 'デジカ', loveca: 'ラブカ', mtg: 'MTG', nijisanji: 'にじさんじ',
+            holoca: 'ホロカ', xross: 'クロスタ'
         };
         const TIMER_MODE_LABELS = {
             countup: 'カウントアップ', countdown: 'カウントダウン',
@@ -550,9 +574,9 @@
             nijisanji: { title: 'にじさんじ メモ', body: '初期手札 先攻5枚 / 後攻7枚\n1ターン目のドローはお互いになし\nマリガンあり（すべて戻してシャッフルし引き直し）' }
         };
         const HEART_COLORS = [
-            { id: 'pink', label: 'ピンク', hex: '#ec4899' }, { id: 'green', label: '緑', hex: '#22c55e' },
-            { id: 'cyan', label: '水色', hex: '#06b6d4' },   { id: 'red', label: '赤', hex: '#ef4444' },
-            { id: 'yellow', label: '黄', hex: '#eab308' },   { id: 'purple', label: '紫', hex: '#a855f7' },
+            { label: 'ピンク', hex: '#ec4899' }, { label: '赤', hex: '#ef4444' },
+            { label: '黄色', hex: '#eab308' }, { label: '緑', hex: '#22c55e' },
+            { label: '水色', hex: '#06b6d4' }, { label: '紫', hex: '#a855f7' }
         ];
 
         let state = createDefaultState();
@@ -742,7 +766,7 @@
             const wins = winnerSide === 'a' ? state.matchWinsA : state.matchWinsB;
             const message = state.matchFormat === 'BO1' || wins >= targetWins(state.matchFormat)
                 ? `${winner}の勝利` : `${state.nameA} ${state.matchWinsA}-${state.matchWinsB} ${state.nameB}`;
-            state.lastAction = { id: randomId(), type: 'victory', winner: winnerSide,
+            state.lastAction = { id: randomId(), type: timedOut ? 'clock_win' : 'victory', winner: winnerSide,
                 msg: timedOut ? 'タイムアップ！ ' + message : message };
             pushState();
         }
@@ -840,7 +864,7 @@
             else if (act.type === 'banner') showBannerOverlay(act.msg, act.mode || 'phase', true);
             else if (act.type === 'turn_count' || act.type === 'match_start') showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
             else if (act.type === 'shield_break' && state.gameTitle === 'dm' && state.effects === 'deluxe') showShatter();
-            else if (act.type === 'victory') {
+            else if (act.type === 'victory' || act.type === 'clock_win') {
                 const reveal = () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
                 if (state.gameTitle !== 'dm' || state.effects !== 'deluxe') { reveal(); return; }
                 clearDeluxe();
@@ -854,8 +878,16 @@
 
         // 設定モーダル
         const nijiMode = document.getElementById('niji-mode');
-        els.gameTitleSelect.addEventListener('change', syncSettingsModalUI);
+        const holoInputs = ['a', 'b'].map(side => document.getElementById('holoca-initial-' + side));
+        let lastDraftTitle;
+        els.gameTitleSelect.addEventListener('change', () => {
+            const title = els.gameTitleSelect.value;
+            if (title === 'xross' && lastDraftTitle !== title) draftMatchFormat = 'BO3';
+            lastDraftTitle = title;
+            syncSettingsModalUI();
+        });
         function syncSettingsModalUI() {
+            document.getElementById('holoca-life-settings').classList.toggle('hidden', els.gameTitleSelect.value !== 'holoca');
             document.getElementById('niji-mode-setting').classList.toggle('hidden', els.gameTitleSelect.value !== 'nijisanji');
             document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.className = `match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition ${btn.dataset.matchFormat === draftMatchFormat ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`);
             document.querySelectorAll('.timer-mode-btn').forEach(btn => btn.className = `timer-mode-btn py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition ${btn.dataset.timerMode === draftTimerMode ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`);
@@ -865,6 +897,12 @@
         els.btnOpenSettings.addEventListener('click', () => {
             draftMatchFormat = state.matchFormat; draftTimerMode = state.timerMode;
             els.gameTitleSelect.value = state.gameTitle;
+            lastDraftTitle = state.gameTitle;
+            const holo = state.tools.holoca;
+            [holo.initialA, holo.initialB].forEach((life, index) => {
+                holoInputs[index].value = life;
+                holoInputs[index].disabled = holo.started && state.result === null && state.gameTitle === 'holoca';
+            });
             document.getElementById('effect-mode').value = state.effects;
             nijiMode.value = state.tools.nijisanji.mode;
             els.settingTimeMin.value = Math.floor(state.timeLimitSec / 60); els.settingTimeSec.value = state.timeLimitSec % 60; els.settingByoyomiSec.value = state.byoyomiSec;
@@ -881,9 +919,18 @@
             }
             const timeLimit = (Math.max(0, Math.min(99, Math.trunc(Number(els.settingTimeMin.value)) || 0)) * 60)
                 + Math.max(0, Math.min(59, Math.trunc(Number(els.settingTimeSec.value)) || 0));
-            const byoyomi = Math.max(0, Math.min(120, Math.trunc(Number(els.settingByoyomiSec.value || 30)) || 0));
+            const byoyomi = Math.max(0, Math.min(120, Math.trunc(Number(els.settingByoyomiSec.value === '' ? 30 : els.settingByoyomiSec.value)) || 0));
             const timerChanged = draftTimerMode !== state.timerMode || timeLimit !== state.timeLimitSec || byoyomi !== state.byoyomiSec;
             const title = els.gameTitleSelect.value;
+            if (title === 'holoca' && !holoInputs[0].disabled) {
+                if (holoInputs.some(input => !input.reportValidity() || !/^\d+$/.test(input.value))) {
+                    showToast('初期ライフは1以上の整数で設定してください');
+                    return;
+                }
+                const [initialA, initialB] = holoInputs.map(input => Number(input.value));
+                Object.assign(state.tools.holoca, { initialA, initialB });
+                if (!state.tools.holoca.started) Object.assign(state.tools.holoca, { lifeA: initialA, lifeB: initialB });
+            }
             const niji = state.tools.nijisanji;
             if (title === 'nijisanji' && Number(nijiMode.value) !== niji.mode) {
                 if ([...niji.litA, ...niji.litB].some(Boolean) && !window.confirm('点灯状態を初期化してモードを変更しますか？')) return;
@@ -1209,6 +1256,7 @@
             els.roomModal.classList.remove('hidden');
             showEndedHistory();
             els.settingsModal.classList.add('hidden');
+            leaderDialog.close();
             hidePersistentMessage();
             clearDeluxe();
             els.modalStatus.textContent = message;
@@ -1457,7 +1505,13 @@
             document.documentElement.style.setProperty('--p-a-glow', cfgA.glow); document.documentElement.style.setProperty('--p-a-glow-soft', cfgA.soft);
             document.documentElement.style.setProperty('--p-b-glow', cfgB.glow); document.documentElement.style.setProperty('--p-b-glow-soft', cfgB.soft);
             els.bandA.style.background = cfgA.bandBg; els.bandB.style.background = cfgB.bandBg;
-            els.badgeNameA.textContent = playerDisplay('a'); els.badgeNameA.style.color = cfgA.text; els.badgeNameB.textContent = playerDisplay('b'); els.badgeNameB.style.color = cfgB.text;
+            const captions = [document.getElementById('deck-caption-a'), document.getElementById('deck-caption-b')];
+            document.getElementById('deck-caption').classList.toggle('hidden', !state.deckA && !state.deckB);
+            captions.forEach((caption, index) => {
+                caption.textContent = playerDisplay(index === 0 ? 'a' : 'b');
+                caption.title = caption.textContent;
+            });
+            els.badgeNameA.textContent = state.nameA; els.badgeNameA.style.color = cfgA.text; els.badgeNameB.textContent = state.nameB; els.badgeNameB.style.color = cfgB.text;
             els.badgeTurnsA.textContent = `(T${state.turnCountA})`; els.badgeTurnsB.textContent = `(T${state.turnCountB})`;
             els.selfCamName.textContent = myRole === 'a' ? state.nameA : state.nameB;
             const myCfg = myRole === 'a' ? cfgA : cfgB; els.selfCamBox.style.borderColor = myCfg.border; els.selfRoleDot.style.backgroundColor = myCfg.border;
@@ -1525,9 +1579,116 @@
             prevShieldA = shieldA; prevShieldB = shieldB;
         }
 
+        const xrossBoard = document.getElementById('xross-board');
+        const leaderDialog = document.getElementById('leader-settings');
+        const leaderFields = document.getElementById('leader-fields');
+        const leaderLabels = ['A', 'B', 'C', 'D'];
+        const leaderPalette = { blue: '#38bdf8', red: '#fb7185', yellow: '#facc15', green: '#4ade80' };
+        const leaderColorLabels = { blue: '青', red: '赤', yellow: '黄', green: '緑' };
+        const boardKey = side => side === 'a' ? 'leadersA' : 'leadersB';
+        const ppKey = side => side === 'a' ? 'ppA' : 'ppB';
+
+        let editedSide;
+        window.openLeaders = side => {
+            const board = state.tools.xross;
+            if (!canEdit() || (isOnline && side !== myRole) || board.started) return;
+            editedSide = side;
+            leaderFields.innerHTML = board[boardKey(side)].map((leader, index) => {
+                const colors = leaderColors.map(color => `<option value="${color}" ${color === leader.color ? 'selected' : ''}>${leaderColorLabels[color]}</option>`).join('');
+                return `<fieldset class="flex flex-wrap items-center gap-2 rounded border border-slate-700 p-2 text-xs">
+                    <legend>リーダー ${leaderLabels[index]}</legend>
+                    <label>名前 <input name="name" maxlength="40" required value="${escapeHtml(leader.name)}" class="w-36 rounded bg-slate-950 px-2 py-1"></label>
+                    <label>初期ライフ <input name="initialLife" type="number" min="1" max="1000000" required value="${leader.initialLife || ''}" class="w-16 rounded bg-slate-950 px-1 py-1"></label>
+                    <label>覚醒ライフ <input name="awakenedLife" type="number" min="1" max="1000000" required value="${leader.awakenedLife || ''}" class="w-16 rounded bg-slate-950 px-1 py-1"></label>
+                    <label>色 <select name="color" class="rounded bg-slate-950 px-2 py-1">${colors}</select></label>
+                </fieldset>`;
+            }).join('');
+            leaderDialog.showModal();
+        };
+        document.getElementById('leader-cancel').addEventListener('click', () => leaderDialog.close());
+        document.getElementById('leader-form').addEventListener('submit', event => {
+            event.preventDefault();
+            const board = state.tools.xross;
+            if (!canEdit() || board.started || state.gameTitle !== 'xross' || isOnline && editedSide !== myRole) return;
+            const leaders = Array.from(leaderFields.children, row => {
+                const read = field => row.querySelector('[name="' + field + '"]').value;
+                const initialLife = Number(read('initialLife'));
+                return { name: read('name').trim(), initialLife, awakenedLife: Number(read('awakenedLife')),
+                    color: read('color'), life: initialLife, awakened: false };
+            });
+            if (!leaders.every(validLeaderSetup)) { showToast('4枚すべての名前・ライフ・色を設定してください'); return; }
+            board[boardKey(editedSide)] = leaders;
+            leaderDialog.close();
+            pushState();
+        });
+
+        function renderXross() {
+            const board = state.tools.xross;
+            const canPlay = board.started && state.result === null;
+            const panel = side => {
+                const name = escapeHtml(side === 'a' ? state.nameA : state.nameB);
+                const setup = !board.started && (!isOnline || side === myRole)
+                    ? `<button type="button" onclick="window.openLeaders('${side}')" class="rounded bg-slate-800 px-2 py-1">リーダー設定</button>` : '';
+                return `<span class="truncate text-xs font-bold min-w-0">${name}</span>${setup}<div class="flex items-center gap-1 whitespace-nowrap text-xs">
+                    <button aria-label="PPを減らす" type="button" onclick="window.changePP('${side}',-1)" ${canPlay ? '' : 'disabled'}>−</button>
+                    <span data-pp="${side}">PP ${board[ppKey(side)]}/${maxPP(board.game)}</span>
+                    <button aria-label="PPを増やす" type="button" onclick="window.changePP('${side}',1)" ${canPlay ? '' : 'disabled'}>＋</button>
+                </div>`;
+            };
+            els.bandA.innerHTML = panel('a');
+            els.bandB.innerHTML = panel('b');
+            xrossBoard.innerHTML = ['a', 'b'].map(side => `<div class="grid grid-cols-4 gap-1">${board[boardKey(side)].map((leader, index) => {
+                const configured = validLeaderSetup(leader);
+                const down = configured && leader.life === 0;
+                const disabled = !canPlay || !configured;
+                const flags = [leader.awakened ? '覚醒済' : '', down ? 'ダウン' : ''].filter(Boolean).join(' · ');
+                return `<article data-leader="${side}${index}" data-awakened="${leader.awakened}" data-down="${down}"
+                    class="min-w-0 rounded border bg-slate-950/90 p-1 text-center text-[10px] ${down ? 'opacity-55' : ''}"
+                    style="border-color:${leader.awakened ? '#facc15' : leaderPalette[leader.color]};box-shadow:${leader.awakened ? '0 0 9px #facc15aa' : 'none'}">
+                    <div class="truncate" title="${escapeHtml(leader.name)}">${leaderLabels[index]} · ${configured ? escapeHtml(leader.name) : '未設定'}</div>
+                    <div class="font-mono font-bold tabular-nums" data-life>${configured ? leader.life + '/' + maxLeaderLife(leader) : '—'}</div>
+                    <div class="flex flex-wrap justify-center gap-1">
+                        <button type="button" onclick="window.changeXrossLeader('${side}',${index},-10)" ${disabled ? 'disabled' : ''}>−10</button>
+                        <button type="button" onclick="window.changeXrossLeader('${side}',${index},10)" ${disabled ? 'disabled' : ''}>＋10</button>
+                        <button type="button" onclick="window.changeXrossLeader('${side}',${index},'awaken')" ${disabled || down || leader.awakened ? 'disabled' : ''}>覚醒</button>
+                    </div><div class="min-h-[1em] text-amber-200">${flags}</div>
+                </article>`;
+            }).join('')}</div>`).join('');
+            xrossBoard.classList.remove('hidden');
+            els.subtleSettingsInfo.textContent += ' / 第' + board.game + 'ゲーム';
+        }
+
+        window.changeXrossLeader = (side, index, operation) => {
+            const board = state.tools.xross;
+            if (!canEdit() || state.gameTitle !== 'xross' || !board.started || state.result !== null) return;
+            const leaders = board[boardKey(side)], previous = leaders[index];
+            if (!previous) return;
+            const next = changeLeader(previous, operation);
+            if (previous === next || previous.life === next.life && previous.awakened === next.awakened) return;
+            leaders[index] = next;
+            if (leaders.every(leader => leader.life === 0)) triggerVictory(side === 'a' ? 'b' : 'a');
+            else pushState();
+        };
+        window.changePP = (side, delta) => {
+            const board = state.tools.xross;
+            if (!canEdit() || state.gameTitle !== 'xross' || !board.started || state.result !== null || ![-1, 1].includes(delta)) return;
+            const key = ppKey(side);
+            board[key] = Math.min(maxPP(board.game), Math.max(0, board[key] + delta));
+            pushState();
+        };
+        window.modHolocaLife = (side, delta) => {
+            const board = state.tools.holoca;
+            if (!canEdit() || state.gameTitle !== 'holoca' || state.result !== null || ![-1, 1].includes(delta)) return;
+            const key = side === 'a' ? 'lifeA' : 'lifeB';
+            board[key] = Math.min(1000000, Math.max(0, board[key] + delta));
+            if (board[key] === 0) triggerVictory(side === 'a' ? 'b' : 'a');
+            else pushState();
+        };
+
         function renderTitleTools() {
             const title = state.gameTitle, cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
             els.subToolRow.classList.add('hidden'); els.dmManaRow.classList.add('hidden'); els.phaseStripRow.classList.add('hidden'); els.dmGlassRow.classList.add('hidden');
+            xrossBoard.classList.add('hidden');
             els.bandA.innerHTML = ''; els.bandCenter.textContent = TITLE_LABELS[title] || ''; els.bandB.innerHTML = '';
 
             if (title === 'nijisanji') {
@@ -1561,6 +1722,19 @@
                 const manaPanel = (side, maxV, avV, cfg) => `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border" style="border-color:${cfg.border}"><div class="flex items-center gap-1.5"><span class="text-[11px] font-black" style="color:${cfg.text}">MAXマナ</span><button onclick="window.modDmManaMax('${side}',-1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">-</button><span class="text-xl font-black text-white w-6 text-center">${maxV}</span><button onclick="window.modDmManaMax('${side}',1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">+</button></div><div class="flex items-center gap-1.5"><span class="text-[11px] font-black text-emerald-300">使用可能</span><button onclick="window.modDmManaAvail('${side}',-1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">-</button><span class="text-xl font-black text-emerald-200 w-6 text-center">${avV}</span><button onclick="window.modDmManaAvail('${side}',1)" class="w-6 h-6 rounded bg-slate-800 text-sm font-black cursor-pointer">+</button></div></div>`;
                 els.dmManaRow.innerHTML = `${manaPanel('a', d.manaMaxA, d.manaAvailA, cfgA)}${manaPanel('b', d.manaMaxB, d.manaAvailB, cfgB)}`;
                 els.subToolRow.classList.remove('hidden'); els.dmManaRow.classList.remove('hidden'); renderDmGlassRow(d.shieldA, d.shieldB); return;
+            }
+            if (title === 'xross') { renderXross(); return; }
+            if (title === 'holoca') {
+                const panel = (side, life, cfg) => `<div class="flex items-center gap-2 rounded-xl border bg-slate-950/80 px-3 py-1" style="border-color:${cfg.border}">
+                    <span class="text-xs font-black" style="color:${cfg.text}">ライフ</span>
+                    <button type="button" onclick="window.modHolocaLife('${side}',-1)" class="h-6 w-6 rounded bg-slate-800">−</button>
+                    <strong class="w-7 text-center text-xl" data-holo-life="${side}">${life}</strong>
+                    <button type="button" onclick="window.modHolocaLife('${side}',1)" class="h-6 w-6 rounded bg-slate-800">＋</button>
+                </div>`;
+                const { lifeA, lifeB } = state.tools.holoca;
+                els.bandA.innerHTML = panel('a', lifeA, cfgA) + `<span class="truncate text-xs font-bold">${escapeHtml(state.nameA)}</span>`;
+                els.bandB.innerHTML = `<span class="truncate text-xs font-bold">${escapeHtml(state.nameB)}</span>` + panel('b', lifeB, cfgB);
+                return;
             }
             if (title === 'pokeca') {
                 const pk = state.tools.pokeca;
@@ -1701,6 +1875,9 @@
                 return;
             }
             state.currentTurn = endingSide === 'a' ? 'b' : 'a';
+            if (state.gameTitle === 'xross' && state.tools.xross.started && state.result === null) {
+                state.tools.xross[ppKey(state.currentTurn)] = maxPP(state.tools.xross.game);
+            }
             if (state.timerMode === 'chess') {
                 if (state.currentTurn === 'a' && state.timerASec > 0 && state.timerASec < state.byoyomiSec) state.timerASec = state.byoyomiSec;
                 if (state.currentTurn === 'b' && state.timerBSec > 0 && state.timerBSec < state.byoyomiSec) state.timerBSec = state.byoyomiSec;
@@ -1720,13 +1897,33 @@
 
         els.btnStartMatch.addEventListener('click', async () => {
             await ensureAudioCtx(); if (!canEdit()) return;
-            if (isOnline && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
+            const cross = state.tools.xross;
+            const holo = state.tools.holoca;
+            if (state.gameTitle === 'xross') {
+                if (![...cross.leadersA, ...cross.leadersB].every(validLeaderSetup)) {
+                    showToast('A・Bのリーダーを4枚ずつ設定してください');
+                    return;
+                }
+                if (cross.started && state.result === null) {
+                    showToast('ゲーム進行中です。新規マッチには数値リセットを使用してください');
+                    return;
+                }
+            }
+            if ((isOnline || ['holoca', 'xross'].includes(state.gameTitle))
+                && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
                 showToast('対戦終了済みです。続ける場合は数値をリセットしてください');
                 return;
             }
             clearDeluxe();
             const previousNiji = state.tools.nijisanji;
             state.tools = createInitialTools();
+            state.tools.holoca = state.gameTitle === 'holoca'
+                ? { ...holo, started: true, lifeA: holo.initialA, lifeB: holo.initialB } : holo;
+            if (state.gameTitle === 'xross') {
+                const game = state.matchWinsA + state.matchWinsB + 1;
+                const carry = cross.started && (state.matchFormat !== 'BO1' || state.result === 'timeup');
+                state.tools.xross = { ...nextXrossGame(cross, game, carry), started: true };
+            } else state.tools.xross = cross;
             state.tools.nijisanji = { ...previousNiji, phaseIndex: 0 };
             resetNijiLights(state.tools.nijisanji, state.gameTitle === 'nijisanji');
             state.currentTurn = state.firstPlayer;
@@ -1738,6 +1935,7 @@
             state.timerRunning = true; hidePersistentMessage();
             const tNum = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
             const act = { id: randomId(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
+            if (state.gameTitle === 'xross') state.tools.xross.roundId = act.id;
             state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState();
         });
 
@@ -1750,7 +1948,11 @@
         els.btnResetAll.addEventListener('click', () => {
             clearDeluxe();
             const { mode, colorsA, colorsB } = state.tools.nijisanji;
+            const { initialA, initialB } = state.tools.holoca;
+            const cross = nextXrossGame(state.tools.xross, 1, false);
             state.tools = createInitialTools();
+            state.tools.xross = { ...cross, started: false };
+            Object.assign(state.tools.holoca, { initialA, initialB, lifeA: initialA, lifeB: initialB });
             Object.assign(state.tools.nijisanji, { mode, colorsA, colorsB });
             if (state.gameTitle === 'loveca') state.currentTurn = state.firstPlayer;
             state.turnCountA = 0; state.turnCountB = 0; state.matchWinsA = 0; state.matchWinsB = 0;
@@ -1758,7 +1960,7 @@
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
             else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
             else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
-            state.timerRunning = true; state.result = null; state.lastAction = null; state.clockAt = Date.now(); hidePersistentMessage(); pushState(); showToast('数値・勝利数・タイマーを初期値に戻しました');
+            state.timerRunning = true; state.result = null; state.lastAction = { id: randomId(), type: 'match_reset' }; state.clockAt = Date.now(); hidePersistentMessage(); pushState(); showToast('数値・勝利数・タイマーを初期値に戻しました');
         });
 
         els.btnToggleSe.addEventListener('click', () => { isSeEnabled = !isSeEnabled; els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF'; });
@@ -1789,7 +1991,7 @@
             if (!els.persistentOverlay.classList.contains('hidden')) { hidePersistentMessage(); return; }
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-            if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden')) return;
+            if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden') || leaderDialog.open) return;
             if (e.code === 'Space') {
                 e.preventDefault(); await ensureAudioCtx(); if (!canEdit()) return; const t = state.gameTitle;
                 if (PHASES[t]) { const nextIdx = state.tools[t].phaseIndex + 1; if (nextIdx >= PHASES[t].length) switchTurn(); else window.jumpToPhase(t, nextIdx); } else switchTurn();

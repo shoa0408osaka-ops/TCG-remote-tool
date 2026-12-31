@@ -19,6 +19,39 @@ export function lovecaTurn(first, phase) {
     return phase === 1 || phase === 4 ? (first === 'a' ? 'b' : 'a') : first;
 }
 
+const emptyLeader = () => ({ name: '', initialLife: 0, awakenedLife: 0, color: 'blue', life: 0, awakened: false });
+const emptyRoster = () => Array.from({ length: 4 }, emptyLeader);
+export const leaderColors = ['blue', 'red', 'yellow', 'green'];
+
+export function validLeaderSetup(leader) {
+    return typeof leader.name === 'string' && leader.name.trim().length > 0 && leader.name.length <= 40
+        && leaderColors.includes(leader.color)
+        && [leader.initialLife, leader.awakenedLife].every(life => Number.isInteger(life) && life >= 1 && life <= 1000000);
+}
+
+export const maxLeaderLife = leader => leader.awakened ? leader.awakenedLife : leader.initialLife;
+export const maxPP = game => Math.min(2 + game, 5);
+
+export function nextXrossGame(board, game, carryAwakening) {
+    const restore = leaders => leaders.map(leader => {
+        const awakened = carryAwakening && leader.awakened;
+        return { ...leader, awakened, life: awakened ? leader.awakenedLife : leader.initialLife };
+    });
+    return { game, started: board.started, roundId: null,
+        ppA: maxPP(game), ppB: maxPP(game), leadersA: restore(board.leadersA), leadersB: restore(board.leadersB) };
+}
+
+export function changeLeader(leader, operation) {
+    if (!validLeaderSetup(leader)) return leader;
+    const max = maxLeaderLife(leader);
+    if (operation === 'awaken') {
+        if (!leader.life || leader.awakened) return leader;
+        return { ...leader, awakened: true, life: Math.max(0, leader.awakenedLife - (max - leader.life)) };
+    }
+    if (![-10, 10].includes(operation)) return leader;
+    return { ...leader, life: Math.min(max, Math.max(0, leader.life + operation)) };
+}
+
 export const createInitialTools = () => ({
     yugioh: { lpA: 8000, lpB: 8000, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0, chainCount: 1, noChainA: false, noChainB: false },
     dm: { shieldA: 5, shieldB: 5, manaMaxA: 0, manaAvailA: 0, manaMaxB: 0, manaAvailB: 0, countersA: [0,0,0], countersB: [0,0,0] },
@@ -26,6 +59,8 @@ export const createInitialTools = () => ({
     digimon: { secA: 5, secB: 5, memory: 0 },
     loveca: { noteCountA: 0, noteCountB: 0, heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, requiredA: Array(7).fill(0), requiredB: Array(7).fill(0), phaseIndex: 0 },
     mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
+    holoca: { lifeA: 6, lifeB: 6, initialA: 6, initialB: 6, started: false },
+    xross: { game: 1, started: false, roundId: null, ppA: 3, ppB: 3, leadersA: emptyRoster(), leadersB: emptyRoster() },
     nijisanji: { litA: Array(7).fill(0), litB: Array(7).fill(0), colorsA: fixedColors(), colorsB: fixedColors(), mode: 1, phaseIndex: 0 }
 });
 
@@ -64,10 +99,15 @@ export function reconcileState(before, proposed, current) {
     const merge = (old, changed, latest) => {
         if (equal(old, changed)) return latest;
         if (equal(old, latest)) return changed;
-        if (old === null || typeof old !== 'object') return conflict();
+        if (old === null || typeof old !== 'object' || Object.hasOwn(old, 'awakenedLife')) return conflict();
         if (Array.isArray(old)) return old.map((value, i) => merge(value, changed[i], latest[i]));
         return Object.fromEntries(Object.keys(old).map(key =>
             [key, merge(old[key], changed[key], latest[key])]));
     };
-    return { ...withoutTools(current), tools: merge(before.tools, proposed.tools, current.tools) };
+    const tools = merge(before.tools, proposed.tools, current.tools);
+    if (current.gameTitle === 'xross' && current.result === null && tools.xross?.started
+        && [tools.xross.leadersA, tools.xross.leadersB].some(row => row.every(leader => leader.life === 0))) conflict();
+    if (current.gameTitle === 'nijisanji' && current.result === null
+        && [tools.nijisanji.litA, tools.nijisanji.litB].some(row => row.every(light => light === 2))) conflict();
+    return { ...withoutTools(current), tools };
 }
