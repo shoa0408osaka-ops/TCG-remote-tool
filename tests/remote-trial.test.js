@@ -59,8 +59,9 @@ test('remote staging is closed by default and publishes only the selected client
     const temporarySite = { ...expected, project: temporaryProject, site: temporaryProject,
         origin: 'https://' + temporaryProject + '.web.app', friends: true };
     const temporaryWeb = { ...web, projectId: temporaryProject, authDomain: temporaryProject + '.firebaseapp.com' };
-    await assert.rejects(() => stageTrial(join(root, 'wrong-stun'), temporaryWeb,
-        { ...temporarySite, stun: 'google' }), /did not match/);
+    const googleStage = join(root, 'friends-stun');
+    await stageTrial(googleStage, temporaryWeb, { ...temporarySite, stun: 'google' });
+    assert.match(await readFile(join(googleStage, 'public/online-config.js'), 'utf8'), /stun\.l\.google\.com:19302/);
     const staging = join(root, 'friends');
     await stageTrial(staging, temporaryWeb, temporarySite);
     assert.deepEqual(JSON.parse(await readFile(join(staging, 'firebase.friends.json'), 'utf8')),

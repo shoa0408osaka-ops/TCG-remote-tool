@@ -34,7 +34,7 @@ export async function stageTrial(output, web, expected) {
         || appId !== app || !/^1:\d+:web:[a-f0-9]+$/.test(app) || !app.startsWith(`1:${number}:web:`)
         || typeof apiKey !== 'string' || !/^AIza[\w-]{35}$/.test(apiKey)
         || !['none', 'google'].includes(stun)
-        || (friends && (project !== 'tcg-remote-tool-test' || stun !== 'none'))) {
+        || (friends && project !== 'tcg-remote-tool-test')) {
         throw new Error('Trial Console identity, web config or STUN selection did not match.');
     }
 

@@ -31,7 +31,15 @@ test('persistent gate enforces service eligibility, room boundaries and revocati
     const denied = job => assert.rejects(job, { code: 'permission-denied' });
     await denied(() => host.create(createDefaultState()));
     await seed(valid);
-    const room = await host.create(createDefaultState());
+    const numberedHost = createRoomStore(a, sdk, 'fixtureA', () => '0042');
+    const codes = ['0042', '0318'];
+    const numberedFriend = createRoomStore(c, sdk, 'fixtureC', () => codes.shift());
+    const room = await numberedHost.create(createDefaultState());
+    const alternative = await numberedFriend.create(createDefaultState());
+    assert.equal(room.code, '0042');
+    assert.equal(alternative.code, '0318');
+    await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'recoveryInvites')));
+
     const roster = db => sdk.doc(db, 'recoveryRooms', room.id);
     const signal = { session: '1'.repeat(32), target: null, sdp: null };
     const media = db => sdk.doc(db, 'recoveryRooms', room.id, 'media', 'a');
@@ -122,4 +130,18 @@ test('persistent gate enforces service eligibility, room boundaries and revocati
     await seed(valid);
     await guest.close(room.id);
     await denied(() => host.confirmAccess(room.id));
+    await denied(() => guest.join(room.code));
+    const reused = await numberedHost.create(createDefaultState());
+    assert.equal(reused.code, room.code);
+    assert.notEqual(reused.id, room.id);
+    assert.equal((await friend.join(reused.code)).id, reused.id);
+    await denied(() => guest.resume(room.id));
+    await denied(() => guest.resume(reused.id));
+    const left = ['6204', '6205'], right = ['6204', '6206'];
+    const simultaneous = await Promise.all([
+        createRoomStore(a, sdk, 'fixtureA', () => left.shift()).create(createDefaultState()),
+        createRoomStore(c, sdk, 'fixtureC', () => right.shift()).create(createDefaultState())
+    ]);
+    assert.equal(simultaneous.filter(result => result.code === '6204').length, 1);
+    assert.notEqual(simultaneous[0].code, simultaneous[1].code);
 });

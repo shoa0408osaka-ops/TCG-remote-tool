@@ -78,6 +78,34 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
             const source = roomModule.replace('export async function connectRoom(', 'async function connectRoomImpl(');
             await route.fulfill({ contentType: 'text/javascript', body: source + fixture });
         });
+        await context.route(url + '/media.js', async route => {
+            const source = (await readFile('media.js', 'utf8'))
+                .replace('export function createMediaLink(', 'function nativeMediaLink(');
+            await route.fulfill({ contentType: 'text/javascript', body: source + `
+                export function createMediaLink(options) {
+                    const fixture = window.testMediaTransport;
+                    if (!fixture) return nativeMediaLink(options);
+                    fixture.connect = () => {
+                        fixture.verified = true;
+                        options.onStatus('映像・音声接続済み');
+                    };
+                    fixture.disconnect = () => {
+                        fixture.verified = false;
+                        fixture.tracks = [];
+                        options.onStop();
+                        options.onStatus('映像・音声が切断されました。再接続してください');
+                    };
+                    options.onStatus('相手を確認中');
+                    return {
+                        get verified() { return fixture.verified; },
+                        stop: fixture.disconnect,
+                        async send(stream) {
+                            if (!fixture.verified) throw new Error('Unverified media transport used');
+                            fixture.tracks = stream.getTracks().map(track => track.kind);
+                        }
+                    };
+                }` });
+        });
         await context.route('https://cdn.tailwindcss.com/**', route => route.abort());
         await context.route('https://fonts.googleapis.com/**', route => route.abort());
         await context.route('https://fonts.gstatic.com/**', route => route.abort());
@@ -217,7 +245,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     for (const name of ['NotAllowedError', 'NotFoundError']) {
         await localPage.evaluate(name => { window.captureErrorForTest = name; }, name);
         await click(localPage, '#btn-cam-self');
-        await localPage.waitForFunction(() => document.querySelector('#toast').textContent.includes('取得できません'));
+        await localPage.waitForFunction(() => ['拒否','接続されていません'].some(text => document.querySelector('#toast').textContent.includes(text)));
         assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject), null);
     }
     await localPage.evaluate(() => { window.captureErrorForTest = null; });
@@ -228,7 +256,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
     await click(localPage, '#btn-cam-self');
     await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
-    assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject.getAudioTracks()[0].enabled), false);
+    assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject.getAudioTracks().length), 0);
     await localPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
     await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
     await localPage.close();
@@ -286,9 +314,14 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         throw new Error('Create failed: ' + await a.page.locator('#modal-status').innerText()
             + ' / ' + a.errors.join(', ') + ' / ' + JSON.stringify(a.traffic), { cause: error });
     }
+    await click(a.page, '#btn-cam-self');
+    await a.page.waitForFunction(() => document.querySelector('#video-self').srcObject !== null);
+    assert.deepEqual(await a.page.evaluate(() => [window.mediaObservations.video, window.mediaObservations.audio]), [false, false]);
+    assert.equal(await a.page.locator('#btn-send-video').isDisabled(), true);
+    await click(a.page, '#btn-cam-self');
     await click(a.page, '#btn-copy-room');
     const code = await a.page.evaluate(() => navigator.clipboard.readText());
-    assert.match(code, /^[0-9a-f]{32}\.[0-9a-f]{32}$/);
+    assert.match(code, /^[0-9]{4}$/);
     await b.page.locator('#join-room-input').fill(code);
     await click(b.page, '#btn-join-room');
     await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
@@ -408,6 +441,8 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     const skewed = await Promise.all([readClock(a.page), readClock(b.page)]);
     t.diagnostic('Injected B wall-clock offset +4 s, count-up shown difference ' + Math.abs(skewed[0] - skewed[1]) + ' s');
     await b.page.evaluate(() => { window.clockOffsetForTest = 0; });
+    assert.equal(await a.page.locator('#action-log li').filter({ hasText: '友人が入室しました' }).count(), 1);
+    assert.equal(await a.page.evaluate(() => Object.values(localStorage).includes('<b>host</b>')), true);
     await verifyOnlineRegression(t, a, b, ready);
     await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));
 
@@ -430,10 +465,53 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         await b.page.reload();
         await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
         await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
-        await a.page.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+        await a.page.waitForFunction(() => !window.mediaObservations.audio && !window.mediaObservations.video);
     });
     await click(b.page, '#btn-leave-room');
     await a.page.locator('#room-modal').waitFor({ state: 'visible' });
+    await b.page.locator('#room-modal').waitFor({ state: 'visible' });
+    assert.ok(await a.page.locator('#ended-log li').count());
+
+    await click(b.page, '#btn-create-room');
+    await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
+    const nextCode = await b.page.locator('#room-id-display').innerText();
+    await a.page.locator('#join-room-input').fill(nextCode);
+    await click(a.page, '#btn-join-room');
+    await a.page.locator('#room-modal').waitFor({ state: 'hidden' });
+    await b.page.waitForFunction(() => document.querySelector('#band-b').textContent.includes('<b>host</b>'));
+    assert.equal(await b.page.locator('#band-b b').count(), 0);
+    await a.page.reload();
+    await a.page.locator('#room-modal').waitFor({ state: 'hidden' });
+    await a.page.waitForFunction(() => document.querySelector('#self-name-input').value === '<b>host</b>');
+
+    await a.page.evaluate(() => { window.testMediaTransport = { verified: false, tracks: [] }; });
+    await click(a.page, '#btn-reconnect-media');
+    await click(a.page, '#btn-cam-self');
+    await a.page.waitForFunction(() => document.querySelector('#video-self').srcObject !== null);
+    await a.page.evaluate(() => window.testMediaTransport.connect());
+    assert.deepEqual(await a.page.evaluate(() => window.testMediaTransport.tracks), []);
+    await click(a.page, '#btn-send-video');
+    await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('video'));
+    await click(a.page, '#btn-mic-self');
+    await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('audio'));
+    await a.page.evaluate(() => window.testMediaTransport.disconnect());
+    await click(a.page, '#btn-reconnect-media');
+    await a.page.evaluate(() => window.testMediaTransport.connect());
+    assert.deepEqual(await a.page.evaluate(() => window.testMediaTransport.tracks), []);
+    assert.ok(await a.page.evaluate(() => document.querySelector('#video-self').srcObject !== null));
+    await click(a.page, '#btn-send-video');
+    await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('video'));
+    if (!trial) {
+        await setGate({ ...gateState, enabled: false });
+        await a.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
+        assert.ok(await a.page.evaluate(() => window.mediaObservations.captures.every(track => track.readyState === 'ended')));
+        await b.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
+        await setGate(gateState);
+    }
+    if (trial) await click(b.page, '#btn-leave-room');
+    else await b.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
+    await a.page.locator('#room-modal').waitFor({ state: 'visible' });
+    t.diagnostic('Name restored when role changed and reloaded; explicit media send, resumption and stop verified using a mock transport');
     if (!trial) {
         await click(a.page, '#btn-create-room');
         await a.page.locator('#room-modal').waitFor({ state: 'hidden' });

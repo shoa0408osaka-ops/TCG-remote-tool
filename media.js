@@ -16,7 +16,7 @@ function gatherIce(peer) {
 
 // The opposite slot is writable only by its registered UID. WebRTC verifies
 // the DTLS fingerprint in that slot's SDP before establishing the transport.
-export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, iceServers = [] }) {
+export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, onAccessDenied = () => {}, iceServers = [] }) {
     const session = randomId();
     const other = side === 'a' ? 'b' : 'a';
     let peer = null;
@@ -26,6 +26,23 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, i
     let pending = Promise.resolve();
     let timeout;
     let unsubscribe;
+    let phase = 'signal';
+    function fail(error) {
+        if (closed) return;
+        stop(error?.code === 'permission-denied' ? 'シグナリングの権限を確認できません'
+            : phase === 'signal' ? 'シグナリングに失敗しました。再接続してください'
+                : '映像・音声の接続に失敗しました。再接続してください');
+        if (error?.code === 'permission-denied') onAccessDenied();
+    }
+    function seeking() {
+        phase = 'ice';
+        onStatus('接続経路を探索中');
+    }
+    function reportCandidates(description) {
+        const kinds = new Set(Array.from(description.sdp.matchAll(/^a=candidate:.* typ (host|srflx|prflx|relay)\b/gm), m => m[1]));
+        onStatus('接続経路を確認中（STUN候補: ' + (kinds.has('srflx') ? '取得' : '未確認') + '）');
+        return kinds.size > 0;
+    }
 
     function stop(message) {
         if (closed) return;
@@ -40,15 +57,22 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, i
     }
 
     function makePeer() {
-        const connection = new RTCPeerConnection({ iceServers });
+        const googleStun = 'stun:stun.l.google.com:19302';
+        const servers = iceServers.some(server => server?.urls === googleStun) ? [{ urls: googleStun }] : [];
+        const connection = new RTCPeerConnection({ iceServers: servers });
         connection.addEventListener('track', () => {
             if (verified && !closed && peer === connection) showRemote();
+        });
+        connection.addEventListener('iceconnectionstatechange', () => {
+            if (!closed && peer === connection && connection.iceConnectionState === 'checking') {
+                onStatus('ICE接続を確認中');
+            }
         });
         connection.addEventListener('connectionstatechange', () => {
             if (closed || peer !== connection) return;
             if (connection.connectionState === 'connected') {
                 clearTimeout(timeout);
-                onStatus('映像・音声接続済み');
+                if (verified) onStatus('映像・音声接続済み');
             } else if (['failed', 'disconnected', 'closed'].includes(connection.connectionState)) {
                 stop('映像・音声が切断されました。再接続してください');
             }
@@ -87,13 +111,16 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, i
             peer.addTransceiver('audio', { direction: 'sendrecv' });
             peer.addTransceiver('video', { direction: 'sendrecv' });
             await peer.setLocalDescription(await peer.createOffer());
+            seeking();
             await gatherIce(peer);
             if (closed) return;
-            if (!/^a=candidate:/m.test(peer.localDescription.sdp)) {
+            if (!reportCandidates(peer.localDescription)) {
                 stop('映像・音声の接続候補が見つかりません');
                 return;
             }
+            phase = 'signal';
             await publish(peerSession, peer.localDescription);
+            phase = 'ice';
         } else if (side === 'b' && !peer && data.target === session && data.sdp) {
             peerSession = data.session;
             peer = makePeer();
@@ -101,25 +128,31 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, i
             if (closed) return;
             peer.getTransceivers().forEach(item => { item.direction = 'sendrecv'; });
             await peer.setLocalDescription(await peer.createAnswer());
+            seeking();
             await gatherIce(peer);
             if (closed) return;
-            if (!/^a=candidate:/m.test(peer.localDescription.sdp)) {
+            if (!reportCandidates(peer.localDescription)) {
                 stop('映像・音声の接続候補が見つかりません');
                 return;
             }
+            phase = 'signal';
             await publish(peerSession, peer.localDescription);
+            phase = 'ice';
             if (closed) return;
             verified = true;
             showRemote();
+            if (peer.connectionState === 'connected') onStatus('映像・音声接続済み');
         } else if (side === 'a' && peer && !verified && data.target === session && data.sdp) {
             await peer.setRemoteDescription({ type: 'answer', sdp: data.sdp });
             if (closed) return;
             verified = true;
             showRemote();
+            if (peer.connectionState === 'connected') onStatus('映像・音声接続済み');
         }
     }
 
-    timeout = setTimeout(() => stop('映像・音声の接続を確認できません。再接続してください'), 25000);
+    timeout = setTimeout(() => stop(phase === 'signal' ? '相手のシグナリングを確認できません。再接続してください'
+        : '通信経路が確立しませんでした。再接続してください'), 25000);
     onStatus('映像・音声の相手を確認中');
     // Announce our generation before listening, so it cannot overwrite an offer
     // or an answer created by the first remote snapshot.
@@ -127,9 +160,9 @@ export function createMediaLink({ store, id, side, onRemote, onStatus, onStop, i
         if (closed) return;
         unsubscribe = store.watchSignal(id, other, snapshot => {
             pending = pending.then(() => receive(snapshot))
-                .catch(() => stop('映像・音声の接続に失敗しました'));
-        }, () => stop('映像・音声へのアクセスが終了しました'));
-    }).catch(() => stop('映像・音声の接続を開始できません'));
+                .catch(fail);
+        }, fail);
+    }).catch(fail);
 
     return {
         stop,

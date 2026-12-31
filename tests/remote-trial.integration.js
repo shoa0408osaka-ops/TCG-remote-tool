@@ -33,7 +33,7 @@ test('remote trial allows only the two registered anonymous users while the gate
     await seed(allowed);
 
     const room = await host.create(createDefaultState());
-    const invite = db => sdk.doc(db, 'recoveryInvites', room.code.split('.')[1]);
+    const invite = db => sdk.doc(db, 'recoveryInvites', room.code);
     const match = db => sdk.doc(db, 'recoveryRooms', room.id, 'match', 'current');
     const roster = db => sdk.doc(db, 'recoveryRooms', room.id);
     for (const outsider of [c, nonAnonymous, unauth]) {

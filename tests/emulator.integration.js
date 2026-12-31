@@ -277,13 +277,14 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
     }
 
     const expires = await a.store.create(createDefaultState());
-    const [id, secret] = expires.code.split('.');
+    const { id, code: secret } = expires;
     await env.withSecurityRulesDisabled(async context => {
         const db = context.firestore();
         await sdk.updateDoc(sdk.doc(db, 'recoveryInvites', secret),
             { createdAt: sdk.Timestamp.fromMillis(Date.now() - 31 * 60000) });
     });
     await assert.rejects(() => b.store.join(expires.code));
+    assert.equal((await a.store.resume(id)).code, '');
     await env.withSecurityRulesDisabled(async context => {
         await sdk.updateDoc(sdk.doc(context.firestore(), 'recoveryRooms', id),
             { expiresAt: sdk.Timestamp.fromMillis(Date.now() - 1000) });

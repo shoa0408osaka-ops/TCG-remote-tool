@@ -164,9 +164,9 @@
                 <div class="border-t border-slate-800 w-full"></div>
             </div>
             <div class="flex flex-col gap-2">
-                <label for="join-room-input" class="text-[11px] font-bold text-slate-300">招待コードを入力して参加</label>
+                <label for="join-room-input" class="text-[11px] font-bold text-slate-300">4桁のルームIDで参加</label>
                 <div class="flex gap-2">
-                    <input id="join-room-input" type="text" maxlength="65" spellcheck="false" autocomplete="off" placeholder="招待コードを貼り付け" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-rose-500" />
+                    <input id="join-room-input" type="text" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" spellcheck="false" autocomplete="off" placeholder="4桁のルームID" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-rose-500" />
                     <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg transition cursor-pointer shrink-0">参加する</button>
                 </div>
             </div>
@@ -174,6 +174,10 @@
                 <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">1人でテストする（ローカルモード）</button>
                 <button id="btn-friend-uid" type="button" class="text-[11px] text-slate-400 hover:text-white underline cursor-pointer">友人登録用のUIDを表示</button>
                 <input id="friend-uid" aria-label="自分の登録用UID" readonly spellcheck="false" autocomplete="off" class="hidden w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white select-all" />
+                <details id="ended-history" class="hidden text-xs text-slate-300">
+                    <summary>直前の操作履歴</summary>
+                    <ul id="ended-log" class="max-h-28 overflow-y-auto"></ul>
+                </details>
                 <p id="modal-status" class="text-[11px] text-center text-slate-400 min-h-[16px]"></p>
             </div>
         </div>
@@ -402,10 +406,12 @@
                 <span id="self-cam-order" class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/50 text-[8px] font-bold text-amber-300">先攻</span>
                 <div class="absolute bottom-1.5 right-1.5 flex gap-1">
                     <button id="btn-cam-self" type="button" class="px-2 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">カメラON</button>
+                    <button id="btn-send-video" type="button" disabled class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[9px] text-white disabled:opacity-50">映像を送信</button>
                     <button id="btn-reconnect-media" type="button" class="hidden px-2 py-0.5 rounded bg-slate-800 text-[9px] text-white">映像再接続</button>
                     <button id="btn-mic-self" type="button" class="px-1.5 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">🎤</button>
                 </div>
             </div>
+            <p id="media-status" role="status" class="mt-1 text-[9px] text-slate-300">相手の入室待ち</p>
         </div>
 
         <div class="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
@@ -535,7 +541,11 @@
         let lpPopoverTarget = null, prevShieldA = 5, prevShieldB = 5;
         let timerInterval = null, draftMatchFormat = 'BO1', draftTimerMode = 'countup';
         let audioCtx = null, isSeEnabled = true, seVolume = 0.5;
-        let selfStream = null, isMicMuted = true, media = null, mediaGeneration = 0;
+        let selfStream = null, micStream = null, sendingVideo = false, media = null;
+        let cameraRequest = 0, micRequest = 0;
+        let networkInterrupted = false, mediaConnected = false;
+        const sendVideoBtn = document.getElementById('btn-send-video');
+        const mediaStatus = document.getElementById('media-status');
         let store, session, roomReady = false, matchReady = false, lobbyBusy = false;
         let committed, saving = false, scheduled = false, subscriptions = [], expiryTimer;
         const resumeKey = 'tcg-recovery-room';
@@ -861,6 +871,24 @@
             setSyncBadge(ready ? (saving ? '同期中…' : '同期済み') : '同期待ち・操作停止',
                 ready && !saving ? 'text-emerald-400' : 'text-amber-300',
                 ready && !saving ? 'bg-emerald-400' : 'bg-amber-400');
+            if (ready && networkInterrupted) {
+                networkInterrupted = false;
+                logEvent('再接続しました');
+            } else if (!ready && session.syncWasReady && !networkInterrupted) {
+                networkInterrupted = true;
+                logEvent('対戦の同期が中断されました');
+            }
+            session.syncWasReady = ready;
+            if (ready && committed && !session.nameRestored) {
+                session.nameRestored = true;
+                const name = savedName();
+                const field = myRole === 'a' ? 'nameA' : 'nameB';
+                if (name && state[field] !== name) {
+                    state[field] = name;
+                    els.selfNameInput.value = name;
+                    pushState();
+                }
+            }
             if (!ready && media) {
                 const old = media;
                 media = null;
@@ -873,7 +901,7 @@
             document.addEventListener(event, e => {
                 if (canEdit() || !isOnline) return;
                 if (e.type === 'click' && e.target.closest(
-                    '#btn-leave-room, #btn-copy-room, #btn-mic-self, #btn-cam-self, #btn-reconnect-media')) return;
+                    '#btn-leave-room, #btn-copy-room, #btn-clear-log, #btn-mic-self, #btn-cam-self, #btn-send-video, #btn-reconnect-media')) return;
                 if (e.type === 'keydown' && !['Space', 'Enter', 'ShiftLeft', 'ShiftRight'].includes(e.code)) return;
                 e.stopImmediatePropagation();
                 e.preventDefault();
@@ -884,14 +912,42 @@
             }, true);
         }
 
+        function logEvent(message) {
+            const row = document.createElement('li');
+            const time = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+            row.textContent = time + ' ' + message;
+            els.actionLog.prepend(row);
+            if (!isOnline && !els.roomModal.classList.contains('hidden')) showEndedHistory();
+            while (els.actionLog.children.length > 40) els.actionLog.lastElementChild.remove();
+        }
+        function showEndedHistory() {
+            const items = Array.from(els.actionLog.children, item => item.cloneNode(true));
+            document.getElementById('ended-log').replaceChildren(...items);
+            document.getElementById('ended-history').classList.toggle('hidden', !items.length);
+        }
+        els.btnClearLog.addEventListener('click', () => els.actionLog.replaceChildren());
+
+        function nameKey() {
+            return isOnline ? 'tcg:name:' + store.projectId + ':' + store.uid : 'tcg:name:local';
+        }
+        function savedName() {
+            try { return localStorage.getItem(nameKey())?.trim().slice(0, 40) || ''; }
+            catch { return ''; }
+        }
+
+        let codeExpiryTimer;
+        function renderRoomCode() {
+            const code = session?.code && Date.now() < session.codeExpiresAt ? session.code : '';
+            els.roomIdDisplay.textContent = isOnline ? (code || 'オンライン') : 'LOCAL';
+            els.btnCopyRoom.hidden = !code;
+        }
         function enterAppUI() {
             friendUid.value = '';
             friendUid.classList.add('hidden');
             els.roomModal.classList.add('hidden');
-            els.roomIdDisplay.textContent = isOnline ? 'オンライン' : 'LOCAL';
+            renderRoomCode();
             els.selfNameLabel.textContent = `自分の名前（プレイヤー${myRole.toUpperCase()}）`;
             els.selfNameInput.value = state[myRole === 'a' ? 'nameA' : 'nameB'];
-            els.btnCopyRoom.hidden = !session?.code;
             prevShieldA = state.tools.dm.shieldA;
             prevShieldB = state.tools.dm.shieldB;
             startTimerLoop();
@@ -901,7 +957,10 @@
         function watchSession(active) {
             let peerPresent = false;
             function stopSession() {
-                if (session === active) leaveRoom('ルームが終了したか、アクセスを確認できません');
+                if (session === active) {
+                    logEvent('ルーム終了、またはアクセスを確認できません');
+                    leaveRoom('ルームが終了したか、アクセスを確認できません。操作履歴は画面右側で確認できます');
+                }
             }
             let checkingAccess = false;
             const accessTimer = setInterval(async () => {
@@ -927,10 +986,18 @@
                     }
                     clearTimeout(expiryTimer);
                     expiryTimer = setTimeout(stopSession, Math.max(0, snap.data().expiresAt.toMillis() - Date.now()));
-                    if (snap.data().guest) els.btnCopyRoom.hidden = true;
+                    if (snap.data().guest) {
+                        active.code = '';
+                        renderRoomCode();
+                    }
+                    else active.sawEmptySeat = true;
                     refreshSync();
                     if (snap.data().guest && !peerPresent) {
                         peerPresent = true;
+                        if (active.side === 'a' && !active.peerLogged && (active.entry !== 'resume' || active.sawEmptySeat)) {
+                            logEvent((state.nameB === 'プレイヤーB' ? '友人' : state.nameB) + 'が入室しました');
+                        }
+                        active.peerLogged = true;
                         document.getElementById('btn-reconnect-media').classList.remove('hidden');
                         if (matchReady) startMedia();
                     }
@@ -960,7 +1027,7 @@
             ];
         }
 
-        async function enterOnline(operation) {
+        async function enterOnline(operation, entry = 'resume') {
             if (lobbyBusy || isOnline) return;
             lobbyBusy = true;
             els.modalStatus.textContent = '接続を確認中…';
@@ -971,6 +1038,15 @@
                 }, () => {
                     els.modalStatus.textContent = 'サーバーの応答待ちです。確認後に画面が切り替わります';
                 });
+                session.entry = entry;
+                if (session.codeExpiresAt) codeExpiryTimer = setTimeout(renderRoomCode,
+                    Math.max(0, session.codeExpiresAt - Date.now()));
+                els.actionLog.replaceChildren();
+                document.getElementById('ended-history').classList.add('hidden');
+                logEvent(entry === 'create' ? 'ルームを作成しました'
+                    : entry === 'join' ? '友人のルームに入室しました' : 'ルームに再接続しました');
+                networkInterrupted = false;
+                setMediaStatus('相手の入室待ち');
                 myRole = session.side;
                 roomId = session.id;
                 isOnline = true;
@@ -989,6 +1065,7 @@
             subscriptions.forEach(stop => stop());
             subscriptions = [];
             clearTimeout(expiryTimer);
+            clearTimeout(codeExpiryTimer);
             clearInterval(timerInterval);
             media?.stop();
             media = null;
@@ -1000,6 +1077,7 @@
             if (!preserveSession) sessionStorage.removeItem(resumeKey);
             document.getElementById('btn-reconnect-media').classList.add('hidden');
             els.roomModal.classList.remove('hidden');
+            showEndedHistory();
             els.settingsModal.classList.add('hidden');
             hidePersistentMessage();
             els.modalStatus.textContent = message;
@@ -1022,13 +1100,15 @@
             }
         });
 
-        els.btnCreateRoom.addEventListener('click', () => enterOnline(() => store.create(createDefaultState())));
-        els.btnJoinRoom.addEventListener('click', () => enterOnline(() => store.join(els.joinRoomInput.value)));
+        els.btnCreateRoom.addEventListener('click', () => enterOnline(() => store.create(createDefaultState()), 'create'));
+        els.btnJoinRoom.addEventListener('click', () => enterOnline(() => store.join(els.joinRoomInput.value), 'join'));
         els.btnLocalMode.addEventListener('click', () => {
             if (lobbyBusy || isOnline) return;
             myRole = 'a';
             roomId = 'LOCAL';
             state = createDefaultState();
+            state.nameA = savedName() || state.nameA;
+            els.actionLog.replaceChildren();
             setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300');
             enterAppUI();
         });
@@ -1043,10 +1123,16 @@
             try {
                 await store.close(active.id);
                 if (sessionStorage.getItem(resumeKey) === active.id) sessionStorage.removeItem(resumeKey);
+                logEvent('ルームを終了しました');
                 els.modalStatus.textContent = 'ルームを終了しました';
             } catch { els.modalStatus.textContent = '送信は停止済みです。ルーム終了を確認できません'; }
         });
         window.addEventListener('offline', () => {
+            if (session && !networkInterrupted) {
+                networkInterrupted = true;
+                logEvent('通信が切断されました');
+                setMediaStatus('通信切断。再接続が必要です');
+            }
             roomReady = matchReady = false;
             refreshSync();
         });
@@ -1071,71 +1157,154 @@
             els.opponentPlaceholderMain.classList.toggle('hidden', Boolean(stream));
         }
 
+        function setMediaStatus(message) {
+            mediaStatus.textContent = message;
+            sendVideoBtn.disabled = !selfStream || !media?.verified;
+        }
+
+        function stopSending() {
+            micRequest++;
+            micStream?.getTracks().forEach(track => track.stop());
+            micStream = null;
+            sendingVideo = false;
+            els.btnMicSelf.textContent = '🔇';
+            sendVideoBtn.textContent = '映像を送信';
+            sendVideoBtn.disabled = true;
+            if (mediaConnected) logEvent('映像・音声が切断されました');
+            mediaConnected = false;
+        }
+
         function stopCapture() {
-            mediaGeneration++;
+            cameraRequest++;
+            stopSending();
             selfStream?.getTracks().forEach(track => track.stop());
             selfStream = null;
-            isMicMuted = true;
             els.videoSelf.srcObject = null;
             els.videoSelf.classList.add('hidden');
             els.placeholderSelf.classList.remove('hidden');
             els.btnCamSelf.textContent = 'カメラON';
-            els.btnMicSelf.textContent = '🔇';
         }
 
         function startMedia() {
             if (!session || !roomReady || !matchReady) return;
             media?.stop();
-            stopCapture();
+            stopSending();
+            const active = session;
             media = createMediaLink({
-                store, id: session.id, side: myRole, onRemote: setRemote,
-                onStatus: showToast, onStop: stopCapture, iceServers: store.iceServers
+                store, id: active.id, side: myRole, onRemote: setRemote,
+                onStatus(message) {
+                    if (message === '映像・音声接続済み' && !mediaConnected) {
+                        mediaConnected = true;
+                        logEvent('映像・音声が接続されました');
+                    }
+                    setMediaStatus(message === '映像・音声接続済み' ? message + '。送信ボタンで開始' : message);
+                },
+                onStop: stopSending,
+                onAccessDenied() {
+                    if (session === active) {
+                        logEvent('接続権限を確認できないため終了しました');
+                        leaveRoom('ルームが終了したか、アクセスを確認できません。送信を停止しました');
+                    }
+                },
+                iceServers: store.iceServers
             });
+        }
+
+        function captureError(device, error) {
+            const message = error.name === 'NotAllowedError' ? device + 'の権限が拒否されました'
+                : error.name === 'NotFoundError' ? device + 'が接続されていません'
+                    : device + 'を取得できません';
+            setMediaStatus(message);
+            showToast(message);
+        }
+
+        async function sendTracks(link) {
+            if (!link?.verified || link !== media) return;
+            const tracks = [
+                ...(sendingVideo ? selfStream?.getVideoTracks() ?? [] : []),
+                ...(micStream?.getAudioTracks() ?? [])
+            ];
+            await link.send(new MediaStream(tracks), !micStream);
         }
 
         document.getElementById('btn-reconnect-media').addEventListener('click', startMedia);
         els.btnCamSelf.addEventListener('click', async () => {
             if (selfStream) {
-                stopCapture();
-                await media?.send(null, true);
+                cameraRequest++;
+                selfStream.getTracks().forEach(track => track.stop());
+                selfStream = null;
+                sendingVideo = false;
+                els.videoSelf.srcObject = null;
+                els.videoSelf.classList.add('hidden');
+                els.placeholderSelf.classList.remove('hidden');
+                els.btnCamSelf.textContent = 'カメラON';
+                sendVideoBtn.textContent = '映像を送信';
+                sendVideoBtn.disabled = true;
+                await sendTracks(media);
                 return;
             }
-            if (isOnline && !media?.verified) { showToast('通信相手の確認を待ってください'); return; }
-            const generation = ++mediaGeneration;
+            const request = ++cameraRequest;
             const link = media;
+            const maySend = Boolean(link?.verified);
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                if (generation !== mediaGeneration || (isOnline && (link !== media || !link?.verified))) {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                if (request !== cameraRequest) {
                     stream.getTracks().forEach(track => track.stop());
                     return;
                 }
-                stream.getAudioTracks().forEach(track => { track.enabled = !isMicMuted; });
-                for (const track of stream.getTracks()) {
-                    track.addEventListener('ended', () => {
-                        if (selfStream !== stream) return;
-                        stopCapture();
-                        void link?.send(null, true);
-                        showToast('機器の接続が切れました。カメラを再取得してください');
-                    }, { once: true });
-                }
                 selfStream = stream;
+                stream.getVideoTracks()[0].addEventListener('ended', () => {
+                    if (selfStream === stream) {
+                        els.btnCamSelf.click();
+                        setMediaStatus('カメラが切断されました');
+                    }
+                }, { once: true });
                 els.videoSelf.srcObject = stream;
                 els.videoSelf.classList.remove('hidden');
                 els.placeholderSelf.classList.add('hidden');
                 els.btnCamSelf.textContent = 'カメラOFF';
-                await link?.send(stream, isMicMuted);
-            } catch { showToast('カメラ・マイクを取得できません'); }
+                sendVideoBtn.disabled = !media?.verified;
+                if (maySend && link === media && link.verified) {
+                    sendingVideo = true;
+                    sendVideoBtn.textContent = '映像送信を停止';
+                    await sendTracks(link);
+                }
+            } catch (error) { if (request === cameraRequest) captureError('カメラ', error); }
+        });
+        sendVideoBtn.addEventListener('click', async () => {
+            if (!selfStream || !media?.verified) return;
+            sendingVideo = !sendingVideo;
+            sendVideoBtn.textContent = sendingVideo ? '映像送信を停止' : '映像を送信';
+            await sendTracks(media);
         });
         els.btnMicSelf.textContent = '🔇';
         els.btnMicSelf.addEventListener('click', async () => {
-            if (!selfStream && isMicMuted) {
-                showToast('カメラを開始してからマイクをオンにできます');
+            const request = ++micRequest;
+            const link = media;
+            if (micStream) {
+                micStream.getTracks().forEach(track => track.stop());
+                micStream = null;
+                els.btnMicSelf.textContent = '🔇';
+                await sendTracks(link);
                 return;
             }
-            isMicMuted = !isMicMuted;
-            selfStream?.getAudioTracks().forEach(track => { track.enabled = !isMicMuted; });
-            els.btnMicSelf.textContent = isMicMuted ? '🔇' : '🎤';
-            await media?.send(selfStream, isMicMuted);
+            if (!link?.verified) { showToast('接続後にマイクをオンにできます'); return; }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                if (request !== micRequest || link !== media || !link.verified) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                micStream = stream;
+                stream.getAudioTracks()[0].addEventListener('ended', () => {
+                    if (micStream === stream) {
+                        els.btnMicSelf.click();
+                        setMediaStatus('マイクが切断されました');
+                    }
+                }, { once: true });
+                els.btnMicSelf.textContent = '🎤';
+                await sendTracks(link);
+            } catch (error) { if (request === micRequest) captureError('マイク', error); }
         });
 
         const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
@@ -1368,9 +1537,12 @@
 
         els.btnToggleSe.addEventListener('click', () => { isSeEnabled = !isSeEnabled; els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF'; });
         els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
-        els.selfNameInput.addEventListener('input', (e) => { const val = e.target.value.trim().slice(0, 40) || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
+        els.selfNameInput.addEventListener('input', (e) => { const name = e.target.value.trim().slice(0, 40); try { localStorage.setItem(nameKey(), name); } catch {} const val = name || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
         els.btnCopyRoom.addEventListener('click', async () => {
-            if (!session?.code) return;
+            if (!session?.code || Date.now() >= session.codeExpiresAt) {
+                renderRoomCode();
+                return;
+            }
             try {
                 await navigator.clipboard.writeText(session.code);
                 showToast('招待コードをコピーしました');

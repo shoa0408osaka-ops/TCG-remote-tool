@@ -19,8 +19,8 @@ if ($TrialProject -eq 'tcg-remote-tool' -or $TrialProject -like 'demo-*' -or
     $TrialSite -cne $TrialProject -or $TrialOrigin -cne "https://$TrialSite.web.app") {
     throw 'Production/demo projects are excluded. Confirm the exact trial site and HTTPS origin.'
 }
-if ($PersistentFriends -and ($TrialProject -cne 'tcg-remote-tool-test' -or $ApprovedGoogleStun)) {
-    throw 'Persistent friends staging is limited to the isolated test project without STUN.'
+if ($PersistentFriends -and ($TrialProject -cne 'tcg-remote-tool-test')) {
+    throw 'Persistent friends staging is limited to the isolated test project.'
 }
 $configPath = (Resolve-Path -LiteralPath $WebConfigJson).ProviderPath
 $git = (Get-Command git -CommandType Application).Source

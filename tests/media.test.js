@@ -10,8 +10,9 @@ test('media waits for the registered slot and never restores tracks after the pe
         connectionState = 'new';
         tracks = [];
 
-        constructor() {
+        constructor(configuration) {
             super();
+            this.configuration = configuration;
             peers.push(this);
         }
 
@@ -20,7 +21,7 @@ test('media waits for the registered slot and never restores tracks after the pe
                 sender: { track: null, async replaceTrack(track) { this.track = track; } } });
         }
         getTransceivers() { return this.tracks; }
-        async createOffer() { return { type: 'offer', sdp: 'test-offer\na=candidate:test-only' }; }
+        async createOffer() { return { type: 'offer', sdp: 'test-offer\na=candidate:test-only 1 udp 1 192.0.2.1 9 typ srflx' }; }
         async setLocalDescription(description) { this.localDescription = description; }
         async setRemoteDescription(description) {
             this.remoteDescription = description;
@@ -37,7 +38,7 @@ test('media waits for the registered slot and never restores tracks after the pe
         globalThis.MediaStream = originalStream;
     });
 
-    const sent = [];
+    const sent = [], statuses = [];
     let receive, accessDenied;
     let captureStops = 0;
     const store = {
@@ -49,7 +50,9 @@ test('media waits for the registered slot and never restores tracks after the pe
             return () => { receive = null; };
         }
     };
-    const link = createMediaLink({ store, id: 'isolated', side: 'a', onRemote() {}, onStatus() {},
+    const link = createMediaLink({ store, id: 'isolated', side: 'a', onRemote() {},
+        onStatus(message) { statuses.push(message); },
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'turn:example.invalid' }],
         onStop() { captureStops++; } });
     t.after(() => link.stop());
     const tracks = [{ kind: 'audio' }, { kind: 'video' }];
@@ -67,6 +70,10 @@ test('media waits for the registered slot and never restores tracks after the pe
     receive(snapshot({ session: guest, target: null, sdp: null }));
     await setImmediate();
     assert.equal(peers.length, 1);
+    assert.deepEqual(peers[0].configuration.iceServers, [{ urls: 'stun:stun.l.google.com:19302' }]);
+    assert.ok(statuses.some(message => message.includes('STUN候補: 取得')));
+    assert.ok(!statuses.some(message => message.includes('192.0.2.1') || message.includes('a=candidate')));
+
     assert.equal(await link.send(stream, false), false);
     receive(snapshot({ session: guest, target: 'c'.repeat(32), sdp: 'wrong-session' }));
     await setImmediate();

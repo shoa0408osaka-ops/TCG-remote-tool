@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { clockValues, registerResult, targetWins, timeoutResult } from '../clock.js';
 import { createDefaultState, reconcileState } from '../match-state.js';
-import { onlineMode, onlineTarget, parseInvite, randomId } from '../room.js';
+import { onlineMode, onlineTarget, parseInvite, randomId, randomRoomCode } from '../room.js';
 
 test('demo access is explicitly opt-in on loopback', () => {
     for (const address of ['http://127.0.0.1:8000', 'https://example.org/?emulator=1']) {
@@ -12,12 +12,11 @@ test('demo access is explicitly opt-in on loopback', () => {
     assert.equal(onlineMode(new URL('http://localhost:8000/?emulator=1')), true);
 });
 
-test('invites retain two 128-bit values and reject malformed input', () => {
-    const roomId = randomId(), secret = randomId();
-    assert.deepEqual(parseInvite(' ' + roomId + '.' + secret + ' '), { roomId, secret });
-    assert.notEqual(roomId, secret);
-    assert.throws(() => parseInvite(roomId + '.' + secret + '.extra'));
-    assert.throws(() => parseInvite(roomId));
+test('room codes preserve leading zeros and internal IDs remain independent', () => {
+    assert.equal(parseInvite(' 0042 '), '0042');
+    assert.match(randomRoomCode(), /^[0-9]{4}$/);
+    assert.match(randomId(), /^[0-9a-f]{32}$/);
+    for (const bad of ['42', '12345', '1x34', '１２３４']) assert.throws(() => parseInvite(bad));
 });
 
 test('four clock modes project from a checkpoint without rewriting game state', () => {
@@ -147,4 +146,22 @@ test('a reordered transaction map writes only the changed counter document', asy
     assert.deepEqual(writes, [['yugioh', 4]]);
     assert.equal(result.revision, 7);
     assert.deepEqual(result.toolVersions, { yugioh: 4 });
+});
+
+test('a retried join never follows a recycled room number', async () => {
+    const { createRoomStore } = await import('../room.js');
+    let writes = 0;
+    const ids = ['a'.repeat(32), 'b'.repeat(32)];
+    const sdk = {
+        doc: (_db, ...parts) => parts,
+        runTransaction: async (_db, attempt) => {
+            for (const room of ids) {
+                await attempt({ get: async () => ({ data: () => ({
+                    room, guest: null, createdAt: { seconds: Date.now() / 1000 }
+                }) }), update: () => { writes++; } });
+            }
+        }
+    };
+    await assert.rejects(() => createRoomStore({}, sdk, 'fixture').join('0042'), /ルームIDは無効/);
+    assert.equal(writes, 2);
 });

@@ -12,9 +12,15 @@ export function randomId() {
 }
 
 export function parseInvite(value) {
-    const [roomId, secret, extra] = value.trim().toLowerCase().split('.');
-    if (extra !== undefined || !ID.test(roomId) || !ID.test(secret)) throw new Error('招待コードを確認してください');
-    return { roomId, secret };
+    const code = value.trim();
+    if (!/^[0-9]{4}$/.test(code)) throw new Error('4桁のルームIDを確認してください');
+    return code;
+}
+
+export function randomRoomCode() {
+    const entropy = new Uint16Array(1);
+    do { crypto.getRandomValues(entropy); } while (entropy[0] >= 60000);
+    return String(entropy[0] % 10000).padStart(4, '0');
 }
 
 export function onlineMode(location) {
@@ -54,7 +60,7 @@ export function applyMatchAcknowledgement(current, acknowledged) {
     return { revision: metadata.revision, state: { ...metadata.state, tools }, toolVersions };
 }
 
-export function createRoomStore(db, sdk, uid) {
+export function createRoomStore(db, sdk, uid, allocateCode = randomRoomCode) {
     const { doc, collection, getDocFromServer, getDocsFromServer, runTransaction, writeBatch, serverTimestamp,
         Timestamp, onSnapshot, onSnapshotsInSync } = sdk;
     const room = id => doc(db, 'recoveryRooms', id);
@@ -86,7 +92,19 @@ export function createRoomStore(db, sdk, uid) {
         if (data.closed || data.expiresAt.toMillis() <= Date.now()) throw new Error('ルームは終了しました');
         const side = data.host === uid ? 'a' : data.guest === uid ? 'b' : null;
         if (!side) throw new Error('ルームに参加できません');
-        return { id, side, code: side === 'a' && !data.guest ? id + '.' + data.invite : '' };
+        const result = { id, side, code: '' };
+        if (side === 'a' && !data.guest && /^[0-9]{4}$/.test(data.invite)) {
+            try {
+                const current = (await getDocFromServer(invitation(data.invite))).data();
+                if (current?.room === id) {
+                    result.code = data.invite;
+                    result.codeExpiresAt = current.createdAt.toMillis() + INVITE_TTL * 1000;
+                }
+            } catch (error) {
+                if (error.code !== 'permission-denied') throw error;
+            }
+        }
+        return result;
     }
 
     async function readMatch(id) {
@@ -99,29 +117,39 @@ export function createRoomStore(db, sdk, uid) {
         uid,
         async create(state) {
             const id = randomId();
-            const secret = randomId();
-            const tx = writeBatch(db);
-            tx.set(room(id), { host: uid, guest: null, invite: secret,
-                expiresAt: Timestamp.fromMillis(Date.now() + ROOM_TTL_MS), closed: false });
-            tx.set(invitation(secret), { room: id, createdAt: serverTimestamp(), guest: null });
             const { tools, ...matchState } = state;
-            tx.set(match(id), { revision: 0, state: matchState, changedAt: serverTimestamp() });
-            await tx.commit();
-            return { id, side: 'a', code: id + '.' + secret };
-        },
-        async join(code) {
-            const { roomId, secret } = parseInvite(code);
-            await runTransaction(db, async tx => {
-                const ref = invitation(secret);
-                const snap = await tx.get(ref);
-                if (!snap.exists() || snap.data().room !== roomId || snap.data().guest !== null
-                    || snap.data().createdAt.seconds + INVITE_TTL <= Date.now() / 1000) {
-                    throw new Error('招待は無効、使用済み、または期限切れです');
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const code = allocateCode();
+                const startedAt = Date.now();
+                const tx = writeBatch(db);
+                tx.set(room(id), { host: uid, guest: null, invite: code,
+                    expiresAt: Timestamp.fromMillis(Date.now() + ROOM_TTL_MS), closed: false });
+                tx.set(invitation(code), { room: id, createdAt: serverTimestamp(), guest: null });
+                tx.set(match(id), { revision: 0, state: { ...matchState, clockAt: Date.now() }, changedAt: serverTimestamp() });
+                try {
+                    await tx.commit();
+                    return { id, side: 'a', code, codeExpiresAt: startedAt + INVITE_TTL * 1000 };
+                } catch (error) {
+                    if (error.code !== 'permission-denied' || attempt === 4) throw error;
                 }
-                tx.update(room(roomId), { guest: uid });
+            }
+        },
+        async join(input) {
+            const code = parseInvite(input);
+            let expectedRoom;
+            await runTransaction(db, async tx => {
+                const ref = invitation(code);
+                const data = (await tx.get(ref)).data();
+                if (!data || !ID.test(data.room) || data.guest !== null
+                    || data.createdAt.seconds + INVITE_TTL <= Date.now() / 1000
+                    || (expectedRoom && expectedRoom !== data.room)) {
+                    throw new Error('ルームIDは無効、使用済み、または期限切れです');
+                }
+                expectedRoom = data.room;
+                tx.update(room(expectedRoom), { guest: uid });
                 tx.update(ref, { guest: uid });
             });
-            return { id: roomId, side: 'b', code: '' };
+            return { id: expectedRoom, side: 'b', code: '' };
         },
         resume,
         // A fresh server check also covers a quiet room with no recent listener events.
@@ -259,7 +287,7 @@ export async function connectRoom(location) {
     await auth.authStateReady();
     const user = auth.currentUser ?? (await authentication.signInAnonymously(auth)).user;
     const store = createRoomStore(db, firestore, user.uid);
-    return { ...store, iceServers: isDemo ? [] : approvedOnline.iceServers ?? [] };
+    return { ...store, projectId: config.projectId, iceServers: isDemo ? [] : approvedOnline.iceServers ?? [] };
 }
 
 const connectedDatabases = new WeakSet();

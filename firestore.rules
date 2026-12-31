@@ -156,28 +156,29 @@ service cloud.firestore {
       return exact(v, ['revision','state','changedAt'])
         && integer(v.revision,0,100000000) && v.changedAt == request.time;
     }
+    function validCode(code) { return code is string && code.matches('^[0-9]{4}$'); }
     function acceptSeat(id, old, next) {
       let before = get(invitePath(old.invite)).data;
       let after = getAfter(invitePath(old.invite)).data;
       return old.host != uid() && old.guest == null && next.guest == uid()
         && next.diff(old).affectedKeys().hasOnly(['guest']) && before.room == id
-        && before.guest == null && fresh(before) && after.guest == uid();
+        && before.guest == null && fresh(before) && after.room == id && after.guest == uid();
     }
     match /recoveryRooms/{id} {
       allow get: if member(resource.data) && active(resource.data);
       allow create: if signedIn() && validId(id)
         && exact(request.resource.data, ['host','guest','invite','expiresAt','closed'])
         && request.resource.data.host == uid() && request.resource.data.guest == null
-        && request.resource.data.closed == false && validId(request.resource.data.invite)
+        && request.resource.data.closed == false && validCode(request.resource.data.invite)
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(12, 'h') + duration.value(1, 'm')
         && getAfter(invitePath(request.resource.data.invite)).data.room == id
         && getAfter(invitePath(request.resource.data.invite)).data.createdAt == request.time;
       allow update: if signedIn() && active(resource.data)
-        && (acceptSeat(id, resource.data, request.resource.data)
-          || (member(resource.data) && request.resource.data.closed == true
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed'])));
+        && ((member(resource.data) && request.resource.data.closed == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']))
+          || (validCode(resource.data.invite) && acceptSeat(id, resource.data, request.resource.data)));
 
     function updateMatch(id) {
       let roster = get(roomPath(id)).data;
@@ -239,20 +240,29 @@ service cloud.firestore {
           && owner(get(roomPath(id)).data) && signal(request.resource.data);
       }
     }
-    match /recoveryInvites/{secret} {
-      allow get: if signedIn() && validId(secret) && resource.data.guest == null && fresh(resource.data);
-      allow create: if signedIn() && validId(secret)
-        && exact(request.resource.data, ['room','createdAt','guest'])
-        && validId(request.resource.data.room) && request.resource.data.createdAt == request.time
-        && request.resource.data.guest == null
-        && getAfter(roomPath(request.resource.data.room)).data.host == uid()
-        && getAfter(roomPath(request.resource.data.room)).data.invite == secret
-        && !exists(roomPath(request.resource.data.room));
-      allow update: if signedIn() && resource.data.guest == null && fresh(resource.data)
-        && request.resource.data.guest == uid()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest'])
-        && getAfter(roomPath(resource.data.room)).data.guest == uid()
-        && get(roomPath(resource.data.room)).data.guest == null;
+    match /recoveryInvites/{code} {
+      function newAllocation(next) {
+        return exact(next, ['room','createdAt','guest']) && validId(next.room)
+          && next.createdAt == request.time && next.guest == null
+          && !exists(roomPath(next.room))
+          && getAfter(roomPath(next.room)).data.host == uid()
+          && getAfter(roomPath(next.room)).data.invite == code;
+      }
+      function consume(old, next) {
+        return old.guest == null && fresh(old) && next.guest == uid()
+          && next.diff(old).affectedKeys().hasOnly(['guest'])
+          && active(get(roomPath(old.room)).data)
+          && get(roomPath(old.room)).data.invite == code
+          && get(roomPath(old.room)).data.guest == null
+          && getAfter(roomPath(old.room)).data.guest == uid();
+      }
+      allow get: if signedIn() && validCode(code) && resource.data.guest == null
+        && fresh(resource.data) && active(get(roomPath(resource.data.room)).data);
+      allow create: if signedIn() && validCode(code) && newAllocation(request.resource.data);
+      allow update: if signedIn() && validCode(code)
+        && (consume(resource.data, request.resource.data)
+          || ((!fresh(resource.data) || get(roomPath(resource.data.room)).data.closed == true)
+            && newAllocation(request.resource.data)));
     }
   }
 }
