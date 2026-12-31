@@ -71,6 +71,14 @@ test('persistent gate enforces service eligibility, room boundaries and revocati
         await denied(() => sdk.deleteDoc(gatePath(db)));
     }
 
+    const profiles = await host.readMatch(room.id);
+    await denied(() => host.update(room.id, profiles, { ...profiles.state, deckB: 'not the host' }));
+    await denied(() => guest.update(room.id, profiles, { ...profiles.state, deckA: 'not the guest' }));
+    await denied(() => host.update(room.id, profiles, { ...profiles.state, deckA: 'x'.repeat(41) }));
+    const profileUpdate = await host.update(room.id, profiles, { ...profiles.state, deckA: '<カード>', effects: 'deluxe' });
+    assert.equal(profileUpdate.state.clockAt, profiles.state.clockAt);
+    assert.equal((await guest.readMatch(room.id)).state.deckA, '<カード>');
+
     let series = await host.readMatch(room.id);
     series = await host.update(room.id, series, { ...series.state, matchFormat: 'BO3' });
     for (const score of [1, 2]) {

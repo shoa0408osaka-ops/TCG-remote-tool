@@ -108,6 +108,7 @@ service cloud.firestore {
     }
     function eventPayload(v, type) {
       return type == 'dice' ? exact(v, ['id','type','value']) && integer(v.value, 1, 6)
+        : type == 'shield_break' ? exact(v, ['id','type'])
         : type == 'coin' ? exact(v, ['id','type','value']) && v.value in ['heads','tails']
         : type == 'order' ? exact(v, ['id','type','value']) && side(v.value)
         : type in ['banner','timeup'] ? exact(v, ['id','type','msg','mode']) && text(v.msg, 200) && mode(v.mode)
@@ -117,18 +118,19 @@ service cloud.firestore {
     }
     function stateShape(v) {
       return exact(v, ['nameA','nameB','colorA','colorB','firstPlayer','currentTurn',
-        'turnCountA','turnCountB','gameTitle','matchFormat','matchWinsA','matchWinsB',
+        'deckA','deckB','effects','turnCountA','turnCountB','gameTitle','matchFormat','matchWinsA','matchWinsB',
         'timerMode','timeLimitSec','byoyomiSec','timerSharedSec','timerASec','timerBSec',
         'timerRunning','clockAt','result','lastAction']);
     }
     function playerFields(v) {
-      return text(v.nameA, 40) && text(v.nameB, 40) && color(v.colorA) && color(v.colorB);
+      return text(v.nameA, 40) && text(v.nameB, 40) && color(v.colorA) && color(v.colorB)
+        && text(v.deckA, 40) && text(v.deckB, 40);
     }
     function roundFields(v) {
       return side(v.firstPlayer) && side(v.currentTurn) && count(v.turnCountA) && count(v.turnCountB)
         && v.gameTitle in ['yugioh','dm','pokeca','digimon','loveca','mtg','nijisanji']
         && v.matchFormat in ['BO1','BO3','BO5'] && count(v.matchWinsA) && count(v.matchWinsB)
-        && v.result in [null,'a','b','timeup'];
+        && v.effects in ['normal','deluxe'] && v.result in [null,'a','b','timeup'];
     }
     function timerFields(v) {
       return v.timerMode in ['countup','countdown','stopwatch','chess']
@@ -145,9 +147,9 @@ service cloud.firestore {
     function stateUpdate(old, next) {
       let changed = next.diff(old).affectedKeys();
       return stateShape(next)
-        && (!changed.hasAny(['nameA','nameB','colorA','colorB']) || playerFields(next))
+        && (!changed.hasAny(['nameA','nameB','colorA','colorB','deckA','deckB']) || playerFields(next))
         && (!changed.hasAny(['firstPlayer','currentTurn','turnCountA','turnCountB','gameTitle',
-          'matchFormat','matchWinsA','matchWinsB','result']) || roundFields(next))
+          'matchFormat','matchWinsA','matchWinsB','result','effects']) || roundFields(next))
         && (!changed.hasAny(['timerMode','timeLimitSec','byoyomiSec','timerSharedSec','timerASec',
           'timerBSec','timerRunning','clockAt']) || timerFields(next))
         && (!changed.hasAny(['lastAction']) || event(next.lastAction));
@@ -190,8 +192,8 @@ service cloud.firestore {
     }
     function updateState(roster, old, next) {
       return stateUpdate(old, next)
-        && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB
-          : old.nameA == next.nameA && old.colorA == next.colorA)
+        && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB && old.deckB == next.deckB
+          : old.nameA == next.nameA && old.colorA == next.colorA && old.deckA == next.deckA)
         && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
         && resultTransition(old, next);
     }

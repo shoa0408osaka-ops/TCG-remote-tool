@@ -10,6 +10,7 @@ export const createInitialTools = () => ({
 
 export const createDefaultState = () => ({
     nameA: 'プレイヤーA', nameB: 'プレイヤーB', colorA: 'sky', colorB: 'rose',
+    deckA: '', deckB: '', effects: 'normal',
     firstPlayer: 'a', currentTurn: 'a', turnCountA: 0, turnCountB: 0,
     gameTitle: 'yugioh', matchFormat: 'BO1', matchWinsA: 0, matchWinsB: 0,
     timerMode: 'countup', timeLimitSec: 1200, byoyomiSec: 30,

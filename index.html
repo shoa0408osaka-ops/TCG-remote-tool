@@ -143,6 +143,9 @@
             background: rgba(250, 204, 21, 0.95) !important; color: #0f172a !important; border-color: #fef9c3 !important;
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 4px #ffffff; transform: scale(1.16);
         }
+        #deluxe-overlay { position:absolute; inset:0; z-index:35; pointer-events:none; }
+        #deluxe-overlay.blackout { background:#020617; }
+        #deluxe-overlay canvas { width:100%; height:100%; }
     </style>
 </head>
 <body class="flex flex-row w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
@@ -238,6 +241,11 @@
                 </div>
             </div>
 
+            <label class="block text-xs font-bold text-slate-200">演出モード
+                <select id="effect-mode" class="ml-2 rounded border border-slate-700 bg-slate-950 px-2 py-1">
+                    <option value="normal">通常モード</option><option value="deluxe">豪華演出モード</option>
+                </select>
+            </label>
             <button id="btn-apply-settings" type="button" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs tracking-wider cursor-pointer transition">設定を反映して閉じる</button>
         </div>
     </div>
@@ -320,13 +328,15 @@
                     <span id="turn-label" class="text-sm font-black tracking-wide">プレイヤーA のターン</span>
                 </div>
                 <div class="px-2.5 py-1 rounded-xl bg-slate-900/80 border border-slate-700/70 backdrop-blur-md text-[10px] flex items-center gap-1.5">
-                    <span id="badge-name-a" class="font-bold">プレイヤーA</span>:<span id="badge-order-a" class="font-bold text-amber-300">先攻</span><span id="badge-turns-a" class="font-mono font-black text-white">(T0)</span>
+                    <span id="badge-name-a" class="font-bold truncate max-w-[11rem]">プレイヤーA</span>:<span id="badge-order-a" class="font-bold text-amber-300">先攻</span><span id="badge-turns-a" class="font-mono font-black text-white">(T0)</span>
                     <span class="text-slate-600">|</span>
-                    <span id="badge-name-b" class="font-bold">プレイヤーB</span>:<span id="badge-order-b" class="font-bold text-slate-300">後攻</span><span id="badge-turns-b" class="font-mono font-black text-white">(T0)</span>
+                    <span id="badge-name-b" class="font-bold truncate max-w-[11rem]">プレイヤーB</span>:<span id="badge-order-b" class="font-bold text-slate-300">後攻</span><span id="badge-turns-b" class="font-mono font-black text-white">(T0)</span>
                 </div>
             </div>
             <div id="subtle-settings-info" class="text-[9px] text-slate-400/80 px-1 tracking-wide">BO1 / カウントアップ / 遊戯王</div>
         </div>
+
+        <div id="deluxe-overlay" class="hidden" aria-hidden="true"><canvas></canvas></div>
 
         <!-- 右下：制限時間・経過時間タイマー（2回り拡大） -->
         <div class="absolute bottom-3 right-3 z-20 flex items-center gap-2">
@@ -433,6 +443,10 @@
                 <div>
                     <label for="self-name-input" id="self-name-label" class="block text-[9px] font-bold text-slate-400 mb-0.5">自分の名前</label>
                     <input id="self-name-input" type="text" value="プレイヤーA" placeholder="名前を入力" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100 focus:outline-none focus:border-sky-500" />
+                </div>
+                <div>
+                    <label for="self-deck-input" class="block text-[9px] font-bold text-slate-400 mb-0.5">デッキ名</label>
+                    <input id="self-deck-input" type="text" maxlength="40" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100" />
                 </div>
                 <div>
                     <span class="block text-[9px] font-bold text-slate-400 mb-1">自分のカラー</span>
@@ -741,6 +755,75 @@
             return `<div class="animate-coin w-24 h-24 rounded-full bg-gradient-to-br ${isHeads?'from-amber-300 to-yellow-600':'from-slate-200 to-slate-500'} border-4 border-white/60 shadow-2xl flex items-center justify-center"><span class="text-3xl font-black text-slate-900">${isHeads?'表':'裏'}</span></div>`;
         }
 
+        const deluxeOverlay = document.getElementById('deluxe-overlay');
+        const deluxeCanvas = deluxeOverlay.querySelector('canvas');
+        const blackoutMs = 800;
+        let deluxeFrame, deluxeTimer;
+        function clearDeluxe() {
+            cancelAnimationFrame(deluxeFrame);
+            clearTimeout(deluxeTimer);
+            deluxeOverlay.classList.add('hidden');
+            deluxeOverlay.classList.remove('blackout');
+            deluxeCanvas.hidden = false;
+        }
+        async function playShatterSound() {
+            if (!isSeEnabled || seVolume <= 0) return;
+            // Respect the browser's existing audio unlock. Synthesize a short glass-like transient.
+            const ctx = await ensureAudioCtx();
+            if (ctx?.state !== 'running') return;
+            const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.24), ctx.sampleRate);
+            const samples = buffer.getChannelData(0);
+            for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-6 * i / samples.length);
+            const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+            source.buffer = buffer;
+            filter.type = 'highpass'; filter.frequency.value = 1900;
+            gain.gain.value = seVolume * 0.65;
+            source.connect(filter).connect(gain).connect(ctx.destination);
+            source.start();
+        }
+        function showShatter() {
+            clearDeluxe();
+            const ctx = deluxeCanvas.getContext('2d');
+            if (!ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                void playShatterSound();
+                return;
+            }
+            const width = deluxeCanvas.width = deluxeOverlay.parentElement.clientWidth;
+            const height = deluxeCanvas.height = deluxeOverlay.parentElement.clientHeight;
+            const x = width * 0.5, y = height * 0.47;
+            const rays = Array.from({ length: 18 }, (_, i) => {
+                const angle = (i + Math.random() * 0.65) / 18 * Math.PI * 2;
+                return { dx: Math.cos(angle) * width * (0.28 + Math.random() * 0.4),
+                    dy: Math.sin(angle) * height * (0.35 + Math.random() * 0.5) };
+            });
+            deluxeOverlay.classList.remove('hidden');
+            const start = performance.now();
+            let sounded = false;
+            function frame(now) {
+                const elapsed = now - start;
+                if (elapsed >= 650) { clearDeluxe(); return; }
+                const growth = Math.min(1, elapsed / 150);
+                const drift = Math.max(0, (elapsed - 150) / 500);
+                if (drift > 0 && !sounded) { sounded = true; void playShatterSound(); }
+                ctx.clearRect(0, 0, width, height);
+                ctx.globalAlpha = (1 - drift) * 0.85;
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#def6ff';
+                ctx.fillStyle = '#b9dcfa30';
+                rays.forEach(({ dx, dy }, i) => {
+                    const next = rays[(i + 1) % rays.length];
+                    ctx.beginPath();
+                    ctx.moveTo(x + dx * drift * 0.4, y + dy * drift * 0.4);
+                    ctx.lineTo(x + dx * (growth + drift * 0.4), y + dy * (growth + drift * 0.4));
+                    ctx.lineTo(x + next.dx * growth + dx * drift * 0.4, y + next.dy * growth + dy * drift * 0.4);
+                    ctx.closePath();
+                    ctx.fill(); ctx.stroke();
+                });
+                deluxeFrame = requestAnimationFrame(frame);
+            }
+            deluxeFrame = requestAnimationFrame(frame);
+        }
+
         function triggerSharedAnimation(act) {
             if (act.type === 'dice') showOverlay('6面サイコロ', getDiceSvg(act.value), `出目：${act.value}`);
             else if (act.type === 'coin') showOverlay('コイントス', getCoinSvg(act.value === 'heads'), act.value === 'heads' ? '表 (HEADS)' : '裏 (TAILS)');
@@ -750,7 +833,16 @@
             }
             else if (act.type === 'banner') showBannerOverlay(act.msg, act.mode || 'phase', true);
             else if (act.type === 'turn_count' || act.type === 'match_start') showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
-            else if (act.type === 'victory') showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
+            else if (act.type === 'shield_break' && state.gameTitle === 'dm' && state.effects === 'deluxe') showShatter();
+            else if (act.type === 'victory') {
+                const reveal = () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
+                if (state.gameTitle !== 'dm' || state.effects !== 'deluxe') { reveal(); return; }
+                clearDeluxe();
+                deluxeCanvas.hidden = true;
+                deluxeOverlay.classList.add('blackout');
+                deluxeOverlay.classList.remove('hidden');
+                deluxeTimer = setTimeout(() => { clearDeluxe(); reveal(); }, blackoutMs);
+            }
             else if (act.type === 'timeup') showPersistentMessage(act.msg, act.mode, true);
         }
 
@@ -764,6 +856,7 @@
         els.btnOpenSettings.addEventListener('click', () => {
             draftMatchFormat = state.matchFormat; draftTimerMode = state.timerMode;
             els.gameTitleSelect.value = state.gameTitle;
+            document.getElementById('effect-mode').value = state.effects;
             els.settingTimeMin.value = Math.floor(state.timeLimitSec / 60); els.settingTimeSec.value = state.timeLimitSec % 60; els.settingByoyomiSec.value = state.byoyomiSec;
             syncSettingsModalUI(); els.settingsModal.classList.remove('hidden');
         });
@@ -776,14 +869,23 @@
                 showToast('対戦終了済みです。形式を変更する場合は数値をリセットしてください');
                 return;
             }
-            state.gameTitle = els.gameTitleSelect.value; state.matchFormat = draftMatchFormat; state.timerMode = draftTimerMode;
-            state.timeLimitSec = (Math.max(0, Math.min(99, Math.trunc(Number(els.settingTimeMin.value)) || 0)) * 60) + Math.max(0, Math.min(59, Math.trunc(Number(els.settingTimeSec.value)) || 0));
-            state.byoyomiSec = Math.max(0, Math.min(120, Math.trunc(Number(els.settingByoyomiSec.value || 30)) || 0));
-            state.clockAt = Date.now();
-            if (state.timerMode === 'countup') state.timerSharedSec = 0;
-            else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
-            else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
-            state.timerRunning = state.result === null; els.settingsModal.classList.add('hidden'); els.memoPopover.classList.add('hidden'); pushState();
+            const timeLimit = (Math.max(0, Math.min(99, Math.trunc(Number(els.settingTimeMin.value)) || 0)) * 60)
+                + Math.max(0, Math.min(59, Math.trunc(Number(els.settingTimeSec.value)) || 0));
+            const byoyomi = Math.max(0, Math.min(120, Math.trunc(Number(els.settingByoyomiSec.value || 30)) || 0));
+            const timerChanged = draftTimerMode !== state.timerMode || timeLimit !== state.timeLimitSec || byoyomi !== state.byoyomiSec;
+            state.gameTitle = els.gameTitleSelect.value;
+            state.matchFormat = draftMatchFormat;
+            state.effects = document.getElementById('effect-mode').value;
+            if (timerChanged) {
+                state.timerMode = draftTimerMode;
+                state.timeLimitSec = timeLimit;
+                state.byoyomiSec = byoyomi;
+                state.clockAt = Date.now();
+                if (state.timerMode === 'countup') state.timerSharedSec = 0;
+                else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
+                else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
+                state.timerRunning = state.result === null;
+            } els.settingsModal.classList.add('hidden'); els.memoPopover.classList.add('hidden'); pushState();
         });
 
         async function ensureAudioCtx() {
@@ -859,6 +961,7 @@
                         saving = false;
                         state = structuredClone(committed.state);
                         renderAll();
+                        if (!networkInterrupted && matchReady) displayAction();
                         refreshSync();
                     }
                 }
@@ -879,15 +982,18 @@
                 logEvent('対戦の同期が中断されました');
             }
             session.syncWasReady = ready;
-            if (ready && committed && !session.nameRestored) {
+            if (ready && committed && !saving && !scheduled && !session.nameRestored) {
                 session.nameRestored = true;
                 const name = savedName();
                 const field = myRole === 'a' ? 'nameA' : 'nameB';
                 if (name && state[field] !== name) {
                     state[field] = name;
                     els.selfNameInput.value = name;
-                    pushState();
                 }
+                const deck = savedProfile('deck');
+                const deckField = myRole === 'a' ? 'deckA' : 'deckB';
+                if (deck !== null) state[deckField] = deck;
+                if (state[field] !== committed.state[field] || state[deckField] !== committed.state[deckField]) pushState();
             }
             if (!ready && media) {
                 const old = media;
@@ -927,13 +1033,14 @@
         }
         els.btnClearLog.addEventListener('click', () => els.actionLog.replaceChildren());
 
-        function nameKey() {
-            return isOnline ? 'tcg:name:' + store.projectId + ':' + store.uid : 'tcg:name:local';
+        function profileKey(field) {
+            return 'tcg:' + field + ':' + (isOnline ? store.projectId + ':' + store.uid : 'local');
         }
-        function savedName() {
-            try { return localStorage.getItem(nameKey())?.trim().slice(0, 40) || ''; }
-            catch { return ''; }
+        function savedProfile(field) {
+            try { return localStorage.getItem(profileKey(field))?.trim().slice(0, 40) ?? null; }
+            catch { return null; }
         }
+        const savedName = () => savedProfile('name') || '';
 
         let codeExpiryTimer;
         function renderRoomCode() {
@@ -1018,7 +1125,8 @@
                             els.selfNameInput.value = state[myRole === 'a' ? 'nameA' : 'nameB'];
                         }
                         if (state.result === null && committed.state.lastAction?.type === 'match_start') hidePersistentMessage();
-                        displayAction();
+                        if (networkInterrupted || !navigator.onLine) lastSeenActionId = state.lastAction?.id;
+                        else displayAction();
                         renderAll();
                         if (!wasReady && peerPresent && roomReady && !media) startMedia();
                     }
@@ -1080,6 +1188,7 @@
             showEndedHistory();
             els.settingsModal.classList.add('hidden');
             hidePersistentMessage();
+            clearDeluxe();
             els.modalStatus.textContent = message;
         }
 
@@ -1108,6 +1217,7 @@
             roomId = 'LOCAL';
             state = createDefaultState();
             state.nameA = savedName() || state.nameA;
+            state.deckA = savedProfile('deck') || '';
             els.actionLog.replaceChildren();
             setSyncBadge('ローカルモード', 'text-amber-300', 'bg-amber-300');
             enterAppUI();
@@ -1314,12 +1424,18 @@
 
         function renderAll() { renderCommonState(); renderTitleTools(); renderColorSwatches(); renderTimerUI(); }
 
+        const deckInput = document.getElementById('self-deck-input');
+        function playerDisplay(side) {
+            const [name, deck] = side === 'a' ? [state.nameA, state.deckA] : [state.nameB, state.deckB];
+            return deck ? name + ' ［' + deck + '］' : name;
+        }
         function renderCommonState() {
+            if (document.activeElement !== deckInput) deckInput.value = myRole === 'a' ? state.deckA : state.deckB;
             const cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
             document.documentElement.style.setProperty('--p-a-glow', cfgA.glow); document.documentElement.style.setProperty('--p-a-glow-soft', cfgA.soft);
             document.documentElement.style.setProperty('--p-b-glow', cfgB.glow); document.documentElement.style.setProperty('--p-b-glow-soft', cfgB.soft);
             els.bandA.style.background = cfgA.bandBg; els.bandB.style.background = cfgB.bandBg;
-            els.badgeNameA.textContent = state.nameA; els.badgeNameA.style.color = cfgA.text; els.badgeNameB.textContent = state.nameB; els.badgeNameB.style.color = cfgB.text;
+            els.badgeNameA.textContent = playerDisplay('a'); els.badgeNameA.style.color = cfgA.text; els.badgeNameB.textContent = playerDisplay('b'); els.badgeNameB.style.color = cfgB.text;
             els.badgeTurnsA.textContent = `(T${state.turnCountA})`; els.badgeTurnsB.textContent = `(T${state.turnCountB})`;
             els.selfCamName.textContent = myRole === 'a' ? state.nameA : state.nameB;
             const myCfg = myRole === 'a' ? cfgA : cfgB; els.selfCamBox.style.borderColor = myCfg.border; els.selfRoleDot.style.backgroundColor = myCfg.border;
@@ -1457,7 +1573,7 @@
         window.resetYugiohSide = (side) => { state.tools.yugioh[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0,0,0]; pushState(); };
         window.resetDmSideCounters = (side) => { state.tools.dm[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0]; pushState(); };
         window.resetMtgSide = (side) => { state.tools.mtg[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0,0,0]; pushState(); };
-        window.modDmShield = (side, d) => { const k = side === 'a' ? 'shieldA' : 'shieldB'; const cur = state.tools.dm[k]; if (cur === 0 && d < 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; } state.tools.dm[k] = Math.max(0, cur + d); pushState(); };
+        window.modDmShield = (side, d) => { const k = side === 'a' ? 'shieldA' : 'shieldB'; const cur = state.tools.dm[k]; if (cur === 0 && d < 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; } state.tools.dm[k] = Math.max(0, cur + d); if (d < 0 && state.effects === 'deluxe') { void ensureAudioCtx(); state.lastAction = { id: randomId(), type: 'shield_break' }; } pushState(); };
         window.modDmManaMax = (side, d) => { const dm = state.tools.dm; if (side === 'a') { dm.manaMaxA = Math.max(0, dm.manaMaxA + d); dm.manaAvailA = d > 0 ? Math.min(dm.manaMaxA, dm.manaAvailA + d) : Math.min(dm.manaAvailA, dm.manaMaxA); } else { dm.manaMaxB = Math.max(0, dm.manaMaxB + d); dm.manaAvailB = d > 0 ? Math.min(dm.manaMaxB, dm.manaAvailB + d) : Math.min(dm.manaAvailB, dm.manaMaxB); } pushState(); };
         window.modDmManaAvail = (side, d) => { const dm = state.tools.dm; if (side === 'a') dm.manaAvailA = Math.max(0, Math.min(dm.manaMaxA, dm.manaAvailA + d)); else dm.manaAvailB = Math.max(0, Math.min(dm.manaMaxB, dm.manaAvailB + d)); pushState(); };
         window.modPokecaSide = (side, d) => { const k = side === 'a' ? 'sideA' : 'sideB'; const next = Math.max(0, state.tools.pokeca[k] + d); state.tools.pokeca[k] = next; pushState(); if (next === 0) triggerVictory(side); };
@@ -1510,6 +1626,7 @@
                 showToast('対戦終了済みです。続ける場合は数値をリセットしてください');
                 return;
             }
+            clearDeluxe();
             state.tools = createInitialTools(); state.currentTurn = state.firstPlayer;
             state.turnCountA = state.currentTurn === 'a' ? 1 : 0; state.turnCountB = state.currentTurn === 'b' ? 1 : 0;
             state.result = null; state.clockAt = Date.now(); prevShieldA = 5; prevShieldB = 5;
@@ -1529,6 +1646,7 @@
         els.btnFlipCoin.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; const val = Math.random() < 0.5 ? 'heads' : 'tails'; const act = { id: randomId(), type: 'coin', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
 
         els.btnResetAll.addEventListener('click', () => {
+            clearDeluxe();
             state.tools = createInitialTools(); state.turnCountA = 0; state.turnCountB = 0; state.matchWinsA = 0; state.matchWinsB = 0;
             prevShieldA = 5; prevShieldB = 5;
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
@@ -1539,7 +1657,14 @@
 
         els.btnToggleSe.addEventListener('click', () => { isSeEnabled = !isSeEnabled; els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF'; });
         els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
-        els.selfNameInput.addEventListener('input', (e) => { const name = e.target.value.trim().slice(0, 40); try { localStorage.setItem(nameKey(), name); } catch {} const val = name || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
+        els.selfNameInput.addEventListener('input', (e) => { const name = e.target.value.trim().slice(0, 40); try { localStorage.setItem(profileKey('name'), name); } catch {} const val = name || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
+        deckInput.addEventListener('change', () => {
+            const deck = deckInput.value.trim().slice(0, 40);
+            try { localStorage.setItem(profileKey('deck'), deck); } catch {}
+            if (!canEdit()) return;
+            state[myRole === 'a' ? 'deckA' : 'deckB'] = deck;
+            pushState();
+        });
         els.btnCopyRoom.addEventListener('click', async () => {
             if (!session?.code || Date.now() >= session.codeExpiresAt) {
                 renderRoomCode();
