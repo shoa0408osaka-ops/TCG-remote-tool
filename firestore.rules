@@ -64,22 +64,24 @@ service cloud.firestore {
         && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4)
         && v.mode in [1,2] && (v.roundId == null || validId(v.roundId));
     }
+    function nijiOff(board) {
+      return board.litA == [0,0,0,0,0,0,0] && board.litB == board.litA;
+    }
     function nijiTransition(old, next, previous, current) {
-      let sameLights = next.litA == old.litA && next.litB == old.litB;
-      let off = next.litA == [0,0,0,0,0,0,0] && next.litB == next.litA;
-      let sameColors = next.colorsA == old.colorsA && next.colorsB == old.colorsB;
+      let action = current.lastAction;
+      let event = action == null || action == previous.lastAction ? '' : action.type;
       let inactive = old.roundId == null || previous.result != null;
-      return (current.gameTitle == 'nijisanji' && latestAction(previous, current, 'match_start')
-          && inactive && current.result == null && next.mode == old.mode && off && next.phaseIndex == 0
-          && next.roundId == current.lastAction.id
-          && (next.mode == 1 ? sameColors : arrangement(next.colorsA) && arrangement(next.colorsB)))
-        || (sameColors && next.roundId == null && off
-          && (next.mode == old.mode && latestAction(previous, current, 'match_reset')
-            || next.mode != old.mode && inactive && current.gameTitle == 'nijisanji'
-              && latestAction(previous, current, 'niji_mode')))
-        || (sameColors && next.roundId == old.roundId && next.mode == old.mode
-          && (sameLights || !inactive && current.gameTitle == 'nijisanji')
-          && !(current.gameTitle == 'nijisanji' && latestAction(previous, current, 'match_start')));
+      return current.gameTitle == 'nijisanji' && event == 'match_start'
+        ? inactive && current.result == null && next.mode == old.mode && next.phaseIndex == 0
+          && next.roundId == action.id && nijiOff(next)
+          && (next.mode == 1 ? next.colorsA == old.colorsA && next.colorsB == old.colorsB
+            : arrangement(next.colorsA) && arrangement(next.colorsB))
+        : next.colorsA == old.colorsA && next.colorsB == old.colorsB
+          && (next.roundId == old.roundId && next.mode == old.mode
+            && (!inactive && current.gameTitle == 'nijisanji' || next.litA == old.litA && next.litB == old.litB)
+            || next.roundId == null && nijiOff(next)
+              && (next.mode == old.mode && event == 'match_reset'
+                || next.mode != old.mode && inactive && current.gameTitle == 'nijisanji' && event == 'niji_mode'));
     }
     function yugioh(v) {
       return exact(v, ['lpA','lpB','countersA','countersB','phaseIndex','chainCount','noChainA','noChainB'])
@@ -94,11 +96,24 @@ service cloud.firestore {
         && integer(v.manaAvailA, 0, v.manaMaxA) && integer(v.manaAvailB, 0, v.manaMaxB)
         && counters3(v.countersA) && counters3(v.countersB);
     }
+    function lovecaShape(v) {
+      return exact(v, ['noteCountA','noteCountB','heartsA','heartsB','cyalumeA','cyalumeB','requiredA','requiredB','phaseIndex']);
+    }
     function loveca(v) {
-      return exact(v, ['noteCountA','noteCountB','heartsA','heartsB','cyalumeA','cyalumeB','requiredA','requiredB','phaseIndex'])
-        && integer(v.noteCountA, 0, 3) && integer(v.noteCountB, 0, 3)
+      return lovecaShape(v) && integer(v.noteCountA, 0, 3) && integer(v.noteCountB, 0, 3)
         && counters6(v.heartsA) && counters6(v.heartsB) && count(v.cyalumeA) && count(v.cyalumeB)
         && counters7(v.requiredA) && counters7(v.requiredB) && integer(v.phaseIndex, 0, 5);
+    }
+    function lovecaChanges(v, old) {
+      let changed = v.diff(old).affectedKeys();
+      return lovecaShape(v)
+        && (!changed.hasAny(['noteCountA','noteCountB']) || integer(v.noteCountA, 0, 3) && integer(v.noteCountB, 0, 3))
+        && (!changed.hasAny(['heartsA']) || counters6(v.heartsA))
+        && (!changed.hasAny(['heartsB']) || counters6(v.heartsB))
+        && (!changed.hasAny(['requiredA']) || counters7(v.requiredA))
+        && (!changed.hasAny(['requiredB']) || counters7(v.requiredB))
+        && (!changed.hasAny(['cyalumeA','cyalumeB']) || count(v.cyalumeA) && count(v.cyalumeB))
+        && (!changed.hasAny(['phaseIndex']) || integer(v.phaseIndex, 0, 5));
     }
     function holo(v) {
       return exact(v, ['lifeA','lifeB','initialA','initialB','started'])
@@ -329,14 +344,26 @@ service cloud.firestore {
         && (next.state == old.state || updateState(id, roster, old.state, next.state, next.revision));
     }
     function updateState(id, roster, old, next, revision) {
-      return stateUpdate(old, next)
-        && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB && old.deckB == next.deckB
-          : old.nameA == next.nameA && old.colorA == next.colorA && old.deckA == next.deckA)
-        && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
-        && resultTransition(old, next)
-        && (!(next.gameTitle in ['xross','holoca']) || newerOutcome(id, old, next))
-        && (next.gameTitle != 'xross' || !latestAction(old, next, 'match_start') || toolStarted(id, 'xross', next, revision))
-        && (next.gameTitle != 'nijisanji' || !latestAction(old, next, 'match_start') || toolStarted(id, 'nijisanji', next, revision));
+      return old.gameTitle == 'nijisanji' && next.gameTitle == 'nijisanji'
+          && latestAction(old, next, 'match_start')
+        ? startNijiState(id, old, next, revision)
+        : stateUpdate(old, next)
+          && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB && old.deckB == next.deckB
+            : old.nameA == next.nameA && old.colorA == next.colorA && old.deckA == next.deckA)
+          && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
+          && resultTransition(old, next)
+          && (!(next.gameTitle in ['xross','holoca']) || newerOutcome(id, old, next))
+          && (!(next.gameTitle in ['xross','nijisanji']) || !latestAction(old, next, 'match_start')
+            || toolStarted(id, next.gameTitle, next, revision));
+    }
+    function startNijiState(id, old, next, revision) {
+      // Only the game-start fields can change. Profile, settings and score retain their validated values.
+      return next.diff(old).affectedKeys().hasOnly(['currentTurn','turnCountA','turnCountB','result',
+          'timerSharedSec','timerASec','timerBSec','timerRunning','clockAt','lastAction'])
+        && next.result == null && next.timerRunning == true && !seriesComplete(old)
+        && side(next.currentTurn) && count(next.turnCountA) && count(next.turnCountB)
+        && timerFields(next) && clockCheckpoint(next.clockAt)
+        && event(next.lastAction) && toolStarted(id, 'nijisanji', next, revision);
     }
     function toolStarted(id, title, state, revision) {
       let tool = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/$(title)).data;
@@ -364,7 +391,8 @@ service cloud.firestore {
             && next.revision == value.context && (title == 'xross'
               ? xrossTransition(version == 1 ? emptyXross() : resource.data.values, value.values,
                 get(matchPath(id)).data.state, next.state, roster.host == uid())
-              : toolValues(title, value.values))
+              : title == 'loveca' && version > 1 ? lovecaChanges(value.values, resource.data.values)
+                : toolValues(title, value.values))
             && (title != 'nijisanji' || nijiTransition(
               version == 1 ? { 'mode': 1, 'colorsA': [0,1,2,3,4,5,6], 'colorsB': [0,1,2,3,4,5,6],
                 'roundId': null, 'litA': [0,0,0,0,0,0,0], 'litB': [0,0,0,0,0,0,0] }
