@@ -2009,7 +2009,7 @@
             niji.litB.fill(0);
         }
         window.toggleNijiSquare = (side, idx) => {
-            if (!canEdit() || state.gameTitle !== 'nijisanji' || !nijiRoundActive()
+            if (state.gameTitle !== 'nijisanji' || !nijiRoundActive()
                 || !Number.isInteger(idx) || idx < 0 || idx > 6) return;
             const board = state.tools.nijisanji;
             const lights = side === 'a' ? board.litA : board.litB;

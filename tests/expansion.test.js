@@ -29,7 +29,9 @@ test('クロスタの覚醒はダメージを維持し、次戦は最大ライ�
     const board = createDefaultState().tools.xross;
     board.leadersA[0] = { name: 'Fixture', color: 'blue', initialLife: 100, awakenedLife: 150, life: 70, awakened: false };
     const row = board.leadersA;
-    assert.equal(changeLeader({ ...row[0], life: 0 }, 'awaken').awakened, false);
+    const down = { ...row[0], life: 0 };
+    assert.equal(changeLeader(down, 'awaken').awakened, false);
+    assert.equal(changeLeader(down, 10).life, 10);
     row[0] = changeLeader(row[0], 'awaken');
     assert.equal(row[0].life, 120);
     assert.equal(changeLeader(row[0], 'awaken'), row[0]);
