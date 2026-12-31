@@ -1,5 +1,7 @@
 # No.012 検証記録
 
+このページはNo.012時点の記録。現行候補の判定は[No.016のT01〜T13判定](REMOTE_DAILY_USE.md#no016のt01t13判定)を参照。
+
 対象はNo.012の候補。実施先はFirestore/Auth Emulatorとループバック上のChromium。No.010の修正前提の別回線実機証跡は[正式復旧前レビュー](PRODUCTION_RECOVERY_REVIEW.md)に記録。本番・検証用Firebaseへのアクセス、デプロイ、課金設定の変更は行っていない。
 
 `npm test`、`npm run test:friends`、`npm run test:rules`、`npm run test:emulator`、`npm run test:trial` は合格。通常・試験用のブラウザ試験ではネイティブWebRTCケースをスキップした。16件登録時の作成、入室、複数文書更新、勝敗、メディアを含む正常操作で、エミュレーターのルール評価上限による拒否は観測されなかった。
