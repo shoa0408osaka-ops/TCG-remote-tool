@@ -158,7 +158,7 @@ export async function verifyV031Online(t, a, b, ready) {
         await both('[data-leader="' + side + '0"] [data-life]', '10/10');
     }
     await run(a, '#band-b button[onclick*="openLeaders"]');
-    assert.equal(await a.page.locator('#leader-fields fieldset:disabled').count(), 4);
+    assert.equal(await a.page.locator('#leader-fields fieldset:disabled').count(), 0);
     await run(a, '#leader-cancel');
     const card = (side, index) => '[data-leader="' + side + index + '"]';
     const dec = (side, index) => card(side, index) + ' button:text("−10")';

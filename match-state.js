@@ -19,17 +19,21 @@ export function lovecaTurn(first, phase) {
     return phase % 2 === 1 ? (first === 'a' ? 'b' : 'a') : first;
 }
 
-const emptyLeader = () => ({ name: '', initialLife: 0, awakenedLife: 0, color: 'blue', life: 0, awakened: false });
-const emptyRoster = () => Array.from({ length: 4 }, emptyLeader);
+const initialRoster = () => ['A', 'B', 'C', 'D'].map(name => ({
+    name, initialLife: 110, awakenedLife: 140, initialAtk: 0, awakenedAtk: 0,
+    color: 'blue', life: 110, awakened: false
+}));
 export const leaderColors = ['blue', 'red', 'yellow', 'green'];
 
 export function validLeaderSetup(leader) {
     return typeof leader.name === 'string' && leader.name.trim().length > 0 && leader.name.length <= 40
         && leaderColors.includes(leader.color)
+        && [leader.initialAtk, leader.awakenedAtk].every(atk => Number.isSafeInteger(atk) && atk >= 0)
         && [leader.initialLife, leader.awakenedLife].every(life => Number.isInteger(life) && life >= 1 && life <= 1000000);
 }
 
 export const maxLeaderLife = leader => leader.awakened ? leader.awakenedLife : leader.initialLife;
+export const leaderAtk = leader => leader.awakened ? leader.awakenedAtk : leader.initialAtk;
 export const maxPP = game => Math.min(2 + game, 5);
 
 export function nextXrossGame(board, game, carryAwakening) {
@@ -60,7 +64,7 @@ export const createInitialTools = () => ({
     loveca: { noteCountA: 0, noteCountB: 0, heartsA: [0,0,0,0,0,0], heartsB: [0,0,0,0,0,0], cyalumeA: 0, cyalumeB: 0, requiredA: Array(7).fill(0), requiredB: Array(7).fill(0), phaseIndex: 0 },
     mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
     holoca: { lifeA: 6, lifeB: 6, initialA: 6, initialB: 6, started: false },
-    xross: { game: 1, started: false, roundId: null, ppA: 3, ppB: 3, leadersA: emptyRoster(), leadersB: emptyRoster() },
+    xross: { game: 1, started: false, roundId: null, ppA: 3, ppB: 3, leadersA: initialRoster(), leadersB: initialRoster() },
     nijisanji: { litA: Array(7).fill(0), litB: Array(7).fill(0), colorsA: fixedColors(), colorsB: fixedColors(), mode: 1, phaseIndex: 0, roundId: null }
 });
 
@@ -71,7 +75,7 @@ export const createDefaultState = () => ({
     gameTitle: 'yugioh', matchFormat: 'BO1', matchWinsA: 0, matchWinsB: 0,
     timerMode: 'countup', timeLimitSec: 1200, byoyomiSec: 30,
     timerSharedSec: 0, timerASec: 1200, timerBSec: 1200, timerRunning: true,
-    tools: createInitialTools(), lastAction: null, clockAt: Date.now(), result: null
+    tools: createInitialTools(), lastAction: null, clockAt: Date.now(), result: null, roundId: null, exResult: false
 });
 
 // Firestore maps are unordered. Array positions, including counter slots, are significant.

@@ -163,16 +163,21 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     assert.equal((await a.readMatch(room.id)).state.matchWinsB, 1);
     await write(a, state => { scoreReset(state); state.gameTitle = 'xross'; state.matchFormat = 'BO5'; });
 
-    const leader = (index, name) => ({ name: name + index, initialLife: 20, awakenedLife: 30,
+    const leader = (index, name) => ({ name: name + index, initialLife: 20, awakenedLife: 30, initialAtk: 20, awakenedAtk: 40,
         life: 20, color: 'blue', awakened: false });
     const configure = (state, side) => {
         state.tools.xross['leaders' + side] = Array.from({ length: 4 }, (_, i) => leader(i, side));
     };
-    await reject(() => write(a, state => configure(state, 'B')));
+    await write(a, state => configure(state, 'B'));
     await reject(() => write(a, state => {
         start(state);
+        state.tools.xross.leadersA[0].initialLife = 1;
         state.tools.xross.started = true;
         state.tools.xross.roundId = state.lastAction.id;
+    }));
+    await reject(() => write(b, state => {
+        configure(state, 'A');
+        state.tools.xross.leadersA[0].initialAtk = -1;
     }));
     await write(a, state => configure(state, 'A'));
     await write(b, state => configure(state, 'B'));
@@ -213,6 +218,7 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
         if (game === 1) {
             await reject(() => write(b, beginXross));
             await reject(() => write(b, state => { state.tools.xross.leadersA[0].life = 5; }));
+            await reject(() => write(b, state => { state.tools.xross.leadersA[0].awakenedAtk++; }));
             await write(a, state => { state.tools.xross.ppA--; });
             await write(b, state => { state.tools.xross.ppB--; });
             await write(b, turnSide('b'));

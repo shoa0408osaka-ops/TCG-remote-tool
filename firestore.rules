@@ -24,8 +24,8 @@ service cloud.firestore {
     // END SERVICE GATE
     function uid() { return request.auth.uid; }
     function validId(value) { return value is string && value.matches('^[0-9a-f]{32}$'); }
-    function roomPath(id) { return /databases/$(db)/documents/expansionRooms/$(id); }
-    function invitePath(id) { return /databases/$(db)/documents/expansionInvites/$(id); }
+    function roomPath(id) { return /databases/$(db)/documents/expansion32Rooms/$(id); }
+    function invitePath(id) { return /databases/$(db)/documents/expansion32Invites/$(id); }
     function active(room) { return !room.closed && room.expiresAt > request.time; }
     function member(room) { return signedIn() && (room.host == uid() || room.guest == uid()); }
     function fresh(invite) { return request.time < invite.createdAt + duration.value(30, 'm'); }
@@ -123,20 +123,42 @@ service cloud.firestore {
         && count(v.lifeA) && count(v.lifeB) && integer(v.initialA, 1, 1000000)
         && integer(v.initialB, 1, 1000000) && v.started is bool;
     }
-    function emptyLeader() {
-      return { 'name': '', 'color': 'blue', 'initialLife': 0, 'awakenedLife': 0, 'life': 0, 'awakened': false };
+    function initialLeader(name) {
+      return { 'name': name, 'color': 'blue', 'initialLife': 110, 'awakenedLife': 140,
+        'initialAtk': 0, 'awakenedAtk': 0, 'life': 110, 'awakened': false };
     }
-    function emptyXross() {
-      let leader = emptyLeader();
-      let unset = [leader, leader, leader, leader];
-      return { 'leadersA': unset, 'leadersB': unset, 'game': 1, 'ppA': 3, 'ppB': 3, 'started': false, 'roundId': null };
+    function initialXrossRow() {
+      return [initialLeader('A'), initialLeader('B'), initialLeader('C'), initialLeader('D')];
+    }
+    function xrossShape(v) {
+      return exact(v, ['leadersA','leadersB','game','ppA','ppB','started','roundId']);
+    }
+    function createXross(id, v, after) {
+      let defaults = initialXrossRow();
+      return after.gameTitle == 'xross' && xrossShape(v)
+        && v.game == 1 && v.ppA == 3 && v.ppB == 3
+        && (v.started == true
+            ? latestAction(get(matchPath(id)).data.state, after, 'match_start')
+              && v.roundId == after.roundId && v.leadersA == defaults && v.leadersB == defaults
+            : v.started == false && v.roundId == null && after.roundId == null
+              && (v.leadersA == defaults ? leaderSetupRow(v.leadersB)
+                : v.leadersB == defaults && leaderSetupRow(v.leadersA)));
     }
     function ppMax(game) { return game == 1 ? 3 : (game == 2 ? 4 : 5); }
     function leaderSetup(v) {
-      return exact(v, ['name','initialLife','awakenedLife','color','life','awakened'])
-        && text(v.name,40) && v.name.matches('.*[^[:space:]].*')
-        && integer(v.initialLife,1,1000000) && integer(v.awakenedLife,1,1000000)
-        && v.color in ['blue','red','yellow','green'] && !v.awakened && v.life == v.initialLife;
+      let initialLife = v.initialLife;
+      let awakenedLife = v.awakenedLife;
+      let initialAtk = v.initialAtk;
+      let awakenedAtk = v.awakenedAtk;
+      let name = v.name;
+      return v.keys().hasOnly(['name','initialLife','awakenedLife','initialAtk','awakenedAtk','color','life','awakened'])
+        && name is string && name.size() <= 40 && name.matches('.*[^[:space:]].*')
+        && initialLife is int && initialLife >= 1 && initialLife <= 1000000
+        && awakenedLife is int && awakenedLife >= 1 && awakenedLife <= 1000000
+        && initialAtk is int && initialAtk >= 0 && initialAtk <= 9007199254740991
+        && awakenedAtk is int && awakenedAtk >= 0 && awakenedAtk <= 9007199254740991
+        && v.color in ['blue','red','yellow','green'] && v.awakened == false
+        && v.life is int && v.life == initialLife;
     }
     function leaderSetupRow(v) {
       return v is list && v.size() == 4 && leaderSetup(v[0]) && leaderSetup(v[1])
@@ -146,15 +168,15 @@ service cloud.firestore {
       return v.diff(old).affectedKeys().hasOnly(['life','awakened'])
         && v.keys().hasAll(['life','awakened']);
     }
-    function restoreLeader(old, v, carry, started) {
-      return sameLeaderSetup(old, v) && (!started || old.initialLife > 0)
+    function restoreLeader(old, v, carry) {
+      return sameLeaderSetup(old, v)
         && v.awakened == (carry && old.awakened)
         && v.life == (v.awakened ? old.awakenedLife : old.initialLife);
     }
-    function restoreRow(old, v, carry, started) {
+    function restoreRow(old, v, carry) {
       return v is list && v.size() == 4
-        && restoreLeader(old[0], v[0], carry, started) && restoreLeader(old[1], v[1], carry, started)
-        && restoreLeader(old[2], v[2], carry, started) && restoreLeader(old[3], v[3], carry, started);
+        && restoreLeader(old[0], v[0], carry) && restoreLeader(old[1], v[1], carry)
+        && restoreLeader(old[2], v[2], carry) && restoreLeader(old[3], v[3], carry);
     }
     function minLife(a, b) { return a < b ? a : b; }
     function maxZero(v) { return v > 0 ? v : 0; }
@@ -191,16 +213,16 @@ service cloud.firestore {
           && v.ppB in [old.ppB, old.ppB - 1, old.ppB + 1]
           && (v.ppA == old.ppA || v.ppB == old.ppB);
     }
-    function xrossTransition(old, v, before, after, ownerA) {
+    function xrossTransition(old, v, before, after) {
       let reset = latestAction(before, after, 'match_reset');
       let start = after.gameTitle == 'xross' && latestAction(before, after, 'match_start');
-      return exact(v, ['leadersA','leadersB','game','ppA','ppB','started','roundId'])
+      return xrossShape(v)
         && (reset || start ? resetXross(old, v, before, after, start)
           : after.gameTitle == 'xross' && v.game == old.game && v.started == old.started && v.roundId == old.roundId
             && (!v.started
-              ? v.ppA == 3 && v.ppB == 3 && (ownerA
-                ? v.leadersB == old.leadersB && leaderSetupRow(v.leadersA)
-                : v.leadersA == old.leadersA && leaderSetupRow(v.leadersB))
+              ? v.ppA == 3 && v.ppB == 3 && (v.leadersA == old.leadersA
+                ? leaderSetupRow(v.leadersB)
+                : v.leadersB == old.leadersB && leaderSetupRow(v.leadersA))
               : before.result == null && leaderMoves(old.leadersA, v.leadersA)
                 && leaderMoves(old.leadersB, v.leadersB)
                 && crossOutcome(v, after.result) && crossPP(old, v, before, after)));
@@ -211,8 +233,8 @@ service cloud.firestore {
       return (!start || !old.started || before.result != null) && integer(game, 1, 5)
         && v.game == game && v.started == start && v.roundId == (start ? after.lastAction.id : null)
         && v.ppA == ppMax(game) && v.ppB == v.ppA
-        && restoreRow(old.leadersA, v.leadersA, carry, start)
-        && restoreRow(old.leadersB, v.leadersB, carry, start);
+        && restoreRow(old.leadersA, v.leadersA, carry)
+        && restoreRow(old.leadersB, v.leadersB, carry);
     }
     function newerOutcome(id, before, after) {
       let clockWin = after.lastAction != null && after.lastAction.type == 'clock_win'
@@ -223,11 +245,11 @@ service cloud.firestore {
         || (after.gameTitle == 'holoca' && holoWin(id, after.result));
     }
     function xrossWin(id, winner) {
-      let board = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/xross).data.values;
+      let board = getAfter(/databases/$(db)/documents/expansion32Rooms/$(id)/tools/xross).data.values;
       return board.started && rowDown(winner == 'a' ? board.leadersB : board.leadersA);
     }
     function holoWin(id, winner) {
-      let board = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/holoca).data.values;
+      let board = getAfter(/databases/$(db)/documents/expansion32Rooms/$(id)/tools/holoca).data.values;
       return (winner == 'a' ? board.lifeB : board.lifeA) == 0;
     }
     function toolValues(title, v) {
@@ -241,7 +263,7 @@ service cloud.firestore {
           && counters5(v.countersB) && integer(v.phaseIndex,0,6))
         || (title == 'nijisanji' && niji(v));
     }
-    function matchPath(id) { return /databases/$(db)/documents/expansionRooms/$(id)/match/current; }
+    function matchPath(id) { return /databases/$(db)/documents/expansion32Rooms/$(id)/match/current; }
     function seriesComplete(v) {
       return v.matchFormat != 'BO1'
         && (v.matchWinsA >= (v.matchFormat == 'BO3' ? 2 : 3)
@@ -269,7 +291,7 @@ service cloud.firestore {
         : type == 'coin' ? exact(v, ['id','type','value']) && v.value in ['heads','tails']
         : type == 'order' ? exact(v, ['id','type','value']) && side(v.value)
         : type in ['banner','timeup'] ? exact(v, ['id','type','msg','mode']) && text(v.msg, 200) && mode(v.mode)
-        : type in ['victory','clock_win'] ? exact(v, ['id','type','msg','winner']) && text(v.msg, 200) && side(v.winner)
+        : type in ['victory','clock_win','ex_win'] ? exact(v, ['id','type','msg','winner']) && text(v.msg, 200) && side(v.winner)
         : type == 'loveca_phase' ? exact(v, ['id','type','phase','turn']) && integer(v.phase, 0, 7) && side(v.turn)
         : type == 'niji_call' ? exact(v, ['id','type','side','color']) && side(v.side) && integer(v.color, 0, 6)
         : type == 'niji_win' ? exact(v, ['id','type','msg','winner','side','color']) && text(v.msg, 200)
@@ -281,7 +303,7 @@ service cloud.firestore {
       return exact(v, ['nameA','nameB','colorA','colorB','firstPlayer','currentTurn',
         'deckA','deckB','effects','turnCountA','turnCountB','gameTitle','matchFormat','matchWinsA','matchWinsB',
         'timerMode','timeLimitSec','byoyomiSec','timerSharedSec','timerASec','timerBSec',
-        'timerRunning','clockAt','result','lastAction']);
+        'timerRunning','clockAt','result','roundId','exResult','lastAction']);
     }
     function playerFields(v) {
       return text(v.nameA, 40) && text(v.nameB, 40) && color(v.colorA) && color(v.colorB)
@@ -327,7 +349,7 @@ service cloud.firestore {
         && next.diff(old).affectedKeys().hasOnly(['guest']) && before.room == id
         && before.guest == null && fresh(before) && after.room == id && after.guest == uid();
     }
-    match /expansionRooms/{id} {
+    match /expansion32Rooms/{id} {
       allow get: if member(resource.data) && active(resource.data);
       allow create: if signedIn() && validId(id)
         && exact(request.resource.data, ['host','guest','invite','expiresAt','closed'])
@@ -354,11 +376,16 @@ service cloud.firestore {
     function updateState(id, roster, old, next, revision) {
       let sameTitle = old.gameTitle == next.gameTitle;
       let action = next.lastAction == null || next.lastAction == old.lastAction ? '' : next.lastAction.type;
-      return sameTitle && action in ['victory','clock_win','niji_win'] && old.result == null && side(next.result)
+      return action == 'ex_win'
+        ? sameTitle && roster.guest != null && old.roundId != null && old.result == null && side(next.result)
+          && finishRound(id, old, next)
+        : sameTitle && action in ['victory','clock_win','niji_win'] && old.result == null && side(next.result)
         ? finishRound(id, old, next)
-        : sameTitle && action == 'match_start'
-        ? startToolRound(id, old, next, revision)
-        : stateUpdate(old, next)
+        : action == 'match_start'
+        ? sameTitle && startToolRound(id, old, next, revision)
+        : next.roundId == ((!sameTitle || action == 'match_reset') ? null : old.roundId)
+          && next.exResult == ((!sameTitle || action == 'match_reset') ? false : old.exResult)
+          && stateUpdate(old, next)
           && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB && old.deckB == next.deckB
             : old.nameA == next.nameA && old.colorA == next.colorA && old.deckA == next.deckA)
           && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
@@ -371,7 +398,10 @@ service cloud.firestore {
     function startToolRound(id, old, next, revision) {
       // Only the game-start fields can change. Profile, settings and score retain their validated values.
       return next.diff(old).affectedKeys().hasOnly(['currentTurn','turnCountA','turnCountB','result',
-          'timerSharedSec','timerASec','timerBSec','timerRunning','clockAt','lastAction'])
+          'timerSharedSec','timerASec','timerBSec','timerRunning','clockAt','roundId','exResult','lastAction'])
+        && next.roundId == next.lastAction.id && next.exResult == false
+        && (old.result != null || old.roundId == null)
+        && !(old.matchFormat == 'BO1' && old.exResult)
         && next.result == null && next.timerRunning == true && !seriesComplete(old)
         && side(next.currentTurn) && count(next.turnCountA) && count(next.turnCountB)
         && timerFields(next)
@@ -386,7 +416,8 @@ service cloud.firestore {
       let clockWin = next.lastAction.type == 'clock_win' && next.timerMode in ['stopwatch','chess']
         && (next.result == 'a' ? next.timerBSec == 0 : next.timerASec == 0);
       return changed.hasOnly(['result','matchWinsA','matchWinsB','timerRunning',
-          'timerSharedSec','timerASec','timerBSec','clockAt','lastAction'])
+          'timerSharedSec','timerASec','timerBSec','clockAt','exResult','lastAction'])
+        && next.exResult == (next.lastAction.type == 'ex_win')
         && next.timerRunning == false && !seriesComplete(old)
         && next.matchWinsA == old.matchWinsA + (scored && next.result == 'a' ? 1 : 0)
         && next.matchWinsB == old.matchWinsB + (scored && next.result == 'b' ? 1 : 0)
@@ -395,11 +426,11 @@ service cloud.firestore {
         && (!changed.hasAny(['timerBSec']) || integer(next.timerBSec,0,6000))
         && (!changed.hasAny(['clockAt']) || next.clockAt is int && clockCheckpoint(next.clockAt))
         && event(next.lastAction) && next.lastAction.winner == next.result
-        && (clockWin || (next.gameTitle == 'holoca' ? holoWin(id, next.result)
+        && (next.lastAction.type == 'ex_win' || clockWin || (next.gameTitle == 'holoca' ? holoWin(id, next.result)
           : next.gameTitle != 'xross' || xrossWin(id, next.result)));
     }
     function toolStarted(id, title, state, revision) {
-      let tool = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/$(title)).data;
+      let tool = getAfter(/databases/$(db)/documents/expansion32Rooms/$(id)/tools/$(title)).data;
       return title == 'holoca'
         ? tool.values.started && tool.values.lifeA == tool.values.initialA && tool.values.lifeB == tool.values.initialB
         : tool.context == revision && tool.values.roundId == state.lastAction.id;
@@ -413,7 +444,7 @@ service cloud.firestore {
           && active(getAfter(roomPath(id)).data)
           && request.resource.data.revision == 0 && matchData(request.resource.data)
           && state(request.resource.data.state) && clockCheckpoint(request.resource.data.state.clockAt)
-          && request.resource.data.state.result == null
+          && request.resource.data.state.result == null && request.resource.data.state.roundId == null && request.resource.data.state.exResult == false
           && request.resource.data.state.matchWinsA == 0 && request.resource.data.state.matchWinsB == 0;
         allow update: if updateMatch(id);
       }
@@ -422,10 +453,11 @@ service cloud.firestore {
           let next = getAfter(matchPath(id)).data;
           let roster = get(roomPath(id)).data;
           return member(roster) && active(roster)
+            && !(next.changedAt == request.time && next.state.lastAction != null && next.state.lastAction.type == 'ex_win')
             && exact(value, ['context','version','values']) && value.version == version
             && next.revision == value.context && (title == 'xross'
-              ? xrossTransition(version == 1 ? emptyXross() : resource.data.values, value.values,
-                get(matchPath(id)).data.state, next.state, roster.host == uid())
+              ? (version == 1 ? createXross(id, value.values, next.state)
+                : xrossTransition(resource.data.values, value.values, get(matchPath(id)).data.state, next.state))
               : title == 'loveca' && version > 1 ? lovecaChanges(value.values, resource.data.values)
                 : toolValues(title, value.values))
             && (title != 'nijisanji' || nijiTransition(
@@ -457,7 +489,7 @@ service cloud.firestore {
           && owner(get(roomPath(id)).data) && signal(request.resource.data);
       }
     }
-    match /expansionInvites/{code} {
+    match /expansion32Invites/{code} {
       function newAllocation(next) {
         return exact(next, ['room','createdAt','guest']) && validId(next.room)
           && next.createdAt == request.time && next.guest == null

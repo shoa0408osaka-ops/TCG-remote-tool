@@ -27,7 +27,7 @@ test('にじさんじの各配列は独立しシークレット配置に7色を�
 
 test('クロスタの覚醒はダメージを維持し、次戦は最大ライフに回復する', () => {
     const board = createDefaultState().tools.xross;
-    board.leadersA[0] = { name: 'Fixture', color: 'blue', initialLife: 100, awakenedLife: 150, life: 70, awakened: false };
+    board.leadersA[0] = { name: 'Fixture', color: 'blue', initialLife: 100, awakenedLife: 150, initialAtk: 20, awakenedAtk: 35, life: 70, awakened: false };
     const row = board.leadersA;
     const down = { ...row[0], life: 0 };
     assert.equal(changeLeader(down, 'awaken').awakened, false);

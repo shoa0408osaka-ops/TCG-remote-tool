@@ -22,6 +22,29 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     page.setDefaultTimeout(12000);
     await page.route('**/*', route => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
     await page.addInitScript(() => {
+        window.jackpotPlays = [];
+        const nativeTimeout = window.setTimeout.bind(window);
+        const held = new Map();
+        window.holdEffectDelays = [];
+        window.setTimeout = (callback, delay, ...args) => {
+            if (!window.holdEffectDelays.includes(delay)) return nativeTimeout(callback, delay, ...args);
+            const id = nativeTimeout(() => {}, 30000);
+            held.set(delay, () => { clearTimeout(id); callback(...args); });
+            return id;
+        };
+        window.releaseEffect = delay => {
+            window.holdEffectDelays = window.holdEffectDelays.filter(item => item !== delay);
+            const callback = held.get(delay);
+            held.delete(delay);
+            callback();
+        };
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function (...args) {
+            if (!this.src.endsWith('/assets/idol_jackpot_3s.mp3')) return play.apply(this, args);
+            window.jackpotPlays.push({ volume: this.volume, muted: this.muted });
+            setTimeout(() => this.dispatchEvent(new Event('ended')), 1700);
+            return Promise.resolve();
+        };
         const contexts = AudioContext.prototype;
         const createBuffer = contexts.createBuffer;
         const createGain = contexts.createGain;
@@ -117,17 +140,37 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await fire(decrease);
     await page.locator('#deluxe-overlay').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => Math.abs(window.shatterAudioGains.at(-1)?.gain.value - 0.13) < 0.00001);
+    await page.evaluate(() => { window.holdEffectDelays = [480]; });
     for (let index = 0; index < 4; index++) await fire(decrease);
-    await page.locator('#dm-whiteout').waitFor();
+    await page.locator('#dm-screen.dm-close').waitFor();
     assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
+    await page.locator('#main-stage').evaluate(stage => {
+        for (const animation of stage.getAnimations({ subtree: true })) {
+            if (!['dm-close', 'crt-line'].includes(animation.animationName)) continue;
+            animation.pause();
+            animation.currentTime = 365;
+        }
+    });
+    await screenshot('11a-duema-crt');
+    await page.evaluate(() => { window.releaseEffect(480); });
+    await page.locator('#dm-screen.dm-flame').waitFor();
     await page.waitForTimeout(850);
-    await screenshot('11-duema-whiteout');
+    await screenshot('11-duema-rainbow-flames');
+    assert.deepEqual(await page.evaluate(() => window.jackpotPlays), [{ volume: 0.2, muted: false }]);
     await page.locator('#persistent-overlay').waitFor();
     await click('#persistent-overlay');
     await fire('#btn-reset-all');
     assert.equal(await page.locator('#deluxe-overlay').isVisible(), false);
 
-    t.diagnostic('DM UI complete');
+    await click('#btn-toggle-se');
+    await click('#btn-start-match');
+    for (let index = 0; index < 6; index++) await fire(decrease);
+    await page.locator('#persistent-overlay').waitFor();
+    assert.equal(await page.evaluate(() => window.jackpotPlays.length), 1);
+    await click('#persistent-overlay');
+    await fire('#btn-reset-all');
+    await click('#btn-toggle-se');
+    t.diagnostic('DM UI complete; jackpot trigger, volume, mute and missing file fallback isolated from actual audio');
     await select('loveca', { format: 'BO1', effects: 'normal' });
     await click('#btn-start-match');
     assert.equal(await page.locator('#phase-strip button').count(), 4);
@@ -174,12 +217,23 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await a0.click();
     assert.equal(await a0.getAttribute('aria-label'), label);
     assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
+    await page.evaluate(() => { window.holdEffectDelays = [3000]; });
     for (const lamp of await page.locator(lamps).all()) {
         while (await lamp.getAttribute('data-light') !== '2') await lamp.dispatchEvent('click');
     }
-    await page.locator('#deluxe-scene.niji-win').waitFor();
-    await page.waitForTimeout(550);
+    const rainbowScene = page.locator('#deluxe-scene.niji-win');
+    await rainbowScene.waitFor();
+    const freezeRainbow = time => rainbowScene.evaluate((scene, time) => {
+        for (const animation of scene.getAnimations({ subtree: true })) {
+            animation.pause();
+            animation.currentTime = time;
+        }
+    }, time);
+    await freezeRainbow(630);
+    await screenshot('07a-niji-rainbow-growing');
+    await freezeRainbow(2520);
     await screenshot('07-niji-rainbow');
+    await page.evaluate(() => window.releaseEffect(3000));
     await page.locator('#persistent-overlay').waitFor();
     assert.match(await text('#persistent-text'), /プレイヤーBの勝利/);
     await click('#persistent-overlay');
@@ -262,4 +316,19 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     assert.equal(await text(leader + ' [data-life]'), '20/20');
     assert.equal(await page.locator(leader).getAttribute('data-awakened'), 'false');
     assert.equal(await text('[data-pp="a"]'), 'PP 3/3');
+    await click('#btn-start-match');
+    await page.evaluate(() => { window.holdEffectDelays = [1000, 1050]; });
+    await click('#ex-win-a');
+    await click('#ex-win-confirm [value="win"]');
+    await page.waitForFunction(() => document.getElementById('banner-text').textContent === 'EX WIN');
+    await page.locator('#banner-text').evaluate(label => {
+        for (const animation of label.getAnimations()) {
+            animation.pause();
+            animation.currentTime = 430;
+        }
+    });
+    await screenshot('v032-ex-win');
+    await page.evaluate(() => { window.releaseEffect(1000); window.releaseEffect(1050); });
+    await page.locator('#persistent-overlay').waitFor();
+    assert.match(await text('#persistent-text'), /1-0/);
 });

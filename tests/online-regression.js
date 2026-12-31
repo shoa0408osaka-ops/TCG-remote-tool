@@ -7,7 +7,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
     const observe = page => page.evaluate(async () => {
         const { connectRoom } = await import('/room.js');
         const store = await connectRoom(location);
-        const id = sessionStorage.getItem('tcg-expansion-room');
+        const id = sessionStorage.getItem('tcg-expansion32-room');
         if (!id) throw Error('Expected an active isolated room');
         window.stopRegressionWatch = store.watchMatch(id, match => {
             if (match) window.regressionMatch = match;

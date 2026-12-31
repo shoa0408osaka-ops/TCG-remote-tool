@@ -197,9 +197,71 @@
         .pp-value { font-size:1.2rem; font-weight:900; font-variant-numeric:tabular-nums; }
         .pp-pip { width:9px; height:5px; border-radius:3px; background:#52617b; }
         .pp-pip.on { background:var(--side); box-shadow:0 0 6px var(--side); }
-        #dm-whiteout { position:absolute; inset:0; z-index:3; pointer-events:none; background:#fff; }
-        #dm-whiteout:not(.hidden) { animation:dm-whiteout 2s ease-in-out both; }
-        @keyframes dm-whiteout { from { opacity:0 } to { opacity:1 } }
+        .xross-lock { grid-column:1 / -1; padding:3px 8px; border:1px solid #6a532b;
+            border-radius:6px; background:#251d12ed; color:#f9dc9d; font-size:11px; text-align:center; }
+        .leader-atk { font-size:.68rem; letter-spacing:.06em; color:#cbd5e1; }
+        .leader-atk strong { font-size:.93rem; color:#f8fafc; font-variant-numeric:tabular-nums; }
+        .leader-color { display:inline-flex; position:relative; width:30px; height:25px; }
+        .leader-color input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+        .leader-color span { display:grid; place-items:center; width:100%; border-radius:5px;
+            border:2px solid #475569; color:transparent; background:var(--swatch); }
+        .leader-color input:checked + span { border-color:white; color:#09122b; font-weight:900; }
+        .leader-color input:focus-visible + span { outline:2px solid white; outline-offset:3px; }
+        .ex-win-button { border-color:var(--side); font-size:10px; overflow-wrap:anywhere;
+            background:linear-gradient(#152339,color-mix(in srgb,var(--side) 30%,#142034)); }
+        .heart-symbol { font-size:1.2rem; line-height:1; }
+        .heart-tile[data-fulfilled="true"] { border-color:var(--heart);
+            box-shadow:inset 0 0 12px color-mix(in srgb,var(--heart) 46%,transparent),0 0 10px color-mix(in srgb,var(--heart) 66%,transparent); }
+        .heart-tile[data-fulfilled="true"] .heart-symbol { text-shadow:0 0 9px var(--heart),0 0 16px var(--heart); }
+        .heart-tile[data-fulfilled="false"] { border-color:#334155; background:#101526; }
+        .heart-tile[data-fulfilled="false"] .heart-symbol { opacity:.35; }
+        .heart-overview { display:inline-block; padding:3px 9px; margin-bottom:6px;
+            border-radius:5px; color:#fecdd3; background:#491c31; }
+        .heart-overview[data-met="true"] { background:#0c382a; }
+        .loveca-order { color:#fff0b0; border-color:#d5982c; background:linear-gradient(#624218,#3a2612); }
+        .loveca-order:hover:not(:disabled) { background:#84551c; border-color:#ffe699; }
+        #main-stage.dm-jolt { animation:dm-jolt .28s ease-in-out both; }
+        @keyframes dm-jolt { 18% { transform:translate(4px,-3px) } 38% { transform:translate(-6px,4px) }
+            60% { transform:translate(5px,2px) } 82% { transform:translate(-3px,-2px) } }
+        #main-stage.dm-close #opponent-video-main,
+        #main-stage.dm-close #opponent-placeholder-main { animation:dm-close .48s ease-in both; }
+        @keyframes dm-close { 0% { transform:scaleY(1); opacity:1 }
+            78% { transform:scaleY(.006); opacity:1 }
+            100% { transform:scale(.03,.005); opacity:0 } }
+        #dm-screen { position:absolute; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
+        #main-stage.dm-close { background:#000; }
+        #dm-screen.dm-close::after { content:''; position:absolute; top:50%; left:6%; right:6%; height:2px;
+            background:#eaf6ff; box-shadow:0 0 11px #8ac6ff; opacity:0;
+            animation:crt-line .48s ease both; }
+        @keyframes crt-line { 0%,55% { opacity:0; transform:scaleX(1) }
+            77% { opacity:.86; transform:scaleX(.8) }
+            100% { opacity:0; transform:scaleX(.005) } }
+        #dm-screen.dm-flame { background:#02030b; }
+        #dm-screen.dm-flame::before {
+            content:''; position:absolute; inset:-8%; opacity:.95;
+            background:radial-gradient(ellipse at center,#02030b 0 49%,transparent 69%),
+                repeating-conic-gradient(from 25deg at center,#fb3055,#fda72d,#fff15b,#48ec86,#39d7ff,#6f64ff,#e765fb,#fb3055 22%);
+            mask-image:radial-gradient(ellipse at center,transparent 0 36%,#000 76%);
+            filter:blur(16px) saturate(1.3); animation:flame-breathe 1.5s ease-in-out infinite alternate; }
+        #dm-screen.dm-flame::after {
+            content:''; position:absolute; inset:0; background:radial-gradient(ellipse at center,#02030b 26%,transparent 73%);
+            box-shadow:inset 0 0 22px #e387f3;
+        }
+        .dm-flame-edge { position:absolute; z-index:1; inset:0; overflow:hidden; }
+        .dm-flame-tongue { position:absolute; width:var(--flame-width); height:var(--flame-height);
+            background:linear-gradient(0deg,hsl(var(--flame-hue) 88% 38% / .42),hsl(var(--flame-hue) 98% 63% / .84) 46%,hsl(var(--flame-hue) 100% 88% / .74) 72%,transparent);
+            border-radius:70% 22% 52% 38% / 90% 90% 12% 14%;
+            filter:drop-shadow(0 0 9px hsl(var(--flame-hue) 95% 65% / .9));
+            transform:rotate(var(--flame-angle)); transform-origin:50% 88%;
+            animation:flame-tongue 1.1s var(--flame-delay) ease-in-out infinite alternate; }
+        .dm-flame-tongue[data-edge="top"] { top:-5%; left:var(--flame-position); --flame-angle:180deg; }
+        .dm-flame-tongue[data-edge="bottom"] { bottom:-5%; left:var(--flame-position); --flame-angle:0deg; }
+        .dm-flame-tongue[data-edge="left"] { left:-7%; top:var(--flame-position); --flame-angle:90deg; }
+        .dm-flame-tongue[data-edge="right"] { right:-7%; top:var(--flame-position); --flame-angle:-90deg; }
+        @keyframes flame-tongue { to { transform:rotate(calc(var(--flame-angle) + 8deg)) scale(.76,1.22); opacity:.66 } }
+        @keyframes flame-breathe { to { transform:scale(1.05) rotate(4deg); opacity:.78 } }
+        .niji-white { position:absolute; inset:0; background:white; animation:niji-white 3s ease both; }
+        @keyframes niji-white { 0% { opacity:0 } 44% { opacity:.91 } 100% { opacity:.48 } }
         #deluxe-scene { position:absolute; inset:0; display:grid; place-items:center; overflow:hidden; }
         #deluxe-scene[hidden] { display:none; }
         .deluxe-message { position:relative; z-index:1; padding:.2em .4em; border-radius:.3em;
@@ -209,18 +271,29 @@
         .deluxe-orb { position:absolute; top:var(--y); left:var(--x); width:var(--size); aspect-ratio:1; border-radius:50%;
             background:radial-gradient(circle at 35% 35%,#fff,var(--spark) 45%,transparent 74%);
             box-shadow:0 0 16px var(--spark); animation:deluxe-rise var(--effect-time) ease-out both; }
-        .rainbow-arc { position:absolute; top:15%; left:9%; width:82%; aspect-ratio:2; border-radius:80% 80% 0 0 / 100% 100% 0 0;
-            background:repeating-radial-gradient(ellipse 75% 150% at 50% 100%, transparent 0 53%,
-                #a855f7 54% 57%,#6366f1 58% 61%,#38bdf8 62% 65%,#4ade80 66% 69%,
-                #facc15 70% 73%,#fb923c 74% 77%,#fb7185 78% 81%,transparent 82% 100%);
-            filter:drop-shadow(0 0 20px #fef3c780); animation:deluxe-message var(--effect-time) ease both; }
+        .rainbow-arc { position:absolute; width:86%; aspect-ratio:2; left:6%; top:20%;
+            border-radius:100% 100% 0 0 / 200% 200% 0 0; transform:rotate(-19deg);
+            background:radial-gradient(ellipse 68% 145% at 50% 100%,transparent 0 46%,
+                #9d38e5 46% 50%,#4548d7 50% 54%,#07bce8 54% 58%,#1ac866 58% 62%,
+                #ffde38 62% 66%,#ff9037 66% 70%,#f44860 70% 74%,transparent 74% 100%);
+            filter:drop-shadow(0 0 16px #fef3c790); animation:rainbow-grow 3s ease both; }
+        @keyframes rainbow-grow { 0% { clip-path:inset(0 100% 0 0) }
+            64%,100% { clip-path:inset(0 0 0 0) } }
+        .niji-win .deluxe-orb { animation:deluxe-rise 1.2s 1.55s ease-out both; }
+        .niji-win .deluxe-message { animation:win-reveal 3s ease both; }
+        @keyframes win-reveal { 0%,65% { opacity:0; transform:translateY(15px) }
+            83%,100% { opacity:1; transform:translateY(0) } }
         @keyframes deluxe-rise { 0% { transform:translateY(50px) scale(.3); opacity:0 }
             28% { opacity:.9 } 100% { transform:translateY(-130px) scale(1.15); opacity:0 } }
         @keyframes deluxe-message { 0% { transform:translateY(24px); opacity:0 }
             25%,75% { transform:translateY(0); opacity:1 } 100% { transform:translateY(-20px); opacity:0 } }
         @media (prefers-reduced-motion:reduce) {
             .deluxe-orb,.deluxe-message,.rainbow-arc { animation:none !important; }
-            #dm-whiteout:not(.hidden) { animation:none; opacity:.85; }
+            #main-stage.dm-jolt, #main-stage.dm-close video, #main-stage.dm-close #opponent-placeholder-main,
+            #dm-screen.dm-flame::before, #dm-screen.dm-close::after, .dm-flame-tongue, .niji-white { animation:none; }
+            #main-stage.dm-close { background:#000; }
+            #main-stage.dm-close #opponent-video-main, #main-stage.dm-close #opponent-placeholder-main { opacity:0; }
+            .niji-white { opacity:.5; }
         }
         #deluxe-overlay canvas { width:100%; height:100%; }
     </style>
@@ -368,7 +441,7 @@
             </div>
         </div>
 
-        <div id="dm-whiteout" class="hidden" aria-hidden="true"></div>
+        <div id="dm-screen" class="hidden" aria-hidden="true"></div>
 
         <!-- 上部オーバーレイ帯 -->
         <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
@@ -579,6 +652,10 @@
                 <button id="btn-reset-all" class="w-full py-1 rounded bg-rose-900/40 hover:bg-rose-800/60 border border-rose-700/60 text-rose-200 text-[10px] font-bold cursor-pointer transition">
                     数値を初期値にリセット
                 </button>
+                <div class="grid grid-cols-2 gap-1">
+                    <button id="ex-win-a" type="button" class="game-step ex-win-button"></button>
+                    <button id="ex-win-b" type="button" class="game-step ex-win-button"></button>
+                </div>
             </div>
 
             <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5 flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -593,6 +670,15 @@
         </div>
     </aside>
 
+    <dialog id="ex-win-confirm" aria-labelledby="ex-win-question" class="rounded-xl border border-amber-500/60 bg-slate-900 p-5 text-slate-100 backdrop:bg-slate-950/70">
+        <form method="dialog">
+            <h2 id="ex-win-question" class="mb-4 font-bold"></h2>
+            <div class="flex justify-end gap-2">
+                <button class="game-step" value="cancel" autofocus>キャンセル</button>
+                <button class="game-step" value="win">勝利を確定</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="leader-settings" class="max-w-[94vw] rounded-xl border border-slate-600 bg-slate-900 p-4 text-slate-100 backdrop:bg-slate-950/70">
         <form id="leader-form">
             <h2 id="leader-setting-heading" class="mb-2 font-bold">クロスタ リーダー設定</h2>
@@ -607,7 +693,7 @@
 
     <script type="module">
         import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
-        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, maxPP, nextXrossGame, changeLeader } from './match-state.js';
+        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, leaderAtk, maxPP, nextXrossGame, changeLeader, sameMatchValue } from './match-state.js';
         import { createMediaLink } from './media.js';
         import { changeClockTurn, clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
 
@@ -670,7 +756,7 @@
         const mediaStatus = document.getElementById('media-status');
         let store, session, roomReady = false, matchReady = false, lobbyBusy = false;
         let committed, saving = false, scheduled = false, subscriptions = [], expiryTimer;
-        const resumeKey = 'tcg-expansion-room';
+        const resumeKey = 'tcg-expansion32-room';
 
         const els = {
             roomModal: document.getElementById('room-modal'), modalStatus: document.getElementById('modal-status'),
@@ -797,7 +883,10 @@
             els.persistentText.textContent = text;
             els.persistentOverlay.classList.remove('hidden');
         }
-        const hidePersistentMessage = () => els.persistentOverlay.classList.add('hidden');
+        const hidePersistentMessage = () => {
+            els.persistentOverlay.classList.add('hidden');
+            if (dmScreen.classList.contains('dm-flame')) clearDeluxe();
+        };
         els.persistentOverlay.addEventListener('click', hidePersistentMessage);
 
         function showBannerOverlay(text, mode = 'start', withSe = true) {
@@ -854,16 +943,56 @@
             finishGame(winnerSide, false, call);
         }
 
-        function finishGame(winnerSide, timedOut, call) {
+        function finishGame(winnerSide, timedOut, call, exceptional = false) {
             if (!registerResult(state, winnerSide)) return;
+            state.exResult = exceptional;
             const winner = winnerSide === 'a' ? state.nameA : state.nameB;
             const wins = winnerSide === 'a' ? state.matchWinsA : state.matchWinsB;
             const message = state.matchFormat === 'BO1' || wins >= targetWins(state.matchFormat)
                 ? `${winner}の勝利` : `${state.nameA} ${state.matchWinsA}-${state.matchWinsB} ${state.nameB}`;
-            state.lastAction = { id: randomId(), type: timedOut ? 'clock_win' : call ? 'niji_win' : 'victory',
+            state.lastAction = { id: randomId(), type: exceptional ? 'ex_win' : timedOut ? 'clock_win' : call ? 'niji_win' : 'victory',
                 winner: winnerSide, msg: timedOut ? 'タイムアップ！ ' + message : message, ...call };
             pushState();
         }
+
+        const exWinConfirm = document.getElementById('ex-win-confirm');
+        const exButtons = ['a', 'b'].map(side => document.getElementById('ex-win-' + side));
+        let exRequest;
+        function renderExWin() {
+            exButtons.forEach((button, i) => {
+                const side = i === 0 ? 'a' : 'b';
+                button.textContent = (i === 0 ? state.nameA : state.nameB) + ' EX WIN';
+                button.style.setProperty('--side', getColorCfg(side).border);
+                const needsGuest = isOnline && !session?.hasGuest;
+                button.disabled = needsGuest || state.roundId === null || state.result !== null;
+                button.title = state.result !== null ? 'このゲームは終了しています'
+                    : needsGuest ? '相手の入室後に使用できます'
+                    : state.roundId === null ? '対戦開始後に使用できます' : button.textContent;
+            });
+            const partial = state.matchFormat !== 'BO1' && state.matchWinsA < targetWins(state.matchFormat)
+                && state.matchWinsB < targetWins(state.matchFormat);
+            els.btnStartMatch.textContent = state.exResult && partial ? '次ゲーム開始' : '対戦開始';
+            els.btnStartMatch.disabled = exWinPlaying;
+        }
+
+        exButtons.forEach((button, i) => button.addEventListener('click', () => {
+            if (!canEdit() || !state.roundId || state.result !== null || isOnline && !session?.hasGuest) return;
+            const side = i === 0 ? 'a' : 'b';
+            void ensureAudioCtx();
+            exRequest = { side, roundId: state.roundId };
+            exWinConfirm.returnValue = '';
+            document.getElementById('ex-win-question').textContent =
+                (side === 'a' ? state.nameA : state.nameB) + 'のEX WINを確定しますか？';
+            exWinConfirm.showModal();
+        }));
+        exWinConfirm.addEventListener('close', () => {
+            const request = exRequest;
+            exRequest = null;
+            if (exWinConfirm.returnValue !== 'win' || !request || !canEdit()
+                || state.roundId !== request.roundId || state.result !== null) return;
+            checkpointClock();
+            finishGame(request.side, false, undefined, true);
+        });
 
         function closeOverlay() { if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; } els.overlay.classList.add('hidden'); }
         function showOverlay(title, visualHtml, resultText, ms = 2500) {
@@ -881,14 +1010,24 @@
 
         const deluxeOverlay = document.getElementById('deluxe-overlay');
         const deluxeCanvas = deluxeOverlay.querySelector('canvas');
-        const dmWhiteout = document.getElementById('dm-whiteout');
+        const dmScreen = document.getElementById('dm-screen');
+        const jackpotAudio = new Audio('./assets/idol_jackpot_3s.mp3');
+        jackpotAudio.preload = 'none';
+        let exWinPlaying = false;
         const deluxeScene = document.getElementById('deluxe-scene');
         let deluxeFrame, deluxeTimer;
         function clearDeluxe() {
             cancelAnimationFrame(deluxeFrame);
             clearTimeout(deluxeTimer);
             deluxeOverlay.classList.add('hidden');
-            dmWhiteout.classList.add('hidden');
+            dmScreen.className = 'hidden';
+            dmScreen.replaceChildren();
+            els.mainStage.classList.remove('dm-jolt', 'dm-close');
+            if (!jackpotAudio.paused) jackpotAudio.pause();
+            jackpotAudio.currentTime = 0;
+            jackpotAudio.onended = null;
+            exWinPlaying = false;
+            renderExWin();
             deluxeScene.hidden = true;
             deluxeScene.replaceChildren();
             deluxeCanvas.hidden = false;
@@ -960,6 +1099,9 @@
             deluxeScene.style.setProperty('--spark', hex);
             deluxeScene.style.setProperty('--effect-time', milliseconds + 'ms');
             if (kind === 'niji-win') {
+                const white = document.createElement('div');
+                white.className = 'niji-white';
+                deluxeScene.append(white);
                 const rainbow = document.createElement('div');
                 rainbow.className = 'rainbow-arc';
                 deluxeScene.append(rainbow);
@@ -979,6 +1121,66 @@
             deluxeTimer = setTimeout(() => { clearDeluxe(); done?.(); }, milliseconds);
         }
 
+        function showDmVictory(done) {
+            clearDeluxe();
+            exWinPlaying = true;
+            renderExWin();
+            els.mainStage.classList.add('dm-jolt');
+            deluxeTimer = setTimeout(() => {
+                els.mainStage.classList.replace('dm-jolt', 'dm-close');
+                dmScreen.className = 'dm-close';
+                playTone(135, 0, .14, 'triangle', .85);
+                deluxeTimer = setTimeout(() => {
+                    dmScreen.className = 'dm-flame';
+                    const edgeFlames = document.createElement('div');
+                    edgeFlames.className = 'dm-flame-edge';
+                    for (const [side, edge] of ['top', 'right', 'bottom', 'left'].entries()) {
+                        for (let i = 0; i < 18; i++) {
+                            const tongue = document.createElement('i');
+                            tongue.className = 'dm-flame-tongue';
+                            tongue.dataset.edge = edge;
+                            tongue.style.setProperty('--flame-position', (i * 5.6 - 2) + '%');
+                            tongue.style.setProperty('--flame-hue', ((side * 91 + i * 21) % 360));
+                            tongue.style.setProperty('--flame-height', (11 + (i * 7) % 14) + '%');
+                            tongue.style.setProperty('--flame-width', (3 + (i * 3) % 4) + '%');
+                            tongue.style.setProperty('--flame-delay', -(i % 5) * .19 + 's');
+                            edgeFlames.append(tongue);
+                        }
+                    }
+                    dmScreen.append(edgeFlames);
+                    const complete = () => {
+                        clearTimeout(deluxeTimer);
+                        jackpotAudio.onended = null;
+                        exWinPlaying = false;
+                        renderExWin();
+                        done();
+                    };
+                    deluxeTimer = setTimeout(complete, 3200);
+                    if (isSeEnabled && seVolume > 0) {
+                        jackpotAudio.volume = seVolume;
+                        jackpotAudio.onended = complete;
+                        void jackpotAudio.play().catch(() => {});
+                    }
+                }, 480);
+            }, 280);
+        }
+
+        function showTitleVictory(act) {
+            const mode = act.winner === 'a' ? 'win-a' : 'win-b';
+            const winner = act.winner === 'a' ? state.nameA : state.nameB;
+            const reveal = () => showPersistentMessage(act.msg, mode, true);
+            if (state.effects !== 'deluxe') { reveal(); return; }
+            if (state.gameTitle === 'dm') {
+                showDmVictory(() => showPersistentMessage(winner + 'の勝利', mode, true));
+            } else if (state.gameTitle === 'nijisanji' && (act.type === 'niji_win' || act.type === 'ex_win')) {
+                playVictorySE();
+                showNijiDeluxe('niji-win', winner + 'の勝利', '#fef3c7', 3000,
+                    () => showPersistentMessage(act.msg, mode, false));
+                exWinPlaying = true;
+                renderExWin();
+            } else reveal();
+        }
+
         function triggerSharedAnimation(act) {
             if (act.type === 'dice') showOverlay('6面サイコロ', getDiceSvg(act.value), `出目：${act.value}`);
             else if (act.type === 'coin') showOverlay('コイントス', getCoinSvg(act.value === 'heads'), act.value === 'heads' ? '表 (HEADS)' : '裏 (TAILS)');
@@ -988,38 +1190,44 @@
             }
             else if (act.type === 'banner') showBannerOverlay(act.msg, act.mode || 'phase', true);
             else if (act.type === 'loveca_phase') showLovecaPhase(act.phase, act.turn);
+            else if (act.type === 'match_reset') {
+                clearDeluxe();
+                hidePersistentMessage();
+            }
             else if (act.type === 'turn_count' || act.type === 'match_start') {
+                if (act.type === 'match_start') {
+                    clearDeluxe();
+                    hidePersistentMessage();
+                }
                 if (state.gameTitle === 'loveca') showLovecaPhase(state.tools.loveca.phaseIndex, act.turn);
                 else showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
             }
             else if (act.type === 'niji_call' || act.type === 'niji_win') {
-                const reveal = () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
                 if (state.effects !== 'deluxe') {
-                    if (act.type === 'niji_win') reveal();
+                    if (act.type === 'niji_win') showTitleVictory(act);
                     return;
                 }
                 const sideName = act.side === 'a' ? state.nameA : state.nameB;
                 playPhaseSE();
                 showNijiDeluxe('niji-call', sideName + ' コール成功', NIJI_COLORS[act.color].hex, 2000,
-                    act.type === 'niji_win' ? () => {
-                        playVictorySE();
-                        const winner = act.winner === 'a' ? state.nameA : state.nameB;
-                        showNijiDeluxe('niji-win', winner + 'の勝利', '#fef3c7', 3000,
-                            () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', false));
-                    } : null);
+                    act.type === 'niji_win' ? () => showTitleVictory(act) : null);
+                if (act.type === 'niji_win') { exWinPlaying = true; renderExWin(); }
             }
             else if (act.type === 'shield_break' && state.gameTitle === 'dm' && state.effects === 'deluxe') showShatter();
-            else if (act.type === 'victory' || act.type === 'clock_win') {
-                const reveal = () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
-                if (state.gameTitle !== 'dm' || state.effects !== 'deluxe') { reveal(); return; }
+            else if (act.type === 'ex_win') {
                 clearDeluxe();
-                dmWhiteout.classList.remove('hidden');
+                clearTimeout(bannerChainTimer);
+                closeOverlay();
+                showBannerOverlay('EX WIN', act.winner === 'a' ? 'win-a' : 'win-b', false);
+                exWinPlaying = true;
+                renderExWin();
                 deluxeTimer = setTimeout(() => {
-                    dmWhiteout.classList.add('hidden');
-                    showPersistentMessage((act.winner === 'a' ? state.nameA : state.nameB) + 'の勝利',
-                        act.winner === 'a' ? 'win-a' : 'win-b', true);
-                }, 2000);
+                    exWinPlaying = false;
+                    renderExWin();
+                    showTitleVictory(act);
+                }, 1050);
             }
+            else if (act.type === 'victory' || act.type === 'clock_win') showTitleVictory(act);
             else if (act.type === 'timeup') showPersistentMessage(act.msg, act.mode, true);
         }
 
@@ -1063,6 +1271,10 @@
         document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.addEventListener('click', () => { draftMatchFormat = btn.dataset.matchFormat; syncSettingsModalUI(); }));
         document.querySelectorAll('.timer-mode-btn').forEach(btn => btn.addEventListener('click', () => { draftTimerMode = btn.dataset.timerMode; syncSettingsModalUI(); }));
         els.btnApplySettings.addEventListener('click', () => {
+            if (exWinPlaying) {
+                showToast('勝利演出が終わってから対戦設定を変更してください');
+                return;
+            }
             if (isOnline && draftMatchFormat !== state.matchFormat
                 && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
                 showToast('対戦終了済みです。形式を変更する場合は数値をリセットしてください');
@@ -1090,6 +1302,7 @@
             if (title === 'loveca' && state.gameTitle !== title) {
                 changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
             }
+            if (state.gameTitle !== title) { state.roundId = null; state.exResult = false; }
             state.gameTitle = title;
             state.matchFormat = draftMatchFormat;
             state.effects = document.getElementById('effect-mode').value;
@@ -1320,7 +1533,9 @@
                     }
                     clearTimeout(expiryTimer);
                     expiryTimer = setTimeout(stopSession, Math.max(0, snap.data().expiresAt.toMillis() - Date.now()));
-                    if (snap.data().guest) {
+                    active.hasGuest = Boolean(snap.data().guest);
+                    renderExWin();
+                    if (active.hasGuest) {
                         active.code = '';
                         renderRoomCode();
                     }
@@ -1650,7 +1865,7 @@
         const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
             ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-        function renderAll() { renderCommonState(); renderTitleTools(); renderColorSwatches(); renderTimerUI(); }
+        function renderAll() { renderCommonState(); renderTitleTools(); renderColorSwatches(); renderTimerUI(); renderExWin(); }
 
         const deckInput = document.getElementById('self-deck-input');
         const ownDeckField = () => myRole === 'a' ? 'deckA' : 'deckB';
@@ -1706,7 +1921,7 @@
                 aria-label="${label}の${name}" onclick="${operation}, ${delta})">${symbol}</button>`;
             const action = fulfilled === null ? '所持数' : '必要数';
             return `<div class="heart-tile" ${status} style="--heart:${hex}">
-                <div><span style="color:${hex}" aria-hidden="true">♥</span> ${label}</div>
+                <div class="heart-symbol" style="color:${hex}" role="img" aria-label="${label}">♥</div>
                 <div class="heart-count">${adjustment(-1, '−', action + 'を減らす')}<strong>${value}</strong>
                     ${adjustment(1, '＋', action + 'を増やす')}</div>
                 ${description ? '<small>' + description + '</small>' : ''}</div>`;
@@ -1723,7 +1938,7 @@
                 const ok = index === 6 ? surplus >= required[index] : fulfilled[index];
                 const available = index === 6 ? `余剰 ${surplus}` : `所持 ${held[index]}`;
                 return heartTile(color, required[index], `window.modLovecaRequired('${side}', ${index}`,
-                    available + (ok ? ' · 充足' : ' · 不足'), ok);
+                    available, ok);
             }).join('');
             document.getElementById('loveca-required').innerHTML =
                 `<div class="heart-overview mb-1" data-met="${met}">${met ? '必要♡達成' : '必要♡不足'} · ${escapeHtml(side === 'a' ? state.nameA : state.nameB)}</div>
@@ -1751,7 +1966,7 @@
                     return `<button type="button" onclick="window.jumpToPhase('${title}', ${idx})" class="px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${cls}">${label}</button>${idx < list.length - 1 ? '<span class="text-slate-500 text-[10px] font-bold">→</span>' : ''}`;
                 }).join('');
             }
-            els.phaseExtraActions.innerHTML = title === 'loveca' ? '<button type="button" onclick="window.toggleFirstOrder()" class="game-step">先攻後攻切り替え</button>' : '';
+            els.phaseExtraActions.innerHTML = title === 'loveca' ? '<button type="button" onclick="window.toggleFirstOrder()" class="game-step loveca-order">先攻後攻切り替え</button>' : '';
             els.phaseStripRow.classList.remove('hidden');
         }
 
@@ -1784,23 +1999,28 @@
         const boardKey = side => side === 'a' ? 'leadersA' : 'leadersB';
         const ppKey = side => side === 'a' ? 'ppA' : 'ppB';
 
-        let editedSide;
+        let editedSide, leaderSetupSnapshot;
         window.openLeaders = side => {
             const board = state.tools.xross;
             if (!canEdit()) return;
-            const editable = !board.started && (!isOnline || side === myRole);
+            const editable = !board.started;
             editedSide = side;
+            leaderSetupSnapshot = board[boardKey(side)];
             document.querySelector('#leader-form button[type="submit"]').hidden = !editable;
             document.getElementById('leader-setting-heading').textContent =
-                (side === 'a' ? state.nameA : state.nameB) + ' · リーダー設定' + (editable ? '' : '（閲覧）');
+                (side === 'a' ? state.nameA : state.nameB) + ' · リーダー設定' + (editable ? '' : '（対戦開始後は閲覧のみ）');
             leaderFields.innerHTML = board[boardKey(side)].map((leader, index) => {
-                const colors = leaderColors.map(color => `<option value="${color}" ${color === leader.color ? 'selected' : ''}>${leaderColorLabels[color]}</option>`).join('');
+                const colors = leaderColors.map(color => `<label class="leader-color" style="--swatch:${leaderPalette[color]}" title="${leaderColorLabels[color]}">
+                    <input type="radio" name="color-${index}" value="${color}" aria-label="${leaderColorLabels[color]}" ${color === leader.color ? 'checked' : ''}>
+                    <span aria-hidden="true">✓</span></label>`).join('');
                 return `<fieldset ${editable ? '' : 'disabled'} class="flex flex-wrap items-center gap-2 rounded border border-slate-700 p-2 text-xs">
                     <legend>リーダー ${leaderLabels[index]}</legend>
                     <label>名前 <input name="name" maxlength="40" required value="${escapeHtml(leader.name)}" class="w-36 rounded bg-slate-950 px-2 py-1"></label>
                     <label>初期ライフ <input name="initialLife" type="number" min="1" max="1000000" required value="${leader.initialLife || ''}" class="w-16 rounded bg-slate-950 px-1 py-1"></label>
                     <label>覚醒ライフ <input name="awakenedLife" type="number" min="1" max="1000000" required value="${leader.awakenedLife || ''}" class="w-16 rounded bg-slate-950 px-1 py-1"></label>
-                    <label>色 <select name="color" class="rounded bg-slate-950 px-2 py-1">${colors}</select></label>
+                    <label>初期ATK <input name="initialAtk" type="number" min="0" max="9007199254740991" required value="${leader.initialAtk}" class="w-20 rounded bg-slate-950 px-1 py-1"></label>
+                    <label>覚醒ATK <input name="awakenedAtk" type="number" min="0" max="9007199254740991" required value="${leader.awakenedAtk}" class="w-20 rounded bg-slate-950 px-1 py-1"></label>
+                    <div class="flex gap-1" role="group" aria-label="リーダーカラー">${colors}</div>
                 </fieldset>`;
             }).join('');
             leaderDialog.showModal();
@@ -1809,12 +2029,18 @@
         document.getElementById('leader-form').addEventListener('submit', event => {
             event.preventDefault();
             const board = state.tools.xross;
-            if (!canEdit() || board.started || state.gameTitle !== 'xross' || isOnline && editedSide !== myRole) return;
-            const leaders = Array.from(leaderFields.children, row => {
+            if (!canEdit() || board.started || state.gameTitle !== 'xross') return;
+            if (!sameMatchValue(board[boardKey(editedSide)], leaderSetupSnapshot)) {
+                leaderDialog.close();
+                showToast('設定が更新されました。開き直して編集してください');
+                return;
+            }
+            const leaders = Array.from(leaderFields.children, (row, index) => {
                 const read = field => row.querySelector('[name="' + field + '"]').value;
                 const initialLife = Number(read('initialLife'));
                 return { name: read('name').trim(), initialLife, awakenedLife: Number(read('awakenedLife')),
-                    color: read('color'), life: initialLife, awakened: false };
+                    initialAtk: Number(read('initialAtk')), awakenedAtk: Number(read('awakenedAtk')),
+                    color: row.querySelector(`[name="color-${index}"]:checked`)?.value, life: initialLife, awakened: false };
             });
             if (!leaders.every(validLeaderSetup)) { showToast('4枚すべての名前・ライフ・色を設定してください'); return; }
             board[boardKey(editedSide)] = leaders;
@@ -1825,6 +2051,7 @@
         function renderXross() {
             const board = state.tools.xross;
             const canPlay = board.started && state.result === null;
+            const lockReason = state.result !== null ? 'ゲームは終了しました' : '対戦開始後にライフ・覚醒を操作できます';
             const panel = side => {
                 const name = escapeHtml(side === 'a' ? state.nameA : state.nameB);
                 const current = board[ppKey(side)], maximum = maxPP(board.game);
@@ -1844,7 +2071,8 @@
             };
             els.bandA.innerHTML = panel('a');
             els.bandB.innerHTML = panel('b');
-            xrossBoard.innerHTML = ['a', 'b'].map(side => `<div class="grid grid-cols-4 gap-1">${board[boardKey(side)].map((leader, index) => {
+            const notice = canPlay ? '' : `<div class="xross-lock">${lockReason}</div>`;
+            xrossBoard.innerHTML = notice + ['a', 'b'].map(side => `<div class="grid grid-cols-4 gap-1">${board[boardKey(side)].map((leader, index) => {
                 const configured = validLeaderSetup(leader);
                 const down = configured && leader.life === 0;
                 const disabled = !canPlay || !configured;
@@ -1854,17 +2082,19 @@
                     class="leader-card" style="--leader:${leaderPalette[leader.color]}">
                     <div class="truncate font-bold text-xs" title="${escapeHtml(leader.name)}">${leaderLabels[index]} · ${configured ? escapeHtml(leader.name) : '未設定'}</div>
                     <div class="leader-life my-1" data-life>${configured ? leader.life + '<small>/' + maximum + '</small>' : '—'}</div>
+                    <div class="leader-atk" data-atk>ATK <strong>${leaderAtk(leader)}</strong></div>
                     <span class="life-meter" aria-hidden="true"><i style="width:${configured ? leader.life / maximum * 100 : 0}%"></i></span>
                     <div class="min-h-[1.25em] text-amber-200 text-[10px]">${flags}</div>
                     <div class="flex flex-wrap justify-center gap-0.5">
                         <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},-10)" ${disabled ? 'disabled' : ''}>−10</button>
                         <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},10)" ${disabled ? 'disabled' : ''}>＋10</button>
-                        <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},'awaken')" ${disabled || down || leader.awakened ? 'disabled' : ''}>覚醒</button>
+                        <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},'awaken')" title="${disabled ? lockReason : down ? 'ダウン中は覚醒できません' : leader.awakened ? '覚醒済み' : '覚醒'}"
+                            ${disabled || down || leader.awakened ? 'disabled' : ''}>覚醒</button>
                     </div>
                 </article>`;
             }).join('')}</div>`).join('');
             xrossBoard.classList.remove('hidden');
-            els.subtleSettingsInfo.textContent += ' / 第' + board.game + 'ゲーム';
+            els.subtleSettingsInfo.textContent += ' / 第' + board.game + 'ゲーム' + (canPlay ? '' : ' / ' + lockReason);
         }
 
         window.changeXrossLeader = (side, index, operation) => {
@@ -1900,6 +2130,10 @@
 
         function renderTitleTools() {
             const title = state.gameTitle, cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
+            if (title !== 'yugioh' && lpPopoverTarget) {
+                els.lpPopover.classList.add('hidden');
+                lpPopoverTarget = null;
+            }
             els.subToolRow.classList.add('hidden'); els.dmManaRow.classList.add('hidden'); els.phaseStripRow.classList.add('hidden'); els.dmGlassRow.classList.add('hidden');
             xrossBoard.classList.add('hidden');
             els.bandA.innerHTML = ''; els.bandCenter.textContent = TITLE_LABELS[title] || ''; els.bandB.innerHTML = '';
@@ -2152,23 +2386,23 @@
         els.memoClose.addEventListener('click', () => els.memoPopover.classList.add('hidden'));
         els.overlay.addEventListener('click', closeOverlay);
 
-        els.btnStartMatch.addEventListener('click', async () => {
-            await ensureAudioCtx(); if (!canEdit()) return;
+        els.btnStartMatch.addEventListener('click', () => {
+            if (!canEdit()) return;
+            void ensureAudioCtx();
             const cross = state.tools.xross;
             const holo = state.tools.holoca;
+            if (exWinPlaying) return;
+            if (state.roundId && state.result === null) {
+                showToast('対戦中です。やり直す場合は数値をリセットしてください');
+                return;
+            }
+            if (state.exResult && state.matchFormat === 'BO1') {
+                showToast('対戦終了済みです。続ける場合は数値をリセットしてください');
+                return;
+            }
             if (state.gameTitle === 'nijisanji' && nijiRoundActive()) {
                 showToast('対戦進行中です。新しく始めるには数値をリセットしてください');
                 return;
-            }
-            if (state.gameTitle === 'xross') {
-                if (![...cross.leadersA, ...cross.leadersB].every(validLeaderSetup)) {
-                    showToast('A・Bのリーダーを4枚ずつ設定してください');
-                    return;
-                }
-                if (cross.started && state.result === null) {
-                    showToast('ゲーム進行中です。新規マッチには数値リセットを使用してください');
-                    return;
-                }
             }
             if ((isOnline || ['holoca', 'xross'].includes(state.gameTitle))
                 && (state.matchWinsA >= targetWins(state.matchFormat) || state.matchWinsB >= targetWins(state.matchFormat))) {
@@ -2207,6 +2441,8 @@
             state.timerRunning = true; hidePersistentMessage();
             const tNum = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
             const act = { id: randomId(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
+            state.roundId = act.id;
+            state.exResult = false;
             if (state.gameTitle === 'xross') state.tools.xross.roundId = act.id;
             if (state.gameTitle === 'nijisanji') state.tools.nijisanji.roundId = act.id;
             state.lastAction = act;
@@ -2249,11 +2485,18 @@
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
             else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
             else { state.timerASec = state.timeLimitSec; state.timerBSec = state.timeLimitSec; }
-            state.timerRunning = true; state.result = null; state.lastAction = { id: randomId(), type: 'match_reset' }; state.clockAt = Date.now(); hidePersistentMessage(); pushState(); showToast('数値・勝利数・タイマーを初期値に戻しました');
+            state.timerRunning = true; state.result = null; state.roundId = null; state.exResult = false; state.lastAction = { id: randomId(), type: 'match_reset' }; state.clockAt = Date.now(); hidePersistentMessage(); pushState(); showToast('数値・勝利数・タイマーを初期値に戻しました');
         });
 
-        els.btnToggleSe.addEventListener('click', () => { isSeEnabled = !isSeEnabled; els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF'; });
-        els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
+        els.btnToggleSe.addEventListener('click', () => {
+            isSeEnabled = !isSeEnabled;
+            jackpotAudio.muted = !isSeEnabled;
+            els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF';
+        });
+        els.seVolumeSlider.addEventListener('input', (e) => {
+            seVolume = Number(e.target.value);
+            jackpotAudio.volume = seVolume;
+        });
         els.selfNameInput.addEventListener('input', (e) => { const name = e.target.value.trim().slice(0, 40); try { localStorage.setItem(profileKey('name'), name); } catch {} const val = name || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
         function confirmDeckName() {
             const value = deckInput.value.trim().slice(0, 40);
@@ -2307,7 +2550,7 @@
         window.addEventListener('keydown', async (e) => {
             if (e.isComposing || document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
             if (!els.persistentOverlay.classList.contains('hidden')) { hidePersistentMessage(); return; }
-            if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden') || leaderDialog.open) return;
+            if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden') || leaderDialog.open || exWinConfirm.open) return;
             if (e.code.startsWith('Arrow')) {
                 if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
                 const operation = arrowOperation(e.code);

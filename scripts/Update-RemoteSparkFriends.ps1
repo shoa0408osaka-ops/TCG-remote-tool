@@ -54,6 +54,13 @@ try {
         throw 'Unexpected deployment configuration.'
     }
 
+    $client = Get-Content -LiteralPath public/index.html -Raw
+    if ($client.Contains('./assets/idol_jackpot_3s.mp3') -and
+        (-not (Test-Path -LiteralPath public/assets/idol_jackpot_3s.mp3 -PathType Leaf) -or
+         (Get-Item -LiteralPath public/assets/idol_jackpot_3s.mp3).Length -eq 0)) {
+        throw 'The original idol_jackpot_3s.mp3 is missing. Deployment stopped before applying rules or Hosting.'
+    }
+
     $step = 'Firestore deny-all'
     & $cliPath deploy --only firestore:rules --project $project --config firebase.json
     if ($LASTEXITCODE -ne 0) { throw 'Deny-all deployment failed. Check the active rules before trying again.' }
