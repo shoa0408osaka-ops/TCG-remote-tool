@@ -64,7 +64,13 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     const start = state => {
         state.result = null;
         state.timerRunning = true;
+        state.clockAt = Date.now();
         state.lastAction = { ...event('match_start'), turn: 'a', turnCount: 1 };
+    };
+    const finish = (state, winner) => {
+        if (!registerResult(state, winner)) return;
+        state.clockAt = Date.now();
+        state.lastAction = { ...event('victory'), msg: '合成試験の勝利', winner };
     };
     const scoreReset = state => {
         state.result = null;
@@ -81,15 +87,15 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     const changeMode = (state, mode) => {
         state.gameTitle = 'nijisanji';
         state.lastAction = event('niji_mode');
-        Object.assign(state.tools.nijisanji, { mode, roundId: null,
-            litA: Array(7).fill(0), litB: Array(7).fill(0) });
+        state.tools.nijisanji.nextMode = mode;
     };
     const startNiji = (state, colorsA = reversed, colorsB = rotated) => {
         start(state);
         const board = state.tools.nijisanji;
         board.roundId = state.lastAction.id;
         board.phaseIndex = 0;
-        if (board.mode === 2) Object.assign(board, { colorsA, colorsB });
+        board.mode = board.nextMode ?? board.mode;
+        Object.assign(board, board.mode === 2 ? { colorsA, colorsB } : { colorsA: fixed, colorsB: fixed });
     };
     await reject(() => write(a, state => {
         changeMode(state, 2);
@@ -101,7 +107,12 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     await reject(() => write(b, state => startNiji(state, [1, 1, 2, 3, 4, 5, 6])));
     await reject(() => write(b, start)); // No board committed with the start.
     await write(a, startNiji);
-    await reject(() => write(b, state => changeMode(state, 1)));
+    await write(b, state => changeMode(state, 1));
+    assert.equal((await a.readMatch(room.id)).state.tools.nijisanji.mode, 2);
+    await reject(() => write(b, state => {
+        changeMode(state, 2);
+        state.tools.nijisanji.litA[0] = 1;
+    }));
     await reject(() => write(b, state => startNiji(state, rotated, reversed)));
     await reject(() => write(b, state => { state.tools.nijisanji.colorsA.reverse(); }));
     await write(b, state => { state.tools.nijisanji.litB[0] = 1; });
@@ -118,10 +129,11 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     await write(b, state => changeMode(state, 1));
     assert.deepEqual((await a.readMatch(room.id)).state.tools.nijisanji.colorsA, reversed);
     await write(b, startNiji);
+    assert.deepEqual((await a.readMatch(room.id)).state.tools.nijisanji.colorsA, fixed);
     // A completed round can begin again without reallocating a MODE1 layout.
     await write(a, state => { registerResult(state, 'b'); });
     await write(a, state => changeMode(state, 2));
-    assert.deepEqual((await b.readMatch(room.id)).state.tools.nijisanji.colorsA, reversed);
+    assert.deepEqual((await b.readMatch(room.id)).state.tools.nijisanji.colorsA, fixed);
     await write(b, state => startNiji(state, rotated, reversed));
     assert.deepEqual((await a.readMatch(room.id)).state.tools.nijisanji.colorsA, rotated);
     await write(a, state => {
@@ -137,13 +149,18 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     await write(b, state => { state.tools.loveca.requiredB[0] = 1; }, 'Loveca requirement');
     assert.equal((await a.readMatch(room.id)).state.tools.loveca.requiredA[6], 2);
 
-    await write(a, state => { state.gameTitle = 'holoca'; state.tools.holoca.initialA = 1; });
+    await write(a, state => {
+        state.gameTitle = 'holoca';
+        state.matchFormat = 'BO3';
+        state.tools.holoca.initialA = 1;
+    });
     await write(a, state => {
         start(state);
         Object.assign(state.tools.holoca, { started: true, lifeA: state.tools.holoca.initialA });
     });
-    await reject(() => write(a, state => { registerResult(state, 'b'); }));
-    await write(b, state => { state.tools.holoca.lifeA = 0; registerResult(state, 'b'); });
+    await reject(() => write(a, state => finish(state, 'b')));
+    await write(b, state => { state.tools.holoca.lifeA = 0; finish(state, 'b'); }, 'Holoca BO3 final life');
+    assert.equal((await a.readMatch(room.id)).state.matchWinsB, 1);
     await write(a, state => { scoreReset(state); state.gameTitle = 'xross'; state.matchFormat = 'BO5'; });
 
     const leader = (index, name) => ({ name: name + index, initialLife: 20, awakenedLife: 30,
@@ -215,7 +232,7 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
             for (let life = down.life; life > 0; life -= 10) {
                 await write(a, state => {
                     operate(loser, index, -10)(state);
-                    if (index === 3 && life <= 10) registerResult(state, loser === 'A' ? 'b' : 'a');
+                    if (index === 3 && life <= 10) finish(state, loser === 'A' ? 'b' : 'a');
                 });
             }
         }

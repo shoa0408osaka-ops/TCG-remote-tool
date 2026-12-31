@@ -60,7 +60,8 @@ service cloud.firestore {
       return v is list && v.size() == 7 && v.toSet() == [0,1,2,3,4,5,6].toSet();
     }
     function niji(v) {
-      return exact(v, ['litA','litB','colorsA','colorsB','mode','phaseIndex','roundId'])
+      return v.keys().hasOnly(['litA','litB','colorsA','colorsB','mode','phaseIndex','roundId','nextMode'])
+        && v.get('nextMode', v.mode) in [1,2]
         && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4)
         && v.mode in [1,2] && (v.roundId == null || validId(v.roundId));
     }
@@ -72,16 +73,18 @@ service cloud.firestore {
       let event = action == null || action == previous.lastAction ? '' : action.type;
       let inactive = old.roundId == null || previous.result != null;
       return current.gameTitle == 'nijisanji' && event == 'match_start'
-        ? inactive && current.result == null && next.mode == old.mode && next.phaseIndex == 0
+        ? inactive && current.result == null && next.mode == old.get('nextMode', old.mode)
+          && next.get('nextMode', next.mode) == next.mode && next.phaseIndex == 0
           && next.roundId == action.id && nijiOff(next)
-          && (next.mode == 1 ? next.colorsA == old.colorsA && next.colorsB == old.colorsB
+          && (next.mode == 1 ? next.colorsA == [0,1,2,3,4,5,6] && next.colorsB == next.colorsA
             : arrangement(next.colorsA) && arrangement(next.colorsB))
-        : next.colorsA == old.colorsA && next.colorsB == old.colorsB
-          && (next.roundId == old.roundId && next.mode == old.mode
-            && (!inactive && current.gameTitle == 'nijisanji' || next.litA == old.litA && next.litB == old.litB)
-            || next.roundId == null && nijiOff(next)
-              && (next.mode == old.mode && event == 'match_reset'
-                || next.mode != old.mode && inactive && current.gameTitle == 'nijisanji' && event == 'niji_mode'));
+        : next.colorsA == old.colorsA && next.colorsB == old.colorsB && next.mode == old.mode
+          && (event == 'niji_mode' && current.gameTitle == 'nijisanji'
+            ? next.diff(old).affectedKeys().hasOnly(['nextMode'])
+            : next.get('nextMode', next.mode) == old.get('nextMode', old.mode)
+              && (next.roundId == old.roundId
+                && (!inactive && current.gameTitle == 'nijisanji' || next.litA == old.litA && next.litB == old.litB)
+                || next.roundId == null && nijiOff(next) && event == 'match_reset'));
     }
     function yugioh(v) {
       return exact(v, ['lpA','lpB','countersA','countersB','phaseIndex','chainCount','noChainA','noChainB'])
@@ -102,7 +105,7 @@ service cloud.firestore {
     function loveca(v) {
       return lovecaShape(v) && integer(v.noteCountA, 0, 3) && integer(v.noteCountB, 0, 3)
         && counters6(v.heartsA) && counters6(v.heartsB) && count(v.cyalumeA) && count(v.cyalumeB)
-        && counters7(v.requiredA) && counters7(v.requiredB) && integer(v.phaseIndex, 0, 5);
+        && counters7(v.requiredA) && counters7(v.requiredB) && integer(v.phaseIndex, 0, 7);
     }
     function lovecaChanges(v, old) {
       let changed = v.diff(old).affectedKeys();
@@ -113,7 +116,7 @@ service cloud.firestore {
         && (!changed.hasAny(['requiredA']) || counters7(v.requiredA))
         && (!changed.hasAny(['requiredB']) || counters7(v.requiredB))
         && (!changed.hasAny(['cyalumeA','cyalumeB']) || count(v.cyalumeA) && count(v.cyalumeB))
-        && (!changed.hasAny(['phaseIndex']) || integer(v.phaseIndex, 0, 5));
+        && (!changed.hasAny(['phaseIndex']) || integer(v.phaseIndex, 0, 7));
     }
     function holo(v) {
       return exact(v, ['lifeA','lifeB','initialA','initialB','started'])
@@ -179,7 +182,8 @@ service cloud.firestore {
     }
     function crossPP(old, v, before, after) {
       let maximum = ppMax(v.game);
-      return latestAction(before, after, 'turn_count') && before.currentTurn != after.currentTurn
+      return before.currentTurn != after.currentTurn
+          && (latestAction(before, after, 'turn_count') || latestAction(before, after, 'order'))
         ? (after.currentTurn == 'a' ? v.ppA == maximum && v.ppB == old.ppB
           : v.ppB == maximum && v.ppA == old.ppA)
         : integer(v.ppA, 0, maximum) && integer(v.ppB, 0, maximum)
@@ -266,6 +270,10 @@ service cloud.firestore {
         : type == 'order' ? exact(v, ['id','type','value']) && side(v.value)
         : type in ['banner','timeup'] ? exact(v, ['id','type','msg','mode']) && text(v.msg, 200) && mode(v.mode)
         : type in ['victory','clock_win'] ? exact(v, ['id','type','msg','winner']) && text(v.msg, 200) && side(v.winner)
+        : type == 'loveca_phase' ? exact(v, ['id','type','phase','turn']) && integer(v.phase, 0, 7) && side(v.turn)
+        : type == 'niji_call' ? exact(v, ['id','type','side','color']) && side(v.side) && integer(v.color, 0, 6)
+        : type == 'niji_win' ? exact(v, ['id','type','msg','winner','side','color']) && text(v.msg, 200)
+          && side(v.side) && side(v.winner) && v.side != v.winner && integer(v.color, 0, 6)
         : type in ['turn_count','match_start'] && exact(v, ['id','type','turn','turnCount'])
           && side(v.turn) && count(v.turnCount);
     }
@@ -344,30 +352,57 @@ service cloud.firestore {
         && (next.state == old.state || updateState(id, roster, old.state, next.state, next.revision));
     }
     function updateState(id, roster, old, next, revision) {
-      return old.gameTitle == 'nijisanji' && next.gameTitle == 'nijisanji'
-          && latestAction(old, next, 'match_start')
-        ? startNijiState(id, old, next, revision)
+      let sameTitle = old.gameTitle == next.gameTitle;
+      let action = next.lastAction == null || next.lastAction == old.lastAction ? '' : next.lastAction.type;
+      return sameTitle && action in ['victory','clock_win','niji_win'] && old.result == null && side(next.result)
+        ? finishRound(id, old, next)
+        : sameTitle && action == 'match_start'
+        ? startToolRound(id, old, next, revision)
         : stateUpdate(old, next)
           && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB && old.deckB == next.deckB
             : old.nameA == next.nameA && old.colorA == next.colorA && old.deckA == next.deckA)
           && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
           && resultTransition(old, next)
-          && (!(next.gameTitle in ['xross','holoca']) || newerOutcome(id, old, next))
+          && (next.result == old.result || !side(next.result)
+            || !(next.gameTitle in ['xross','holoca']) || newerOutcome(id, old, next))
           && (!(next.gameTitle in ['xross','nijisanji']) || !latestAction(old, next, 'match_start')
             || toolStarted(id, next.gameTitle, next, revision));
     }
-    function startNijiState(id, old, next, revision) {
+    function startToolRound(id, old, next, revision) {
       // Only the game-start fields can change. Profile, settings and score retain their validated values.
       return next.diff(old).affectedKeys().hasOnly(['currentTurn','turnCountA','turnCountB','result',
           'timerSharedSec','timerASec','timerBSec','timerRunning','clockAt','lastAction'])
         && next.result == null && next.timerRunning == true && !seriesComplete(old)
         && side(next.currentTurn) && count(next.turnCountA) && count(next.turnCountB)
-        && timerFields(next) && clockCheckpoint(next.clockAt)
-        && event(next.lastAction) && toolStarted(id, 'nijisanji', next, revision);
+        && timerFields(next)
+        && (next.gameTitle != 'nijisanji' && next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
+        && event(next.lastAction)
+        && (!(next.gameTitle in ['holoca','xross','nijisanji']) || toolStarted(id, next.gameTitle, next, revision));
+    }
+    function finishRound(id, old, next) {
+      // The client commits the final counter and the result in one transaction.
+      let changed = next.diff(old).affectedKeys();
+      let scored = old.matchFormat != 'BO1';
+      let clockWin = next.lastAction.type == 'clock_win' && next.timerMode in ['stopwatch','chess']
+        && (next.result == 'a' ? next.timerBSec == 0 : next.timerASec == 0);
+      return changed.hasOnly(['result','matchWinsA','matchWinsB','timerRunning',
+          'timerSharedSec','timerASec','timerBSec','clockAt','lastAction'])
+        && next.timerRunning == false && !seriesComplete(old)
+        && next.matchWinsA == old.matchWinsA + (scored && next.result == 'a' ? 1 : 0)
+        && next.matchWinsB == old.matchWinsB + (scored && next.result == 'b' ? 1 : 0)
+        && (!changed.hasAny(['timerSharedSec']) || integer(next.timerSharedSec,0,5999))
+        && (!changed.hasAny(['timerASec']) || integer(next.timerASec,0,6000))
+        && (!changed.hasAny(['timerBSec']) || integer(next.timerBSec,0,6000))
+        && (!changed.hasAny(['clockAt']) || next.clockAt is int && clockCheckpoint(next.clockAt))
+        && event(next.lastAction) && next.lastAction.winner == next.result
+        && (clockWin || (next.gameTitle == 'holoca' ? holoWin(id, next.result)
+          : next.gameTitle != 'xross' || xrossWin(id, next.result)));
     }
     function toolStarted(id, title, state, revision) {
       let tool = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/$(title)).data;
-      return tool.context == revision && tool.values.roundId == state.lastAction.id;
+      return title == 'holoca'
+        ? tool.values.started && tool.values.lifeA == tool.values.initialA && tool.values.lifeB == tool.values.initialB
+        : tool.context == revision && tool.values.roundId == state.lastAction.id;
     }
     function clockCheckpoint(value) {
         return value >= request.time.toMillis() - 60000 && value <= request.time.toMillis() + 60000;
@@ -395,7 +430,7 @@ service cloud.firestore {
                 : toolValues(title, value.values))
             && (title != 'nijisanji' || nijiTransition(
               version == 1 ? { 'mode': 1, 'colorsA': [0,1,2,3,4,5,6], 'colorsB': [0,1,2,3,4,5,6],
-                'roundId': null, 'litA': [0,0,0,0,0,0,0], 'litB': [0,0,0,0,0,0,0] }
+                'roundId': null, 'phaseIndex': 0, 'litA': [0,0,0,0,0,0,0], 'litB': [0,0,0,0,0,0,0] }
                 : resource.data.values, value.values, get(matchPath(id)).data.state, next.state));
         }
         allow get, list: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);

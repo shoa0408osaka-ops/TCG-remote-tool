@@ -12,8 +12,8 @@ test('ラブカは各色を先に満たし余剰だけをグレーに割り当�
     assert.equal(heartRequirements(held, [1, 0, 0, 0, 0, 1, 1]).met, false);
     for (const first of ['a', 'b']) {
         const second = first === 'a' ? 'b' : 'a';
-        assert.deepEqual(Array.from({ length: 6 }, (_, phase) => lovecaTurn(first, phase)),
-            [first, second, first, first, second, first]);
+        assert.deepEqual(Array.from({ length: 8 }, (_, phase) => lovecaTurn(first, phase)),
+            [first, second, first, second, first, second, first, second]);
     }
 });
 
@@ -55,9 +55,9 @@ for (const first of ['a', 'b']) {
                 timerMode: mode, timerSharedSec: 100, byoyomiSec: 30, clockAt: 10000,
                 [outgoing]: 125, [incoming]: 17 };
             const before = { ...state };
-            changeClockTurn(state, lovecaTurn(first, 3), 15050); // setup -> first performance
+            changeClockTurn(state, lovecaTurn(first, 4), 15050); // setup -> first performance
             assert.deepEqual(state, before);
-            changeClockTurn(state, lovecaTurn(first, 4), 16000); // direct jump to second performance
+            changeClockTurn(state, lovecaTurn(first, 5), 16000); // direct jump to second performance
             assert.equal(state.currentTurn, second);
             if (mode === 'countup' || mode === 'countdown') {
                 assert.equal(state.clockAt, 10000);
@@ -69,16 +69,18 @@ for (const first of ['a', 'b']) {
                 assert.equal(state[outgoing], mode === 'stopwatch' ? 120 : 119);
                 assert.equal(state[incoming], mode === 'chess' ? 30 : 17);
             }
-            state.firstPlayer = second; // retain phase 4 while swapping first player
-            changeClockTurn(state, lovecaTurn(second, 4), 18000);
+            state.firstPlayer = second; // retain phase 5 while swapping first player
+            changeClockTurn(state, lovecaTurn(second, 5), 18000);
             assert.equal(state.currentTurn, first);
             if (mode === 'stopwatch') assert.equal(state[incoming], 60);
             if (mode === 'chess') assert.equal(state[incoming], 28);
 
-            changeClockTurn(state, lovecaTurn(second, 5), 19000);
+            changeClockTurn(state, lovecaTurn(second, 7), 19000);
             const end = { ...state };
             changeClockTurn(state, lovecaTurn(second, 0), 21000);
-            assert.deepEqual(state, end); // judgment -> next round's first main, same side
+            assert.equal(state.currentTurn, second);
+            if (mode === 'countup' || mode === 'countdown') assert.equal(state.clockAt, end.clockAt);
+            else assert.equal(state.clockAt, 21000);
         });
     }
 }

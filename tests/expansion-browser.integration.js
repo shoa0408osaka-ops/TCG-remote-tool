@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
-test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさんじ、ホロカ、クロスタ', { timeout: 120000 }, async t => {
+test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさんじ、ホロカ、クロスタ', { timeout: 210000 }, async t => {
     const files = new Set(['index.html', 'room.js', 'clock.js', 'match-state.js', 'media.js', 'online-config.js', 'app.css']);
     const server = createServer(async (request, response) => {
         const path = new URL(request.url, 'http://127.0.0.1').pathname.slice(1) || 'index.html';
@@ -57,7 +57,7 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
         const folder = process.env.TCG_SCREENSHOTS;
         if (!folder) return;
         await mkdir(folder, { recursive: true });
-        await page.screenshot({ path: join(folder, name + '.png'), animations: 'disabled' });
+        await page.screenshot({ path: join(folder, name + '.png'), animations: 'allow' });
     };
 
     await page.locator('#self-deck-input').fill('<b>カード</b>');
@@ -68,6 +68,32 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
         assert.equal(await page.locator('#deck-caption-a b').count(), 0);
     }
 
+    await select('xross', { format: 'BO5' });
+    await select('yugioh');
+    assert.match(await text('#subtle-settings-info'), /^BO1/);
+    await select('yugioh', { format: 'BO3' });
+    await click('#btn-open-settings');
+    assert.match(await page.locator('[data-match-format="BO3"]').getAttribute('class'), /bg-sky-600/);
+    await click('#btn-close-settings');
+    const arrows = [
+        ['yugioh', '#band-b', 'ArrowDown', /7000/, 'ArrowUp', /8000/],
+        ['dm', '#band-b', 'ArrowLeft', /シールド.*4/s, 'ArrowRight', /シールド.*5/s],
+        ['pokeca', '#band-b', 'ArrowLeft', /サイド.*5/s, 'ArrowRight', /サイド.*6/s],
+        ['digimon', '#band-b', 'ArrowUp', /Sec.*6/s, 'ArrowDown', /Sec.*5/s],
+        ['digimon', '#sub-tool-bar', 'ArrowLeft', /MEM: 1/, 'ArrowRight', /MEM: 0/],
+        ['loveca', '#band-a', 'ArrowRight', /♪ 1\/3/, 'ArrowLeft', /♪ 0\/3/],
+        ['mtg', '#band-b', 'ArrowLeft', /19/, 'ArrowRight', /20/]
+    ];
+    for (const [title, band, first, changed, second, initial] of arrows) {
+        await select(title);
+        await page.keyboard.press(first);
+        assert.match(await text(band), changed, title + ' ' + first);
+        await page.evaluate(code => window.dispatchEvent(new KeyboardEvent('keydown', { code, repeat: true })), first);
+        assert.match(await text(band), changed, title + ' repeat ignored');
+        await page.keyboard.press(second);
+        assert.match(await text(band), initial, title + ' ' + second);
+    }
+    t.diagnostic('Title defaults, settings reopen and local arrow shortcuts passed');
     t.diagnostic('Deck UI complete');
     await page.locator('#self-deck-input').fill('試作デッキ');
     await page.locator('#self-deck-input').press('Tab');
@@ -92,8 +118,10 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await page.locator('#deluxe-overlay').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => Math.abs(window.shatterAudioGains.at(-1)?.gain.value - 0.13) < 0.00001);
     for (let index = 0; index < 4; index++) await fire(decrease);
-    await page.locator('#deluxe-overlay.blackout').waitFor();
+    await page.locator('#dm-whiteout').waitFor();
     assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
+    await page.waitForTimeout(850);
+    await screenshot('11-duema-whiteout');
     await page.locator('#persistent-overlay').waitFor();
     await click('#persistent-overlay');
     await fire('#btn-reset-all');
@@ -102,24 +130,28 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     t.diagnostic('DM UI complete');
     await select('loveca', { format: 'BO1', effects: 'normal' });
     await click('#btn-start-match');
-    assert.equal(await page.locator('#phase-strip button').count(), 6);
+    assert.equal(await page.locator('#phase-strip button').count(), 4);
     await fire('#loveca-required [aria-label="グレーの必要数を増やす"]');
-    assert.match(await text('#loveca-required'), /必要ハート不足/);
+    assert.match(await text('#loveca-required'), /必要♡不足/);
+    await screenshot('01-loveca-short');
     await fire('#sub-tool-bar button[aria-label="ピンクの所持数を増やす"] >> nth=0');
-    assert.match(await text('#loveca-required'), /必要ハート達成/);
-    await screenshot('v03-loveca');
-    for (let i = 0; i < 6; i++) {
+    assert.match(await text('#loveca-required'), /必要♡達成/);
+    await screenshot('02-loveca-met');
+    for (let i = 0; i < 8; i++) {
         await page.keyboard.press('Space');
-        if (i < 5) assert.match(await text('#turn-label'), /T1/);
+        if (i < 7) assert.match(await text('#turn-label'), /T1/);
     }
     assert.match(await text('#turn-label'), /T2/);
     await fire('#phase-extra-actions button');
     assert.match(await text('#turn-label'), /プレイヤーB.*T2/);
+    await page.waitForTimeout(140);
+    await screenshot('03-loveca-phase');
 
     t.diagnostic('Loveca UI complete');
-    await select('nijisanji', { nijiMode: '2' });
+    await select('nijisanji', { nijiMode: '2', effects: 'deluxe' });
     const lamps = '#band-a .niji-square';
-    for (const lamp of await page.locator(lamps).all()) assert.match(await lamp.getAttribute('aria-label'), /^\d番 消灯$/);
+    for (const lamp of await page.locator(lamps).all()) assert.match(await lamp.getAttribute('aria-label'), /^\d番 シークレット$/);
+    await screenshot('05-niji-secret');
     const a0 = page.locator(lamps).first();
     assert.equal(await a0.isDisabled(), true);
     await a0.dispatchEvent('click');
@@ -127,22 +159,28 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await click('#btn-start-match');
     await page.waitForFunction(() => !document.querySelector('#band-a .niji-square').disabled);
     await click('#btn-open-settings');
-    assert.equal(await page.locator('#niji-mode').isDisabled(), true);
-    await click('#btn-close-settings');
+    await page.selectOption('#niji-mode', '1');
+    await click('#btn-apply-settings');
+    assert.match(await text('#subtle-settings-info'), /MODE1 予約済み/);
     await a0.click();
     const label = await a0.getAttribute('aria-label');
-    assert.match(label, /枠点灯/);
+    assert.match(label, /コール/);
     await a0.click();
     assert.match(await a0.getAttribute('aria-label'), /全灯/);
+    await page.waitForTimeout(400);
+    await screenshot('06-niji-call');
     await a0.click();
-    assert.equal(await a0.getAttribute('aria-label'), '1番 消灯');
+    assert.equal(await a0.getAttribute('aria-label'), '1番 シークレット');
     await a0.click();
     assert.equal(await a0.getAttribute('aria-label'), label);
-    await screenshot('v03-nijisanji');
     assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
     for (const lamp of await page.locator(lamps).all()) {
         while (await lamp.getAttribute('data-light') !== '2') await lamp.dispatchEvent('click');
     }
+    await page.locator('#deluxe-scene.niji-win').waitFor();
+    await page.waitForTimeout(550);
+    await screenshot('07-niji-rainbow');
+    await page.locator('#persistent-overlay').waitFor();
     assert.match(await text('#persistent-text'), /プレイヤーBの勝利/);
     await click('#persistent-overlay');
     await fire('#btn-reset-all');
@@ -153,7 +191,11 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await click('#btn-start-match');
     await page.waitForFunction(() => !document.querySelector('#band-a .niji-square').disabled);
     await a0.click();
-    assert.match(await a0.getAttribute('aria-label'), /赤 枠点灯/);
+    assert.match(await a0.getAttribute('aria-label'), /赤 コール/);
+    await page.locator(lamps).nth(1).click();
+    await page.locator(lamps).nth(1).click();
+    await page.locator('#deluxe-overlay').waitFor({ state: 'hidden' });
+    await screenshot('04-niji-fixed');
     await fire('#btn-reset-all');
 
     t.diagnostic('Niji UI complete');
@@ -165,6 +207,12 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await page.locator('#holoca-initial-a').fill('2');
     await click('#btn-apply-settings');
     await click('#btn-start-match');
+    await fire('#band-b [onclick*="modHolocaLife"][onclick$=",-1)"]');
+    await screenshot('08-holoca');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await text('[data-holo-life="b"]'), '6');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await text('[data-holo-life="b"]'), '5');
     for (let index = 0; index < 2; index++) await fire('#band-a [onclick="window.modHolocaLife(\'a\',-1)"]');
     assert.match(await text('#persistent-text'), /プレイヤーBの勝利/);
     await click('#persistent-overlay');
@@ -185,9 +233,14 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
             await row.locator('input[name="initialLife"]').fill('20');
             await row.locator('input[name="awakenedLife"]').fill('30');
         }
+        if (side === 'a') await screenshot('10-xross-settings');
         await click('#leader-form button[type="submit"]');
     }
     await click('#btn-start-match');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await text('[data-pp="a"]'), 'PP 2/3');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await text('[data-pp="a"]'), 'PP 3/3');
     const leader = '[data-leader="a0"]';
     await click(leader + ' button:text("−10")');
     await click(leader + ' button:text("覚醒")');
@@ -202,7 +255,9 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     assert.equal(await text(leader + ' [data-life]'), '30/30');
     assert.equal(await page.locator(leader).getAttribute('data-awakened'), 'true');
     assert.equal(await text('[data-pp="a"]'), 'PP 4/4');
-    await screenshot('v03-xross');
+    await click('[data-leader="b1"] button:text("−10")');
+    await click('[data-leader="b1"] button:text("−10")');
+    await screenshot('09-xross-board');
     await fire('#btn-reset-all');
     assert.equal(await text(leader + ' [data-life]'), '20/20');
     assert.equal(await page.locator(leader).getAttribute('data-awakened'), 'false');

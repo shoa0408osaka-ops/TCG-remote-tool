@@ -144,7 +144,84 @@
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.9), 0 0 4px #ffffff; transform: scale(1.16);
         }
         #deluxe-overlay { position:absolute; inset:0; z-index:35; pointer-events:none; }
-        #deluxe-overlay.blackout { background:#020617; }
+        .game-step {
+            display:inline-grid; place-items:center; min-width:24px; min-height:23px;
+            padding:0 .25rem; border:1px solid #475569; border-radius:6px;
+            background:linear-gradient(#26364f,#152031); color:#f8fafc; font-weight:800;
+            cursor:pointer; transition:background .15s, border-color .15s, transform .12s;
+        }
+        .game-step:hover:not(:disabled) { background:#334d70; border-color:#9dbbf0; }
+        .game-step:active:not(:disabled) { transform:translateY(1px) scale(.94); }
+        .game-step:disabled { opacity:.42; cursor:default; }
+        .game-step:focus-visible, .leader-gear:focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
+        .heart-grid { display:flex; flex-wrap:wrap; gap:4px; align-items:stretch; }
+        .heart-tile {
+            min-width:67px; padding:3px 4px; text-align:center; border:1px solid #44506a;
+            border-radius:9px; background:linear-gradient(155deg,#202a42,#0c1527); color:#f8fafc;
+        }
+        .heart-tile[data-fulfilled="true"] {
+            border-color:var(--heart); box-shadow:inset 0 0 13px color-mix(in srgb,var(--heart) 26%,transparent);
+        }
+        .heart-tile[data-fulfilled="false"] { border-color:#7f4457; background:#151525; }
+        .heart-tile[data-fulfilled="false"] small { color:#fda4af; }
+        .heart-count { display:flex; align-items:center; justify-content:center; gap:3px; }
+        .heart-count strong { min-width:1.4ch; font-size:1.1rem; font-variant-numeric:tabular-nums; }
+        .heart-count button { min-width:18px; min-height:19px; }
+        .heart-overview { font-size:.8rem; font-weight:800; padding:1px 7px; border-left:3px solid #fb7185; }
+        .heart-overview[data-met="true"] { color:#bbf7d0; border-color:#4ade80; text-shadow:0 0 13px #4ade80; }
+        .loveca-phase[aria-current="step"] { color:#fff; border-color:var(--side); box-shadow:0 0 10px var(--side); }
+        #banner-text.loveca-banner { color:var(--side); background:#090f20de; text-shadow:0 0 20px var(--side); }
+        .loveca-banner small { display:block; margin-top:.4em; font-size:.50em; }
+        .niji-square[data-light="2"] { box-shadow:0 0 18px 3px var(--niji-color),inset 0 0 7px #fff9; }
+        .niji-square:hover:not(:disabled) { transform:translateY(-2px); }
+        .niji-square:active:not(:disabled) { transform:scale(.92); }
+        .holo-panel { display:grid; gap:2px; min-width:120px; padding:5px 8px; border:1px solid var(--side);
+            border-radius:10px; background:#101a2cec; box-shadow:inset 0 0 22px color-mix(in srgb,var(--side) 20%,transparent); }
+        .holo-pips { display:flex; gap:3px; justify-content:center; }
+        .holo-pips span { width:9px; height:12px; border-radius:2px; border:1px solid var(--side); opacity:.32; transform:skew(-10deg); }
+        .holo-pips span.on { background:var(--side); opacity:1; box-shadow:0 0 6px var(--side); }
+        .leader-card { min-width:0; border:1px solid var(--leader); border-radius:10px; padding:6px 3px;
+            background:linear-gradient(155deg,color-mix(in srgb,var(--leader) 23%,#10172a),#10172a 75%);
+            text-align:center; color:#f8fafc; }
+        .leader-card[data-awakened="true"] { border-color:#facc15; box-shadow:inset 0 0 14px #facc1544,0 0 9px #facc1588; }
+        .leader-card[data-down="true"] { background:#131822; color:#cbd5e1; }
+        .leader-card[data-down="true"] .leader-life { color:#94a3b8; }
+        .leader-card .game-step { font-size:clamp(.58rem, .85vw, .72rem); min-width:19px; }
+        .leader-life { font-size:clamp(1.1rem, 2.1vw, 1.7rem); line-height:1; font-weight:900; font-variant-numeric:tabular-nums; }
+        .leader-life small { font-size:.55em; color:#cbd5e1; }
+        .life-meter { display:block; height:4px; width:100%; border-radius:8px; background:#29344a; overflow:hidden; }
+        .life-meter i { display:block; height:100%; background:var(--leader); box-shadow:0 0 7px var(--leader); }
+        .leader-gear { display:grid; place-items:center; width:25px; height:25px; border:1px solid #50627d;
+            border-radius:6px; background:#142037; color:#dbeafe; cursor:pointer; }
+        .leader-gear:hover { background:#29415e; }
+        .pp-value { font-size:1.2rem; font-weight:900; font-variant-numeric:tabular-nums; }
+        .pp-pip { width:9px; height:5px; border-radius:3px; background:#52617b; }
+        .pp-pip.on { background:var(--side); box-shadow:0 0 6px var(--side); }
+        #dm-whiteout { position:absolute; inset:0; z-index:3; pointer-events:none; background:#fff; }
+        #dm-whiteout:not(.hidden) { animation:dm-whiteout 2s ease-in-out both; }
+        @keyframes dm-whiteout { from { opacity:0 } to { opacity:1 } }
+        #deluxe-scene { position:absolute; inset:0; display:grid; place-items:center; overflow:hidden; }
+        #deluxe-scene[hidden] { display:none; }
+        .deluxe-message { position:relative; z-index:1; padding:.2em .4em; border-radius:.3em;
+            background:#111827dc; color:var(--spark); text-shadow:0 0 24px var(--spark);
+            font-size:clamp(1.7rem,5vw,4rem); font-weight:900; text-align:center; }
+        .niji-call .deluxe-message, .niji-win .deluxe-message { animation:deluxe-message var(--effect-time) ease both; }
+        .deluxe-orb { position:absolute; top:var(--y); left:var(--x); width:var(--size); aspect-ratio:1; border-radius:50%;
+            background:radial-gradient(circle at 35% 35%,#fff,var(--spark) 45%,transparent 74%);
+            box-shadow:0 0 16px var(--spark); animation:deluxe-rise var(--effect-time) ease-out both; }
+        .rainbow-arc { position:absolute; top:15%; left:9%; width:82%; aspect-ratio:2; border-radius:80% 80% 0 0 / 100% 100% 0 0;
+            background:repeating-radial-gradient(ellipse 75% 150% at 50% 100%, transparent 0 53%,
+                #a855f7 54% 57%,#6366f1 58% 61%,#38bdf8 62% 65%,#4ade80 66% 69%,
+                #facc15 70% 73%,#fb923c 74% 77%,#fb7185 78% 81%,transparent 82% 100%);
+            filter:drop-shadow(0 0 20px #fef3c780); animation:deluxe-message var(--effect-time) ease both; }
+        @keyframes deluxe-rise { 0% { transform:translateY(50px) scale(.3); opacity:0 }
+            28% { opacity:.9 } 100% { transform:translateY(-130px) scale(1.15); opacity:0 } }
+        @keyframes deluxe-message { 0% { transform:translateY(24px); opacity:0 }
+            25%,75% { transform:translateY(0); opacity:1 } 100% { transform:translateY(-20px); opacity:0 } }
+        @media (prefers-reduced-motion:reduce) {
+            .deluxe-orb,.deluxe-message,.rainbow-arc { animation:none !important; }
+            #dm-whiteout:not(.hidden) { animation:none; opacity:.85; }
+        }
         #deluxe-overlay canvas { width:100%; height:100%; }
     </style>
 </head>
@@ -249,6 +326,7 @@
                 </select>
             </label>
             <label id="niji-mode-setting" class="hidden block text-xs font-bold text-slate-200">にじさんじ 点灯モード
+                <span class="block text-[10px] font-normal text-slate-400">進行中の変更は次の対戦開始時に適用します。</span>
                 <select id="niji-mode" class="ml-2 rounded border border-slate-700 bg-slate-950 px-2 py-1">
                     <option value="1">MODE1 選択</option><option value="2">MODE2 シークレット</option>
                 </select>
@@ -289,6 +367,8 @@
                 </div>
             </div>
         </div>
+
+        <div id="dm-whiteout" class="hidden" aria-hidden="true"></div>
 
         <!-- 上部オーバーレイ帯 -->
         <div id="top-overlay-band" class="absolute top-0 left-0 right-0 z-20 flex flex-col pointer-events-none">
@@ -355,7 +435,7 @@
             <div id="subtle-settings-info" class="text-[9px] text-slate-400/80 px-1 tracking-wide">BO1 / カウントアップ / 遊戯王</div>
         </div>
 
-        <div id="deluxe-overlay" class="hidden" aria-hidden="true"><canvas></canvas></div>
+        <div id="deluxe-overlay" class="hidden" aria-hidden="true"><canvas></canvas><div id="deluxe-scene" hidden></div></div>
 
         <!-- 右下：制限時間・経過時間タイマー（2回り拡大） -->
         <div class="absolute bottom-3 right-3 z-20 flex items-center gap-2">
@@ -515,7 +595,7 @@
 
     <dialog id="leader-settings" class="max-w-[94vw] rounded-xl border border-slate-600 bg-slate-900 p-4 text-slate-100 backdrop:bg-slate-950/70">
         <form id="leader-form">
-            <h2 class="mb-2 font-bold">クロスタ リーダー設定</h2>
+            <h2 id="leader-setting-heading" class="mb-2 font-bold">クロスタ リーダー設定</h2>
             <div id="leader-fields" class="space-y-2"></div>
             <div class="mt-3 flex justify-end gap-2">
                 <button type="button" id="leader-cancel" class="rounded bg-slate-700 px-3 py-1">閉じる</button>
@@ -527,7 +607,7 @@
 
     <script type="module">
         import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
-        import { createDefaultState, createInitialTools, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, maxPP, nextXrossGame, changeLeader } from './match-state.js';
+        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, maxPP, nextXrossGame, changeLeader } from './match-state.js';
         import { createMediaLink } from './media.js';
         import { changeClockTurn, clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
 
@@ -557,10 +637,8 @@
         ];
         const PHASES = {
             yugioh: ['ドローフェイズ', 'スタンバイフェイズ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
-            loveca: [
-                '先攻 メインフェイズ', '後攻 メインフェイズ', 'セットフェイズ',
-                '先攻 パフォーマンスフェイズ', '後攻 パフォーマンスフェイズ', '判定フェイズ'
-            ],
+            loveca: ['メインフェイズ', 'セットフェイズ', 'パフォーマンスフェイズ', '判定フェイズ']
+                .flatMap(phase => [phase, phase]),
             mtg: ['アンタップ・ステップ', 'アップキープ・ステップ', 'ドロー・ステップ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
             nijisanji: ['スタートフェイズ', 'メインフェイズ', 'アクションフェイズ', 'セットフェイズ', 'エンドフェイズ']
         };
@@ -732,7 +810,7 @@
                 else if (mode === 'win-a' || mode === 'win-b') playVictorySE();
             }
             els.bannerOverlay.classList.remove('hidden');
-            els.bannerText.classList.remove('animate-banner-overlay');
+            els.bannerText.classList.remove('animate-banner-overlay', 'loveca-banner');
             applyGradientStyle(els.bannerText, mode);
             els.bannerText.textContent = text;
             void els.bannerText.offsetWidth;
@@ -747,6 +825,17 @@
             if (subText) bannerChainTimer = setTimeout(() => showBannerOverlay(subText, subMode, false), 980);
         }
 
+        function showLovecaPhase(phase, side) {
+            showBannerOverlay(PHASES.loveca[phase], side === 'a' ? 'turn-a' : 'turn-b', false);
+            if (els.bannerOverlay.classList.contains('hidden')) return;
+            playPhaseSE();
+            const turn = document.createElement('small');
+            turn.textContent = (side === 'a' ? state.nameA : state.nameB) + 'のターン';
+            els.bannerText.classList.add('loveca-banner');
+            els.bannerText.style.setProperty('--side', getColorCfg(side).text);
+            els.bannerText.append(turn);
+        }
+
         function triggerTimeUp(winnerSide) {
             if (state.result !== null) return;
             checkpointClock();
@@ -759,20 +848,20 @@
             pushState();
         }
 
-        function triggerVictory(winnerSide) {
+        function triggerVictory(winnerSide, call) {
             if (state.result !== null) return;
             checkpointClock();
-            finishGame(winnerSide, false);
+            finishGame(winnerSide, false, call);
         }
 
-        function finishGame(winnerSide, timedOut) {
+        function finishGame(winnerSide, timedOut, call) {
             if (!registerResult(state, winnerSide)) return;
             const winner = winnerSide === 'a' ? state.nameA : state.nameB;
             const wins = winnerSide === 'a' ? state.matchWinsA : state.matchWinsB;
             const message = state.matchFormat === 'BO1' || wins >= targetWins(state.matchFormat)
                 ? `${winner}の勝利` : `${state.nameA} ${state.matchWinsA}-${state.matchWinsB} ${state.nameB}`;
-            state.lastAction = { id: randomId(), type: timedOut ? 'clock_win' : 'victory', winner: winnerSide,
-                msg: timedOut ? 'タイムアップ！ ' + message : message };
+            state.lastAction = { id: randomId(), type: timedOut ? 'clock_win' : call ? 'niji_win' : 'victory',
+                winner: winnerSide, msg: timedOut ? 'タイムアップ！ ' + message : message, ...call };
             pushState();
         }
 
@@ -792,13 +881,16 @@
 
         const deluxeOverlay = document.getElementById('deluxe-overlay');
         const deluxeCanvas = deluxeOverlay.querySelector('canvas');
-        const blackoutMs = 800;
+        const dmWhiteout = document.getElementById('dm-whiteout');
+        const deluxeScene = document.getElementById('deluxe-scene');
         let deluxeFrame, deluxeTimer;
         function clearDeluxe() {
             cancelAnimationFrame(deluxeFrame);
             clearTimeout(deluxeTimer);
             deluxeOverlay.classList.add('hidden');
-            deluxeOverlay.classList.remove('blackout');
+            dmWhiteout.classList.add('hidden');
+            deluxeScene.hidden = true;
+            deluxeScene.replaceChildren();
             deluxeCanvas.hidden = false;
         }
         async function playShatterSound() {
@@ -859,6 +951,34 @@
             deluxeFrame = requestAnimationFrame(frame);
         }
 
+        function showNijiDeluxe(kind, message, hex, milliseconds, done) {
+            clearDeluxe();
+            deluxeCanvas.hidden = true;
+            deluxeOverlay.classList.remove('hidden');
+            deluxeScene.hidden = false;
+            deluxeScene.className = kind;
+            deluxeScene.style.setProperty('--spark', hex);
+            deluxeScene.style.setProperty('--effect-time', milliseconds + 'ms');
+            if (kind === 'niji-win') {
+                const rainbow = document.createElement('div');
+                rainbow.className = 'rainbow-arc';
+                deluxeScene.append(rainbow);
+            }
+            for (let i = 0; i < 18; i++) {
+                const orb = document.createElement('i');
+                orb.className = 'deluxe-orb';
+                orb.style.setProperty('--x', (12 + i * 4.5) + '%');
+                orb.style.setProperty('--y', (25 + (i * 17) % 55) + '%');
+                orb.style.setProperty('--size', (9 + (i * 7) % 20) + 'px');
+                deluxeScene.append(orb);
+            }
+            const label = document.createElement('strong');
+            label.className = 'deluxe-message';
+            label.textContent = message;
+            deluxeScene.append(label);
+            deluxeTimer = setTimeout(() => { clearDeluxe(); done?.(); }, milliseconds);
+        }
+
         function triggerSharedAnimation(act) {
             if (act.type === 'dice') showOverlay('6面サイコロ', getDiceSvg(act.value), `出目：${act.value}`);
             else if (act.type === 'coin') showOverlay('コイントス', getCoinSvg(act.value === 'heads'), act.value === 'heads' ? '表 (HEADS)' : '裏 (TAILS)');
@@ -867,16 +987,38 @@
                 showOverlay('先攻・後攻決定', `<div class="animate-coin w-20 h-20 rounded-full bg-gradient-to-br ${isA?'from-sky-400 to-indigo-600':'from-rose-400 to-red-600'} border-4 border-white/60 flex items-center justify-center"><span class="text-xl font-black text-white">先攻</span></div>`, `${isA ? state.nameA : state.nameB} が先攻！`);
             }
             else if (act.type === 'banner') showBannerOverlay(act.msg, act.mode || 'phase', true);
-            else if (act.type === 'turn_count' || act.type === 'match_start') showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
+            else if (act.type === 'loveca_phase') showLovecaPhase(act.phase, act.turn);
+            else if (act.type === 'turn_count' || act.type === 'match_start') {
+                if (state.gameTitle === 'loveca') showLovecaPhase(state.tools.loveca.phaseIndex, act.turn);
+                else showTurnThenSubBanner(act.turn, `ターン${act.turnCount}`, act.turn === 'a' ? 'turn-a' : 'turn-b');
+            }
+            else if (act.type === 'niji_call' || act.type === 'niji_win') {
+                const reveal = () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
+                if (state.effects !== 'deluxe') {
+                    if (act.type === 'niji_win') reveal();
+                    return;
+                }
+                const sideName = act.side === 'a' ? state.nameA : state.nameB;
+                playPhaseSE();
+                showNijiDeluxe('niji-call', sideName + ' コール成功', NIJI_COLORS[act.color].hex, 2000,
+                    act.type === 'niji_win' ? () => {
+                        playVictorySE();
+                        const winner = act.winner === 'a' ? state.nameA : state.nameB;
+                        showNijiDeluxe('niji-win', winner + 'の勝利', '#fef3c7', 3000,
+                            () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', false));
+                    } : null);
+            }
             else if (act.type === 'shield_break' && state.gameTitle === 'dm' && state.effects === 'deluxe') showShatter();
             else if (act.type === 'victory' || act.type === 'clock_win') {
                 const reveal = () => showPersistentMessage(act.msg, act.winner === 'a' ? 'win-a' : 'win-b', true);
                 if (state.gameTitle !== 'dm' || state.effects !== 'deluxe') { reveal(); return; }
                 clearDeluxe();
-                deluxeCanvas.hidden = true;
-                deluxeOverlay.classList.add('blackout');
-                deluxeOverlay.classList.remove('hidden');
-                deluxeTimer = setTimeout(() => { clearDeluxe(); reveal(); }, blackoutMs);
+                dmWhiteout.classList.remove('hidden');
+                deluxeTimer = setTimeout(() => {
+                    dmWhiteout.classList.add('hidden');
+                    showPersistentMessage((act.winner === 'a' ? state.nameA : state.nameB) + 'の勝利',
+                        act.winner === 'a' ? 'win-a' : 'win-b', true);
+                }, 2000);
             }
             else if (act.type === 'timeup') showPersistentMessage(act.msg, act.mode, true);
         }
@@ -887,7 +1029,7 @@
         let lastDraftTitle;
         els.gameTitleSelect.addEventListener('change', () => {
             const title = els.gameTitleSelect.value;
-            if (title === 'xross' && lastDraftTitle !== title) draftMatchFormat = 'BO3';
+            if (lastDraftTitle !== title) draftMatchFormat = title === 'xross' ? 'BO3' : 'BO1';
             lastDraftTitle = title;
             syncSettingsModalUI();
         });
@@ -896,7 +1038,6 @@
         }
 
         function syncSettingsModalUI() {
-            nijiMode.disabled = nijiRoundActive();
             document.getElementById('holoca-life-settings').classList.toggle('hidden', els.gameTitleSelect.value !== 'holoca');
             document.getElementById('niji-mode-setting').classList.toggle('hidden', els.gameTitleSelect.value !== 'nijisanji');
             document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.className = `match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition ${btn.dataset.matchFormat === draftMatchFormat ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`);
@@ -914,7 +1055,7 @@
                 holoInputs[index].disabled = holo.started && state.result === null && state.gameTitle === 'holoca';
             });
             document.getElementById('effect-mode').value = state.effects;
-            nijiMode.value = state.tools.nijisanji.mode;
+            nijiMode.value = state.tools.nijisanji.nextMode ?? state.tools.nijisanji.mode;
             els.settingTimeMin.value = Math.floor(state.timeLimitSec / 60); els.settingTimeSec.value = state.timeLimitSec % 60; els.settingByoyomiSec.value = state.byoyomiSec;
             syncSettingsModalUI(); els.settingsModal.classList.remove('hidden');
         });
@@ -942,14 +1083,8 @@
                 if (!state.tools.holoca.started) Object.assign(state.tools.holoca, { lifeA: initialA, lifeB: initialB });
             }
             const niji = state.tools.nijisanji;
-            if (title === 'nijisanji' && Number(nijiMode.value) !== niji.mode) {
-                if (nijiRoundActive()) {
-                    showToast('対戦中は点灯モードを変更できません。対戦終了後に変更してください');
-                    return;
-                }
-                niji.mode = Number(nijiMode.value);
-                niji.roundId = null;
-                resetNijiLights(niji);
+            if (title === 'nijisanji' && Number(nijiMode.value) !== (niji.nextMode ?? niji.mode)) {
+                niji.nextMode = Number(nijiMode.value);
                 state.lastAction = { id: randomId(), type: 'niji_mode' };
             }
             if (title === 'loveca' && state.gameTitle !== title) {
@@ -1564,34 +1699,59 @@
             els.subtleSettingsInfo.textContent = `${state.matchFormat} / ${TIMER_MODE_LABELS[state.timerMode]} / ${TITLE_LABELS[state.gameTitle]}`;
         }
 
+        function heartTile(color, value, operation, description = '', fulfilled = null) {
+            const { label, hex } = color;
+            const status = fulfilled === null ? '' : `data-fulfilled="${fulfilled}"`;
+            const adjustment = (delta, symbol, name) => `<button type="button" class="game-step"
+                aria-label="${label}の${name}" onclick="${operation}, ${delta})">${symbol}</button>`;
+            const action = fulfilled === null ? '所持数' : '必要数';
+            return `<div class="heart-tile" ${status} style="--heart:${hex}">
+                <div><span style="color:${hex}" aria-hidden="true">♥</span> ${label}</div>
+                <div class="heart-count">${adjustment(-1, '−', action + 'を減らす')}<strong>${value}</strong>
+                    ${adjustment(1, '＋', action + 'を増やす')}</div>
+                ${description ? '<small>' + description + '</small>' : ''}</div>`;
+        }
+
         function renderLovecaRequirements() {
             const side = state.currentTurn;
             const lv = state.tools.loveca;
             const required = side === 'a' ? lv.requiredA : lv.requiredB;
             const held = side === 'a' ? lv.heartsA : lv.heartsB;
             const { fulfilled, surplus, met } = heartRequirements(held, required);
-            const colors = [...HEART_COLORS, { label: 'グレー', hex: '#a1a1aa' }];
-            const counters = colors.map(({ label, hex }, index) => {
+            const colors = [...HEART_COLORS, { label: 'グレー', hex: '#a8b3c7' }];
+            const counters = colors.map((color, index) => {
                 const ok = index === 6 ? surplus >= required[index] : fulfilled[index];
                 const available = index === 6 ? `余剰 ${surplus}` : `所持 ${held[index]}`;
-                return `<div class="rounded border border-slate-700 px-1.5 py-1"><span style="color:${hex}">${label}</span> <button type="button" aria-label="${label}の必要数を減らす" onclick="window.modLovecaRequired('${side}', ${index}, -1)">−</button> ${required[index]} <button type="button" aria-label="${label}の必要数を増やす" onclick="window.modLovecaRequired('${side}', ${index}, 1)">＋</button><div>${available} · ${ok ? '充足' : '不足'}</div></div>`;
+                return heartTile(color, required[index], `window.modLovecaRequired('${side}', ${index}`,
+                    available + (ok ? ' · 充足' : ' · 不足'), ok);
             }).join('');
-            document.getElementById('loveca-required').innerHTML = `<div class="text-[11px] font-bold mb-1">必要♡ · ${escapeHtml(side === 'a' ? state.nameA : state.nameB)} · ${met ? '必要ハート達成' : '必要ハート不足'}</div><div class="flex flex-wrap gap-1">${counters}</div>`;
+            document.getElementById('loveca-required').innerHTML =
+                `<div class="heart-overview mb-1" data-met="${met}">${met ? '必要♡達成' : '必要♡不足'} · ${escapeHtml(side === 'a' ? state.nameA : state.nameB)}</div>
+                <div class="heart-grid">${counters}</div>`;
         }
+
         function renderPhaseStrip(title, currentIdx) {
-            const list = PHASES[title]; if (!list) { els.phaseStripRow.classList.add('hidden'); return; }
+            const list = PHASES[title];
+            if (!list) { els.phaseStripRow.classList.add('hidden'); return; }
             const required = document.getElementById('loveca-required');
             required.classList.toggle('hidden', title !== 'loveca');
-            if (title === 'loveca') renderLovecaRequirements();
-            els.phaseStrip.innerHTML = list.map((item, idx) => {
-                const label = typeof item === 'string' ? item : item.label;
-                const active = idx === currentIdx;
-                const cls = active ? 'bg-indigo-500 text-white border-indigo-200 scale-105' : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800';
-                const group = title === 'loveca' && (idx === 0 || idx === 2)
-                    ? `<span class="text-[10px] font-bold text-indigo-200">${idx === 0 ? '通常フェイズ' : 'ライブフェイズ'}</span>` : '';
-                return `${group}<button type="button" onclick="window.jumpToPhase('${title}', ${idx})" class="px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${cls}">${label}</button>${idx < list.length - 1 ? '<span class="text-slate-500 text-[10px] font-bold">→</span>' : ''}`;
-            }).join('');
-            els.phaseExtraActions.innerHTML = title === 'loveca' ? `<button type="button" onclick="window.toggleFirstOrder()" class="px-2.5 py-0.5 rounded-md bg-amber-500/30 border border-amber-300/60 text-[10px] font-black text-amber-200 cursor-pointer">先攻後攻切り替え</button>` : '';
+            if (title === 'loveca') {
+                renderLovecaRequirements();
+                const hue = getColorCfg(state.currentTurn).border;
+                els.phaseStrip.innerHTML = list.filter((_, index) => index % 2 === 0).map((label, index) => {
+                    const group = index === 0 ? '通常フェイズ' : index === 1 ? 'ライブフェイズ' : '';
+                    const active = Math.floor(currentIdx / 2) === index;
+                    return `${group ? '<span class="text-[10px] text-slate-300">' + group + '</span>' : ''}
+                        <button type="button" class="game-step loveca-phase" style="--side:${hue}" ${active ? 'aria-current="step"' : ''}
+                            onclick="window.jumpToPhase('loveca', ${index * 2 + currentIdx % 2})">${label}</button>`;
+                }).join('');
+            } else {
+                els.phaseStrip.innerHTML = list.map((label, idx) => {
+                    const cls = idx === currentIdx ? 'bg-indigo-500 text-white border-indigo-200 scale-105' : 'bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800';
+                    return `<button type="button" onclick="window.jumpToPhase('${title}', ${idx})" class="px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${cls}">${label}</button>${idx < list.length - 1 ? '<span class="text-slate-500 text-[10px] font-bold">→</span>' : ''}`;
+                }).join('');
+            }
+            els.phaseExtraActions.innerHTML = title === 'loveca' ? '<button type="button" onclick="window.toggleFirstOrder()" class="game-step">先攻後攻切り替え</button>' : '';
             els.phaseStripRow.classList.remove('hidden');
         }
 
@@ -1627,11 +1787,15 @@
         let editedSide;
         window.openLeaders = side => {
             const board = state.tools.xross;
-            if (!canEdit() || (isOnline && side !== myRole) || board.started) return;
+            if (!canEdit()) return;
+            const editable = !board.started && (!isOnline || side === myRole);
             editedSide = side;
+            document.querySelector('#leader-form button[type="submit"]').hidden = !editable;
+            document.getElementById('leader-setting-heading').textContent =
+                (side === 'a' ? state.nameA : state.nameB) + ' · リーダー設定' + (editable ? '' : '（閲覧）');
             leaderFields.innerHTML = board[boardKey(side)].map((leader, index) => {
                 const colors = leaderColors.map(color => `<option value="${color}" ${color === leader.color ? 'selected' : ''}>${leaderColorLabels[color]}</option>`).join('');
-                return `<fieldset class="flex flex-wrap items-center gap-2 rounded border border-slate-700 p-2 text-xs">
+                return `<fieldset ${editable ? '' : 'disabled'} class="flex flex-wrap items-center gap-2 rounded border border-slate-700 p-2 text-xs">
                     <legend>リーダー ${leaderLabels[index]}</legend>
                     <label>名前 <input name="name" maxlength="40" required value="${escapeHtml(leader.name)}" class="w-36 rounded bg-slate-950 px-2 py-1"></label>
                     <label>初期ライフ <input name="initialLife" type="number" min="1" max="1000000" required value="${leader.initialLife || ''}" class="w-16 rounded bg-slate-950 px-1 py-1"></label>
@@ -1663,13 +1827,20 @@
             const canPlay = board.started && state.result === null;
             const panel = side => {
                 const name = escapeHtml(side === 'a' ? state.nameA : state.nameB);
-                const setup = !board.started && (!isOnline || side === myRole)
-                    ? `<button type="button" onclick="window.openLeaders('${side}')" class="rounded bg-slate-800 px-2 py-1">リーダー設定</button>` : '';
-                return `<span class="truncate text-xs font-bold min-w-0">${name}</span>${setup}<div class="flex items-center gap-1 whitespace-nowrap text-xs">
-                    <button aria-label="PPを減らす" type="button" onclick="window.changePP('${side}',-1)" ${canPlay ? '' : 'disabled'}>−</button>
-                    <span data-pp="${side}">PP ${board[ppKey(side)]}/${maxPP(board.game)}</span>
-                    <button aria-label="PPを増やす" type="button" onclick="window.changePP('${side}',1)" ${canPlay ? '' : 'disabled'}>＋</button>
-                </div>`;
+                const current = board[ppKey(side)], maximum = maxPP(board.game);
+                return `<div class="flex min-w-0 flex-col items-start gap-1">
+                    <span class="truncate text-sm font-bold max-w-full">${name}</span>
+                    <button type="button" class="leader-gear" aria-label="${side.toUpperCase()} リーダー設定"
+                        title="リーダー設定" onclick="window.openLeaders('${side}')"><span aria-hidden="true">⚙</span></button></div>
+                    <div class="flex flex-col items-center gap-1" style="--side:${getColorCfg(side).border}">
+                        <div class="flex items-center gap-2">
+                            <button aria-label="PPを減らす" class="game-step" type="button" onclick="window.changePP('${side}',-1)" ${canPlay ? '' : 'disabled'}>−</button>
+                            <span data-pp="${side}" class="pp-value">PP ${current}/${maximum}</span>
+                            <button aria-label="PPを増やす" class="game-step" type="button" onclick="window.changePP('${side}',1)" ${canPlay ? '' : 'disabled'}>＋</button>
+                        </div>
+                        <div class="flex gap-1" aria-hidden="true">${Array.from({ length: maximum }, (_, i) =>
+                            `<i class="pp-pip${i < current ? ' on' : ''}"></i>`).join('')}</div>
+                    </div>`;
             };
             els.bandA.innerHTML = panel('a');
             els.bandB.innerHTML = panel('b');
@@ -1677,17 +1848,19 @@
                 const configured = validLeaderSetup(leader);
                 const down = configured && leader.life === 0;
                 const disabled = !canPlay || !configured;
-                const flags = [leader.awakened ? '覚醒済' : '', down ? 'ダウン' : ''].filter(Boolean).join(' · ');
+                const maximum = maxLeaderLife(leader);
+                const flags = [leader.awakened ? '覚醒済' : '', down ? 'DOWN' : ''].filter(Boolean).join(' · ');
                 return `<article data-leader="${side}${index}" data-awakened="${leader.awakened}" data-down="${down}"
-                    class="min-w-0 rounded border bg-slate-950/90 p-1 text-center text-[10px] ${down ? 'opacity-55' : ''}"
-                    style="border-color:${leader.awakened ? '#facc15' : leaderPalette[leader.color]};box-shadow:${leader.awakened ? '0 0 9px #facc15aa' : 'none'}">
-                    <div class="truncate" title="${escapeHtml(leader.name)}">${leaderLabels[index]} · ${configured ? escapeHtml(leader.name) : '未設定'}</div>
-                    <div class="font-mono font-bold tabular-nums" data-life>${configured ? leader.life + '/' + maxLeaderLife(leader) : '—'}</div>
-                    <div class="flex flex-wrap justify-center gap-1">
-                        <button type="button" onclick="window.changeXrossLeader('${side}',${index},-10)" ${disabled ? 'disabled' : ''}>−10</button>
-                        <button type="button" onclick="window.changeXrossLeader('${side}',${index},10)" ${disabled ? 'disabled' : ''}>＋10</button>
-                        <button type="button" onclick="window.changeXrossLeader('${side}',${index},'awaken')" ${disabled || down || leader.awakened ? 'disabled' : ''}>覚醒</button>
-                    </div><div class="min-h-[1em] text-amber-200">${flags}</div>
+                    class="leader-card" style="--leader:${leaderPalette[leader.color]}">
+                    <div class="truncate font-bold text-xs" title="${escapeHtml(leader.name)}">${leaderLabels[index]} · ${configured ? escapeHtml(leader.name) : '未設定'}</div>
+                    <div class="leader-life my-1" data-life>${configured ? leader.life + '<small>/' + maximum + '</small>' : '—'}</div>
+                    <span class="life-meter" aria-hidden="true"><i style="width:${configured ? leader.life / maximum * 100 : 0}%"></i></span>
+                    <div class="min-h-[1.25em] text-amber-200 text-[10px]">${flags}</div>
+                    <div class="flex flex-wrap justify-center gap-0.5">
+                        <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},-10)" ${disabled ? 'disabled' : ''}>−10</button>
+                        <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},10)" ${disabled ? 'disabled' : ''}>＋10</button>
+                        <button class="game-step" type="button" onclick="window.changeXrossLeader('${side}',${index},'awaken')" ${disabled || down || leader.awakened ? 'disabled' : ''}>覚醒</button>
+                    </div>
                 </article>`;
             }).join('')}</div>`).join('');
             xrossBoard.classList.remove('hidden');
@@ -1709,15 +1882,19 @@
             const board = state.tools.xross;
             if (!canEdit() || state.gameTitle !== 'xross' || !board.started || state.result !== null || ![-1, 1].includes(delta)) return;
             const key = ppKey(side);
-            board[key] = Math.min(maxPP(board.game), Math.max(0, board[key] + delta));
+            const next = Math.min(maxPP(board.game), Math.max(0, board[key] + delta));
+            if (next === board[key]) return;
+            board[key] = next;
             pushState();
         };
         window.modHolocaLife = (side, delta) => {
             const board = state.tools.holoca;
             if (!canEdit() || state.gameTitle !== 'holoca' || !board.started || state.result !== null || ![-1, 1].includes(delta)) return;
             const key = side === 'a' ? 'lifeA' : 'lifeB';
-            board[key] = Math.min(1000000, Math.max(0, board[key] + delta));
-            if (board[key] === 0) triggerVictory(side === 'a' ? 'b' : 'a');
+            const next = Math.min(1000000, Math.max(0, board[key] + delta));
+            if (next === board[key]) return;
+            board[key] = next;
+            if (next === 0) triggerVictory(side === 'a' ? 'b' : 'a');
             else pushState();
         };
 
@@ -1730,13 +1907,18 @@
             if (title === 'nijisanji') {
                 const nj = state.tools.nijisanji;
                 const canLight = nijiRoundActive();
+                const displayMode = nj.roundId ? nj.mode : (nj.nextMode ?? nj.mode);
+                if (nj.roundId && nj.nextMode && nj.nextMode !== nj.mode) {
+                    els.subtleSettingsInfo.textContent += ' / 次戦 MODE' + nj.nextMode + ' 予約済み';
+                }
                 const buildSq = (side, ranks, colors) => ranks.map((rank, i) => {
-                    const color = NIJI_COLORS[nj.mode === 1 ? i : colors[i]];
-                    const concealed = nj.mode === 2 && rank === 0;
-                    const hex = concealed ? '#0f172a' : color.hex;
-                    const status = ['消灯','枠点灯','全灯'][rank];
+                    const color = NIJI_COLORS[displayMode === 1 ? i : colors[i]];
+                    const concealed = displayMode === 2 && rank === 0;
+                    const hex = concealed ? '#64748b' : color.hex;
+                    const status = concealed ? 'シークレット' : ['消灯','コール','全灯'][rank];
                     const label = concealed ? status : color.label + ' ' + status;
-                    return `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" aria-label="${i + 1}番 ${label}" data-light="${rank}" ${canLight ? '' : 'disabled'} class="niji-square" style="background:${rank === 2 ? hex : rank === 0 && !concealed ? hex + '4d' : '#0f172a'};border-color:${hex};box-shadow:${rank ? '0 0 10px ' + hex : 'none'}"></button>`;
+                    const background = concealed || rank === 2 ? hex : hex + (rank === 0 ? '4d' : '99');
+                    return `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" aria-label="${i + 1}番 ${label}" data-light="${rank}" ${canLight ? '' : 'disabled'} class="niji-square" style="--niji-color:${hex};background:${background};border-color:${rank ? hex : '#f8fafc'}"></button>`;
                 }).join('');
                 els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span><div class="flex items-center gap-1.5">${buildSq('a', nj.litA, nj.colorsA)}</div>`;
                 els.bandB.innerHTML = `<div class="flex items-center gap-1.5">${buildSq('b', nj.litB, nj.colorsB)}</div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
@@ -1762,15 +1944,24 @@
             }
             if (title === 'xross') { renderXross(); return; }
             if (title === 'holoca') {
-                const panel = (side, life, cfg) => `<div class="flex items-center gap-2 rounded-xl border bg-slate-950/80 px-3 py-1" style="border-color:${cfg.border}">
-                    <span class="text-xs font-black" style="color:${cfg.text}">ライフ</span>
-                    <button type="button" onclick="window.modHolocaLife('${side}',-1)" class="h-6 w-6 rounded bg-slate-800">−</button>
-                    <strong class="w-7 text-center text-xl" data-holo-life="${side}">${life}</strong>
-                    <button type="button" onclick="window.modHolocaLife('${side}',1)" class="h-6 w-6 rounded bg-slate-800">＋</button>
-                </div>`;
-                const { lifeA, lifeB } = state.tools.holoca;
-                els.bandA.innerHTML = panel('a', lifeA, cfgA) + `<span class="truncate text-xs font-bold">${escapeHtml(state.nameA)}</span>`;
-                els.bandB.innerHTML = `<span class="truncate text-xs font-bold">${escapeHtml(state.nameB)}</span>` + panel('b', lifeB, cfgB);
+                const panel = (side, life, initial, cfg) => {
+                    const slots = Math.min(Math.max(initial, life), 12);
+                    const lit = Math.ceil(life / Math.max(initial, life, 1) * slots);
+                    const locked = !state.tools.holoca.started || state.result !== null;
+                    return `<div class="holo-panel" style="--side:${cfg.border}">
+                        <div class="text-[10px] font-black text-center" style="color:${cfg.text}">ライフ</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <button type="button" class="game-step" aria-label="ライフを減らす" onclick="window.modHolocaLife('${side}',-1)" ${locked ? 'disabled' : ''}>−</button>
+                            <strong class="leader-life text-center" data-holo-life="${side}">${life}</strong>
+                            <button type="button" class="game-step" aria-label="ライフを増やす" onclick="window.modHolocaLife('${side}',1)" ${locked ? 'disabled' : ''}>＋</button>
+                        </div>
+                        <div class="holo-pips" aria-hidden="true">${Array.from({ length: slots }, (_, index) =>
+                            `<span class="${index < lit ? 'on' : ''}"></span>`).join('')}</div>
+                    </div>`;
+                };
+                const { lifeA, lifeB, initialA, initialB } = state.tools.holoca;
+                els.bandA.innerHTML = panel('a', lifeA, initialA, cfgA) + `<span class="truncate text-xs font-bold">${escapeHtml(state.nameA)}</span>`;
+                els.bandB.innerHTML = `<span class="truncate text-xs font-bold">${escapeHtml(state.nameB)}</span>` + panel('b', lifeB, initialB, cfgB);
                 return;
             }
             if (title === 'pokeca') {
@@ -1793,7 +1984,13 @@
                 const notesBlock = (side, count, cfg) => `<div class="flex flex-col items-center gap-0.5 px-2.5 py-0.5 rounded bg-white/15 border border-white/25"><div class="flex items-center gap-1"><button onclick="window.modLovecaNotes('${side}', -1)" class="w-5 h-5 rounded bg-slate-900/90 text-xs font-black text-white cursor-pointer">-</button><span class="text-sm font-black px-1 tabular-nums" style="color:${cfg.border}">♪ ${count}/3</span><button onclick="window.modLovecaNotes('${side}', 1)" class="w-5 h-5 rounded bg-slate-900/90 text-xs font-black text-white cursor-pointer">+</button></div><span class="text-[11px] font-black ${(side === 'a' ? isAFirst : !isAFirst) ? 'text-amber-300' : 'text-slate-200/80'}">${(side === 'a' ? isAFirst : !isAFirst) ? '先攻' : '後攻'}</span></div>`;
                 els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span>${notesBlock('a', lv.noteCountA, cfgA)}`;
                 els.bandB.innerHTML = `${notesBlock('b', lv.noteCountB, cfgB)}<span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
-                const renderHearts = (side, arr, cy) => `<div class="flex items-center gap-1 flex-wrap"><span class="text-[9px] font-bold text-slate-300 mr-0.5">所持♡</span>${arr.map((val, i) => `<div class="flex flex-col items-center leading-none gap-0.5"><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-sm leading-none cursor-pointer" aria-label="${HEART_COLORS[i].label}の所持数を増やす" style="color:${HEART_COLORS[i].hex}">♥</button><div class="flex items-center gap-0.5 bg-slate-950/75 rounded px-1 py-0.5 border border-white/15"><button onclick="window.modLovecaHeart('${side}', ${i}, -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${val}</span><button onclick="window.modLovecaHeart('${side}', ${i}, 1)" class="text-[10px] cursor-pointer">+</button></div></div>`).join('')}<div class="flex flex-col items-center leading-none gap-0.5 pl-1 border-l border-white/20"><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] font-black text-fuchsia-300 cursor-pointer">ペンラ</button><div class="flex items-center gap-0.5 bg-fuchsia-950/75 rounded px-1 py-0.5 border border-fuchsia-400/40"><button onclick="window.modLovecaCyalume('${side}', -1)" class="text-[10px] cursor-pointer">-</button><span class="text-[11px] font-black w-3.5 text-center">${cy}</span><button onclick="window.modLovecaCyalume('${side}', 1)" class="text-[10px] cursor-pointer">+</button></div></div></div>`;
+                const renderHearts = (side, arr, cy) => `<div><div class="mb-1 text-xs font-bold">所持♡</div>
+                    <div class="heart-grid">${arr.map((value, index) =>
+                        heartTile(HEART_COLORS[index], value, `window.modLovecaHeart('${side}', ${index}`)).join('')}
+                    <div class="heart-tile"><div>ペンラ</div><div class="heart-count">
+                        <button class="game-step" aria-label="ペンラを減らす" onclick="window.modLovecaCyalume('${side}', -1)">−</button>
+                        <strong>${cy}</strong><button class="game-step" aria-label="ペンラを増やす" onclick="window.modLovecaCyalume('${side}', 1)">＋</button>
+                    </div></div></div></div>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderHearts('a', lv.heartsA, lv.cyalumeA)}<button onclick="window.resetLovecaSide('a')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Aリセット</button></div><div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}"><button onclick="window.resetLovecaSide('b')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Bリセット</button>${renderHearts('b', lv.heartsB, lv.cyalumeB)}</div>`;
                 els.subToolRow.classList.remove('hidden'); renderPhaseStrip('loveca', lv.phaseIndex); return;
             }
@@ -1812,12 +2009,22 @@
             niji.litB.fill(0);
         }
         window.toggleNijiSquare = (side, idx) => {
-            if (state.gameTitle !== 'nijisanji' || !nijiRoundActive()) return;
-            const lights = state.tools.nijisanji[side === 'a' ? 'litA' : 'litB'];
+            if (!canEdit() || state.gameTitle !== 'nijisanji' || !nijiRoundActive()
+                || !Number.isInteger(idx) || idx < 0 || idx > 6) return;
+            const board = state.tools.nijisanji;
+            const lights = side === 'a' ? board.litA : board.litB;
             lights[idx] = (lights[idx] + 1) % 3;
-            playPhaseSE();
+            if (lights[idx] === 2) {
+                const colors = side === 'a' ? board.colorsA : board.colorsB;
+                const call = { side, color: board.mode === 1 ? idx : colors[idx] };
+                if (lights.every(light => light === 2)) {
+                    triggerVictory(side === 'a' ? 'b' : 'a', call);
+                    return;
+                }
+                if (state.effects === 'deluxe') state.lastAction = { id: randomId(), type: 'niji_call', ...call };
+                else playPhaseSE();
+            } else playPhaseSE();
             pushState();
-            if (lights.every(light => light === 2)) triggerVictory(side === 'a' ? 'b' : 'a');
         };
         window.modLovecaNotes = (side, delta) => {
             const lv = state.tools.loveca;
@@ -1837,7 +2044,20 @@
             if (cA === 3 || cB === 3) triggerVictory(cA === 3 ? 'a' : 'b');
         };
         window.toggleLpPopover = (side) => { lpPopoverTarget = side; els.lpPopoverTitle.textContent = `${side === 'a' ? state.nameA : state.nameB} のLP変更`; els.lpPopover.style.left = side === 'a' ? '12px' : 'auto'; els.lpPopover.style.right = side === 'b' ? '12px' : 'auto'; els.lpPopover.classList.remove('hidden'); };
-        document.querySelectorAll('.lp-btn').forEach(btn => btn.addEventListener('click', () => { if (!lpPopoverTarget) return; const key = lpPopoverTarget === 'a' ? 'lpA' : 'lpB'; const op = btn.dataset.lpOp, val = Number(btn.dataset.lpVal); let lp = state.tools.yugioh[key]; if (op === 'add') lp += val; if (op === 'sub') lp -= val; if (op === 'mul') lp *= val; if (op === 'div') lp = Math.floor(lp / val); state.tools.yugioh[key] = lp; pushState(); if (lp <= 0) triggerVictory(lpPopoverTarget === 'a' ? 'b' : 'a'); }));
+        function changeLP(side, op, value) {
+            const key = side === 'a' ? 'lpA' : 'lpB';
+            let lp = state.tools.yugioh[key];
+            if (op === 'add') lp += value;
+            if (op === 'sub') lp -= value;
+            if (op === 'mul') lp *= value;
+            if (op === 'div') lp = Math.floor(lp / value);
+            state.tools.yugioh[key] = lp;
+            if (lp <= 0 && state.result === null) triggerVictory(side === 'a' ? 'b' : 'a');
+            else pushState();
+        }
+        document.querySelectorAll('.lp-btn').forEach(btn => btn.addEventListener('click', () => {
+            if (lpPopoverTarget) changeLP(lpPopoverTarget, btn.dataset.lpOp, Number(btn.dataset.lpVal));
+        }));
         els.lpPopoverClose.addEventListener('click', () => { els.lpPopover.classList.add('hidden'); lpPopoverTarget = null; });
         window.modTitleCounter = (side, i, d) => { const k = side === 'a' ? 'countersA' : 'countersB'; if (state.gameTitle === 'yugioh') state.tools.yugioh[k][i] = Math.max(0, state.tools.yugioh[k][i] + d); else if (state.gameTitle === 'dm') state.tools.dm[k][i] = Math.max(0, state.tools.dm[k][i] + d); else if (state.gameTitle === 'mtg') state.tools.mtg[k][i] = Math.max(0, state.tools.mtg[k][i] + d); pushState(); };
         window.resetYugiohSide = (side) => { state.tools.yugioh[side === 'a' ? 'countersA' : 'countersB'] = [0,0,0,0,0]; pushState(); };
@@ -1862,10 +2082,12 @@
             state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
             if (state.gameTitle === 'loveca') {
                 changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
-                state.lastAction = { id: randomId(), type: 'order', value: state.firstPlayer };
+                state.lastAction = { id: randomId(), type: 'loveca_phase', phase: state.tools.loveca.phaseIndex, turn: state.currentTurn };
             } else {
                 checkpointClock();
+                const previousTurn = state.currentTurn;
                 state.currentTurn = state.firstPlayer;
+                replenishXrossPP(previousTurn);
                 state.tools.loveca.phaseIndex = 0;
                 const turnCount = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
                 state.lastAction = { id: randomId(), type: 'turn_count', turn: state.currentTurn, turnCount };
@@ -1876,15 +2098,27 @@
 
         window.jumpToPhase = (title, idx) => {
             const list = PHASES[title]; if (!list) return;
-            state.tools[title].phaseIndex = ((idx % list.length) + list.length) % list.length;
+            const phase = ((idx % list.length) + list.length) % list.length;
+            if (title === 'loveca' && phase === state.tools.loveca.phaseIndex) return;
+            state.tools[title].phaseIndex = phase;
             if (title === 'yugioh') resetYugiohChain();
             if (title === 'loveca') {
-                changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
+                changeClockTurn(state, lovecaTurn(state.firstPlayer, phase));
+                state.lastAction = { id: randomId(), type: 'loveca_phase', phase, turn: state.currentTurn };
+                pushState();
+                return;
             }
             const item = list[state.tools[title].phaseIndex]; const label = typeof item === 'string' ? item : item.label;
             const act = { id: randomId(), type: 'banner', msg: label, mode: 'phase' };
             state.lastAction = act; lastSeenActionId = act.id; showBannerOverlay(label, 'phase', true); pushState();
         };
+
+        function replenishXrossPP(previousTurn) {
+            const board = state.tools.xross;
+            if (state.gameTitle === 'xross' && board.started && state.result === null && previousTurn !== state.currentTurn) {
+                board[ppKey(state.currentTurn)] = maxPP(board.game);
+            }
+        }
 
         function switchTurn() {
             if (state.gameTitle === 'loveca' && state.tools.loveca.phaseIndex < PHASES.loveca.length - 1) {
@@ -1902,10 +2136,9 @@
                 return;
             }
             if (state.timerMode === 'countup' || state.timerMode === 'countdown') checkpointClock();
-            changeClockTurn(state, state.currentTurn === 'a' ? 'b' : 'a');
-            if (state.gameTitle === 'xross' && state.tools.xross.started && state.result === null) {
-                state.tools.xross[ppKey(state.currentTurn)] = maxPP(state.tools.xross.game);
-            }
+            const previousTurn = state.currentTurn;
+            changeClockTurn(state, previousTurn === 'a' ? 'b' : 'a');
+            replenishXrossPP(previousTurn);
             state.tools.dm.manaAvailA = state.tools.dm.manaMaxA; state.tools.dm.manaAvailB = state.tools.dm.manaMaxB;
             if (state.gameTitle === 'yugioh') { state.tools.yugioh.phaseIndex = 0; resetYugiohChain(); }
             if (state.gameTitle === 'mtg') state.tools.mtg.phaseIndex = 0;
@@ -1954,11 +2187,15 @@
             } else state.tools.xross = cross;
             state.tools.nijisanji = previousNiji;
             if (state.gameTitle === 'nijisanji') {
+                previousNiji.mode = previousNiji.nextMode ?? previousNiji.mode;
                 previousNiji.phaseIndex = 0;
                 resetNijiLights(previousNiji);
                 if (previousNiji.mode === 2) {
                     previousNiji.colorsA = shuffleColors();
                     previousNiji.colorsB = shuffleColors();
+                } else {
+                    previousNiji.colorsA = fixedColors();
+                    previousNiji.colorsB = fixedColors();
                 }
             }
             state.currentTurn = state.firstPlayer;
@@ -1972,7 +2209,8 @@
             const act = { id: randomId(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
             if (state.gameTitle === 'xross') state.tools.xross.roundId = act.id;
             if (state.gameTitle === 'nijisanji') state.tools.nijisanji.roundId = act.id;
-            state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState();
+            state.lastAction = act;
+            pushState();
         });
 
         els.btnSwitchTurn.addEventListener('click', switchTurn);
@@ -1984,7 +2222,9 @@
                 changeClockTurn(state, lovecaTurn(first, state.tools.loveca.phaseIndex));
             } else {
                 checkpointClock();
+                const previousTurn = state.currentTurn;
                 state.currentTurn = first;
+                replenishXrossPP(previousTurn);
             }
             const act = { id: randomId(), type: 'order', value: first };
             state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState();
@@ -1995,13 +2235,14 @@
 
         els.btnResetAll.addEventListener('click', () => {
             clearDeluxe();
-            const { mode, colorsA, colorsB } = state.tools.nijisanji;
+            const { mode, colorsA, colorsB, nextMode } = state.tools.nijisanji;
             const { initialA, initialB } = state.tools.holoca;
             const cross = nextXrossGame(state.tools.xross, 1, false);
             state.tools = createInitialTools();
             state.tools.xross = { ...cross, started: false };
             Object.assign(state.tools.holoca, { initialA, initialB, lifeA: initialA, lifeB: initialB });
             Object.assign(state.tools.nijisanji, { mode, colorsA, colorsB });
+            if (nextMode !== undefined) state.tools.nijisanji.nextMode = nextMode;
             if (state.gameTitle === 'loveca') state.currentTurn = state.firstPlayer;
             state.turnCountA = 0; state.turnCountB = 0; state.matchWinsA = 0; state.matchWinsB = 0;
             prevShieldA = 5; prevShieldB = 5;
@@ -2046,12 +2287,34 @@
         });
         els.btnClearLog.addEventListener('click', () => { els.actionLog.innerHTML = ''; });
 
+        function arrowOperation(code) {
+            const other = myRole === 'a' ? 'b' : 'a';
+            const horizontal = code === 'ArrowLeft' ? -1 : code === 'ArrowRight' ? 1 : 0;
+            const vertical = code === 'ArrowDown' ? -1 : code === 'ArrowUp' ? 1 : 0;
+            switch (state.gameTitle) {
+                case 'yugioh': return vertical && (() => changeLP(other, 'add', 1000 * vertical));
+                case 'dm': return horizontal && (() => window.modDmShield(other, horizontal));
+                case 'pokeca': return horizontal && (() => window.modPokecaSide(other, horizontal));
+                case 'digimon': return vertical ? () => window.modDigimonSec(other, vertical)
+                    : horizontal && (() => window.stepDigimonMemory(-horizontal));
+                case 'loveca': return horizontal && (() => window.modLovecaNotes(myRole, horizontal));
+                case 'mtg': return horizontal && (() => window.modMtgLife(other, horizontal));
+                case 'holoca': return horizontal && (() => window.modHolocaLife(other, horizontal));
+                case 'xross': return horizontal && (() => window.changePP(myRole, horizontal));
+            }
+        }
+
         window.addEventListener('keydown', async (e) => {
+            if (e.isComposing || document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
             if (!els.persistentOverlay.classList.contains('hidden')) { hidePersistentMessage(); return; }
-            const tag = document.activeElement?.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             if (!els.roomModal.classList.contains('hidden') || !els.settingsModal.classList.contains('hidden') || leaderDialog.open) return;
-            if (e.code === 'Space') {
+            if (e.code.startsWith('Arrow')) {
+                if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                const operation = arrowOperation(e.code);
+                if (!operation) return;
+                e.preventDefault();
+                if (!e.repeat && canEdit()) operation();
+            } else if (e.code === 'Space') {
                 e.preventDefault(); await ensureAudioCtx(); if (!canEdit()) return; const t = state.gameTitle;
                 if (PHASES[t]) { const nextIdx = state.tools[t].phaseIndex + 1; if (nextIdx >= PHASES[t].length) switchTurn(); else window.jumpToPhase(t, nextIdx); } else switchTurn();
             } else if (e.code === 'Enter') {

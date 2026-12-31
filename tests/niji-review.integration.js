@@ -51,6 +51,18 @@ for (const trial of [false, true]) {
             });
         }
         assert.equal((await b.readMatch(room.id)).state.matchWinsA, 1);
+        await edit('Loveca next game with score retained', s => {
+            s.result = null;
+            s.timerRunning = true;
+            s.clockAt = Date.now();
+            s.turnCountA = 1;
+            s.turnCountB = 1;
+            s.lastAction = { id: randomId(), type: 'match_start', turn: 'a', turnCount: 1 };
+            s.tools.loveca = createInitialTools().loveca;
+        });
+        const nextLoveca = (await b.readMatch(room.id)).state;
+        assert.equal(nextLoveca.matchWinsA, 1);
+        assert.equal(nextLoveca.tools.loveca.noteCountA, 0);
         await edit('clear Loveca match', s => {
             s.result = null;
             s.matchWinsA = 0;
@@ -77,13 +89,13 @@ for (const trial of [false, true]) {
             state.timerRunning = true;
             state.clockAt = Date.now();
             state.lastAction = { id: randomId(), type: 'match_start', turn: 'a', turnCount: 1 };
-            Object.assign(state.tools.nijisanji, { mode: board.mode, colorsA: layout,
+            Object.assign(state.tools.nijisanji, { mode: board.nextMode ?? board.mode, nextMode: board.nextMode, colorsA: layout,
                 colorsB: layout, roundId: state.lastAction.id });
         };
         await seedCounters();
         await edit('choose secret', s => {
             s.gameTitle = 'nijisanji';
-            s.tools.nijisanji.mode = 2;
+            s.tools.nijisanji.nextMode = 2;
             s.lastAction = { id: randomId(), type: 'niji_mode' };
         });
         await edit('initial game after six tools changed', s => start(s, firstLayout));

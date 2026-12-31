@@ -208,7 +208,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
             await command('#btn-open-settings');
             await a.page.selectOption('#niji-mode', '2');
             await fire(a.page, '#btn-apply-settings');
-            await wait(() => window.regressionMatch.state.tools.nijisanji.mode === 2);
+            await wait(() => window.regressionMatch.state.tools.nijisanji.nextMode === 2);
             await command('#btn-start-match');
             await wait(() => Boolean(window.regressionMatch.state.tools.nijisanji.roundId));
         }

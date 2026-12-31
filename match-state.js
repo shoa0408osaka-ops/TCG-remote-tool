@@ -16,7 +16,7 @@ export function heartRequirements(held, required) {
 }
 
 export function lovecaTurn(first, phase) {
-    return phase === 1 || phase === 4 ? (first === 'a' ? 'b' : 'a') : first;
+    return phase % 2 === 1 ? (first === 'a' ? 'b' : 'a') : first;
 }
 
 const emptyLeader = () => ({ name: '', initialLife: 0, awakenedLife: 0, color: 'blue', life: 0, awakened: false });

@@ -7,9 +7,10 @@ import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { trialRules } from '../scripts/remote-trial.mjs';
 import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
+import { verifyV031Online } from './v031-online.js';
 import { verifyOnlineRegression } from './online-regression.js';
 
-test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 420000 }, async t => {
+test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 660000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
     const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
@@ -220,7 +221,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.match(await band('#sub-tool-bar'), /MEM: -10/);
 
     await choose('loveca', 'BO3', 'countdown');
-    assert.equal(await localPage.locator('#phase-strip button').count(), 6);
+    assert.equal(await localPage.locator('#phase-strip button').count(), 4);
     await fire('#sub-tool-bar [onclick*="modLovecaHeart"]');
     await fire('#sub-tool-bar [onclick*="modLovecaCyalume"]');
     assert.match(await band('#sub-tool-bar'), /所持♡/);
@@ -501,6 +502,14 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     assert.equal(await a.page.evaluate(() => Object.values(localStorage).includes('<b>host</b>')), true);
     await verifyOnlineRegression(t, a, b, ready);
     await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));
+    if (!trial) {
+        for (const { page } of [a, b]) {
+            if (await page.locator('#persistent-overlay').isVisible()) await page.locator('#persistent-overlay').click();
+        }
+        await click(a.page, '#btn-reset-all');
+        await Promise.all([ready(a.page), ready(b.page)]);
+        await verifyV031Online(t, a, b, ready);
+    }
 
     await t.test('authenticated fake audio/video', { skip: process.env.TCG_TEST_MEDIA !== '1' }, async () => {
         await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
