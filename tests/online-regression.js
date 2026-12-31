@@ -204,6 +204,14 @@ export async function verifyOnlineRegression(t, a, b, ready) {
     ];
     for (const [title, counters, expected] of titles) {
         await settings(title, 'BO1', 'countup');
+        if (title === 'nijisanji') {
+            await command('#btn-open-settings');
+            await a.page.selectOption('#niji-mode', '2');
+            await fire(a.page, '#btn-apply-settings');
+            await wait(() => window.regressionMatch.state.tools.nijisanji.mode === 2);
+            await command('#btn-start-match');
+            await wait(() => Boolean(window.regressionMatch.state.tools.nijisanji.roundId));
+        }
         if (title === 'yugioh') {
             for (const side of ['a', 'b']) {
                 await command('#band-' + side + ' [onclick*="toggleLpPopover"]');
@@ -228,8 +236,14 @@ export async function verifyOnlineRegression(t, a, b, ready) {
                 }
             }
         }, counters);
-        await wait(({ title, expected }) => Object.entries(expected).every(([key, value]) =>
-            JSON.stringify(window.regressionMatch.state.tools[title][key]) === JSON.stringify(value)), { title, expected });
+        try {
+            await wait(({ title, expected }) => Object.entries(expected).every(([key, value]) =>
+                JSON.stringify(window.regressionMatch.state.tools[title][key]) === JSON.stringify(value)), { title, expected });
+        } catch (error) {
+            const actual = (await current()).tools[title];
+            throw new Error(title + ' counters: ' + JSON.stringify(actual) +
+                ' / ' + await a.page.locator('#toast').textContent(), { cause: error });
+        }
         if (title === 'dm') {
             await waitForActor();
             await a.page.evaluate(() => {
@@ -240,9 +254,34 @@ export async function verifyOnlineRegression(t, a, b, ready) {
                 && window.regressionMatch.state.tools.dm.manaAvailB === 0);
         }
     }
+    const layout = (await current()).tools.nijisanji;
+    await b.context.setOffline(true);
+    await b.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('操作停止'));
+    await b.context.setOffline(false);
+    await ready(b.page);
+    await b.page.reload();
+    await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
+    await observe(b.page);
+    await wait(layout => {
+        const board = window.regressionMatch?.state.tools.nijisanji;
+        return board?.roundId === layout.roundId && JSON.stringify(board.colorsA) === JSON.stringify(layout.colorsA)
+            && JSON.stringify(board.colorsB) === JSON.stringify(layout.colorsB)
+            && JSON.stringify(board.litA) === JSON.stringify(layout.litA)
+            && JSON.stringify(board.litB) === JSON.stringify(layout.litB);
+    }, layout);
+    t.diagnostic('Nijisanji secret positions and lights survived offline reconnection and reload');
+
     // The last lamp ends the game. Exercise each player's final slot in a separate round.
     for (const side of ['a', 'b']) {
-        if (side === 'b') await command('#btn-start-match');
+        if (side === 'b') {
+            const previousId = (await current()).tools.nijisanji.roundId;
+            await command('#btn-start-match');
+            await wait(id => {
+                const state = window.regressionMatch.state;
+                return state.result === null && state.tools.nijisanji.roundId !== id
+                    && state.tools.nijisanji.litB.every(light => light === 0);
+            }, previousId);
+        }
         await waitForActor();
         await a.page.evaluate(side => {
             const start = side === 'a' ? 6 : 0;

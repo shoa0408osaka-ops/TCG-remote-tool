@@ -9,6 +9,23 @@ export function clockValues(state, now = Date.now()) {
     return { timerSharedSec, timerASec, timerBSec };
 }
 
+// Shared clocks keep the same anchor when the active player changes.
+export function changeClockTurn(state, next, now = Date.now()) {
+    const previous = state.currentTurn;
+    if (next === previous) return;
+    if (state.timerMode === 'stopwatch' || state.timerMode === 'chess') {
+        Object.assign(state, clockValues(state, now), { clockAt: now });
+        const outgoing = previous === 'a' ? 'timerASec' : 'timerBSec';
+        const incoming = next === 'a' ? 'timerASec' : 'timerBSec';
+        if (state.timerMode === 'stopwatch') {
+            state[outgoing] = Math.ceil(state[outgoing] / 60) * 60;
+        } else if (state[incoming] > 0 && state[incoming] < state.byoyomiSec) {
+            state[incoming] = state.byoyomiSec;
+        }
+    }
+    state.currentTurn = next;
+}
+
 export function timeoutResult(state, now = Date.now()) {
     if (!state.timerRunning || state.result !== null || state.timerMode === 'countup') return null;
     const values = clockValues(state, now);

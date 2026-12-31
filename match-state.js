@@ -61,7 +61,7 @@ export const createInitialTools = () => ({
     mtg: { lifeA: 20, lifeB: 20, countersA: [0,0,0,0,0], countersB: [0,0,0,0,0], phaseIndex: 0 },
     holoca: { lifeA: 6, lifeB: 6, initialA: 6, initialB: 6, started: false },
     xross: { game: 1, started: false, roundId: null, ppA: 3, ppB: 3, leadersA: emptyRoster(), leadersB: emptyRoster() },
-    nijisanji: { litA: Array(7).fill(0), litB: Array(7).fill(0), colorsA: fixedColors(), colorsB: fixedColors(), mode: 1, phaseIndex: 0 }
+    nijisanji: { litA: Array(7).fill(0), litB: Array(7).fill(0), colorsA: fixedColors(), colorsB: fixedColors(), mode: 1, phaseIndex: 0, roundId: null }
 });
 
 export const createDefaultState = () => ({

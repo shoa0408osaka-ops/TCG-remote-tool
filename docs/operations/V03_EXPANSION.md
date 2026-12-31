@@ -48,6 +48,8 @@ v0.3は `expansionRooms` と `expansionInvites` を使う。匿名認証、許�
 
 ## 承認後の一括更新・切り戻し案
 
+反映時は[No.022の一括更新・切り戻し](V03_FINAL_REVIEW.md#windows-powershell一括更新切り戻し)を使用する。下記はNo.021時点の手順案。
+
 対象は `tcg-remote-tool-test` のみ。開発指揮担当のレビューとオーナー承認後、メンテナンス中に実行する。Win PowerShell 5.1以降と認証済みFirebase CLI 14.27.0を用意する。既存Web設定JSON・WebアプリID・プロジェクト番号を再利用する。すでに登録済みのUIDは編集しない。両端末が退出した後、コンソールでゲートを `enabled=false` にし、Sparkと課金未接続を確認してから実行する。
 
 ```powershell

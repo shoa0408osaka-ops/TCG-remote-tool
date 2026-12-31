@@ -9,7 +9,7 @@ import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
 import { verifyOnlineRegression } from './online-regression.js';
 
-test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 360000 }, async t => {
+test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 420000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
     const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
@@ -67,6 +67,13 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
                             return () => { subscribed = false; stop(); };
                         },
                         update(id, before, proposed) {
+                            if (['deckA', 'deckB'].some(field => before.state[field] !== proposed[field])) {
+                                window.deckWriteAttempts = (window.deckWriteAttempts || 0) + 1;
+                                if (window.failDeckWrite) {
+                                    window.failDeckWrite = false;
+                                    return Promise.reject(new Error('Fixture: deck write unavailable'));
+                                }
+                            }
                             if (window.heldMatchSnapshots) {
                                 before = { ...before, state: reverseMaps(before.state) };
                                 proposed = reverseMaps(proposed);
@@ -183,7 +190,9 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         await click(local.page, '#btn-open-settings');
         await local.page.selectOption('#game-title-select', switches[i]);
         await click(local.page, '#btn-apply-settings');
-        await local.page.locator('#band-a button[onclick*="' + actions[i] + '"]').first().click();
+        const control = local.page.locator('#band-a button[onclick*="' + actions[i] + '"]').first();
+        if (switches[i] === 'nijisanji') assert.equal(await control.isDisabled(), true);
+        else await control.click();
     }
     await choose('yugioh', 'BO1', 'countup');
     await fire('#band-a [onclick*="toggleLpPopover"]');
@@ -235,6 +244,9 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     await choose('nijisanji', 'BO1', 'chess');
     assert.equal(await localPage.locator('#phase-strip button').count(), 5);
     assert.equal(await localPage.locator('#band-a .niji-square').count(), 7);
+    await click(local.page, '#btn-start-match');
+    await localPage.locator('#band-a .niji-square').first().click();
+    assert.equal(await localPage.locator('#band-a .niji-square').first().getAttribute('data-light'), '1');
     await fire('#btn-roll-dice');
     await localPage.waitForFunction(() => document.querySelector('#anim-title').textContent.includes('サイコロ'));
     await localPage.keyboard.press('Escape');
@@ -393,6 +405,47 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         await ready(page);
         await page.locator('#lp-popover-close').dispatchEvent('click');
     }
+    // Confirm the deck input with an unrelated counter commit still in flight.
+    await click(a.page, '#band-a [onclick*="toggleLpPopover"]');
+    const deckInput = a.page.locator('#self-deck-input');
+    await deckInput.fill('送信待ちのデッキ');
+    const commitPath = /:8089\/.*\/documents:commit(?:\?|$)/;
+    let finishFirstCommit, commitArrived;
+    const heldCommit = new Promise(resolve => { finishFirstCommit = resolve; });
+    const inFlight = new Promise(resolve => { commitArrived = resolve; });
+    await a.page.route(commitPath, async route => {
+        commitArrived();
+        await heldCommit;
+        await route.continue();
+    }, { times: 1 });
+    try {
+        await a.page.locator(subtract).dispatchEvent('click');
+        await inFlight;
+        await deckInput.press('Tab');
+        assert.equal(await a.page.evaluate(() => Object.values(localStorage).includes('送信待ちのデッキ')), true);
+        assert.equal(await b.page.locator('#deck-caption-a').textContent().then(value => value.includes('送信待ちのデッキ')), false);
+    } finally {
+        finishFirstCommit();
+    }
+    await b.page.waitForFunction(() => document.querySelector('#deck-caption-a').textContent.includes('送信待ちのデッキ'),
+        null, { timeout: 12000 });
+    await ready(a.page);
+    await changeLp(a.page, 'a', 'add', '7900');
+    assert.equal(await a.page.evaluate(() => window.deckWriteAttempts), 1);
+    await deckInput.press('Enter');
+    assert.equal(await a.page.evaluate(() => window.deckWriteAttempts), 1);
+    await a.page.evaluate(() => { window.failDeckWrite = true; });
+    await deckInput.fill('再送したデッキ');
+    await deckInput.press('Enter');
+    await a.page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Enterを押して再送'));
+    assert.equal(await deckInput.inputValue(), '再送したデッキ');
+    assert.match(await b.page.locator('#deck-caption-a').textContent(), /送信待ちのデッキ/);
+    await ready(a.page);
+    await deckInput.press('Enter');
+    await b.page.waitForFunction(() => document.querySelector('#deck-caption-a').textContent.includes('再送したデッキ'));
+    assert.equal(await a.page.evaluate(() => window.deckWriteAttempts), 3);
+    t.diagnostic('A deck confirmation during another write reached B once; a simulated failure required explicit retry');
+
     await withDelayedSnapshots(a.page, async () => {
         const endpoint = /:8089\/.*\/documents:commit(?:\?|$)/;
         let release, arrived;

@@ -60,19 +60,26 @@ service cloud.firestore {
       return v is list && v.size() == 7 && v.toSet() == [0,1,2,3,4,5,6].toSet();
     }
     function niji(v) {
-      return exact(v, ['litA','litB','colorsA','colorsB','mode','phaseIndex'])
+      return exact(v, ['litA','litB','colorsA','colorsB','mode','phaseIndex','roundId'])
         && lights(v.litA) && lights(v.litB) && integer(v.phaseIndex,0,4)
-        && (v.mode == 1 ? v.colorsA == [0,1,2,3,4,5,6] && v.colorsB == v.colorsA
-          : v.mode == 2 && arrangement(v.colorsA) && arrangement(v.colorsB));
+        && v.mode in [1,2] && (v.roundId == null || validId(v.roundId));
     }
-    function newNijiLayout(old, next, previous, current) {
-      let action = current.lastAction;
-      let modeChanged = next.mode != old.mode;
-      let layoutChanged = next.colorsA != old.colorsA || next.colorsB != old.colorsB;
-      return (!modeChanged && !layoutChanged)
-        || (next.litA == [0,0,0,0,0,0,0] && next.litB == next.litA
-          && current.gameTitle == 'nijisanji' && action != null && action != previous.lastAction
-          && (modeChanged ? action.type == 'niji_mode' : action.type == 'match_start'));
+    function nijiTransition(old, next, previous, current) {
+      let sameLights = next.litA == old.litA && next.litB == old.litB;
+      let off = next.litA == [0,0,0,0,0,0,0] && next.litB == next.litA;
+      let sameColors = next.colorsA == old.colorsA && next.colorsB == old.colorsB;
+      let inactive = old.roundId == null || previous.result != null;
+      return (current.gameTitle == 'nijisanji' && latestAction(previous, current, 'match_start')
+          && inactive && current.result == null && next.mode == old.mode && off && next.phaseIndex == 0
+          && next.roundId == current.lastAction.id
+          && (next.mode == 1 ? sameColors : arrangement(next.colorsA) && arrangement(next.colorsB)))
+        || (sameColors && next.roundId == null && off
+          && (next.mode == old.mode && latestAction(previous, current, 'match_reset')
+            || next.mode != old.mode && inactive && current.gameTitle == 'nijisanji'
+              && latestAction(previous, current, 'niji_mode')))
+        || (sameColors && next.roundId == old.roundId && next.mode == old.mode
+          && (sameLights || !inactive && current.gameTitle == 'nijisanji')
+          && !(current.gameTitle == 'nijisanji' && latestAction(previous, current, 'match_start')));
     }
     function yugioh(v) {
       return exact(v, ['lpA','lpB','countersA','countersB','phaseIndex','chainCount','noChainA','noChainB'])
@@ -319,19 +326,21 @@ service cloud.firestore {
       let next = request.resource.data;
       return member(roster) && active(roster) && matchData(next)
         && next.revision == old.revision + 1
-        && (next.state == old.state || updateState(id, roster, old.state, next.state));
+        && (next.state == old.state || updateState(id, roster, old.state, next.state, next.revision));
     }
-    function updateState(id, roster, old, next) {
+    function updateState(id, roster, old, next, revision) {
       return stateUpdate(old, next)
         && (roster.host == uid() ? old.nameB == next.nameB && old.colorB == next.colorB && old.deckB == next.deckB
           : old.nameA == next.nameA && old.colorA == next.colorA && old.deckA == next.deckA)
         && (next.clockAt == old.clockAt || clockCheckpoint(next.clockAt))
         && resultTransition(old, next)
         && (!(next.gameTitle in ['xross','holoca']) || newerOutcome(id, old, next))
-        && (next.gameTitle != 'xross' || !latestAction(old, next, 'match_start') || xrossStarted(id, next));
+        && (next.gameTitle != 'xross' || !latestAction(old, next, 'match_start') || toolStarted(id, 'xross', next, revision))
+        && (next.gameTitle != 'nijisanji' || !latestAction(old, next, 'match_start') || toolStarted(id, 'nijisanji', next, revision));
     }
-    function xrossStarted(id, state) {
-      return getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/xross).data.values.roundId == state.lastAction.id;
+    function toolStarted(id, title, state, revision) {
+      let tool = getAfter(/databases/$(db)/documents/expansionRooms/$(id)/tools/$(title)).data;
+      return tool.context == revision && tool.values.roundId == state.lastAction.id;
     }
     function clockCheckpoint(value) {
         return value >= request.time.toMillis() - 60000 && value <= request.time.toMillis() + 60000;
@@ -356,8 +365,9 @@ service cloud.firestore {
               ? xrossTransition(version == 1 ? emptyXross() : resource.data.values, value.values,
                 get(matchPath(id)).data.state, next.state, roster.host == uid())
               : toolValues(title, value.values))
-            && (title != 'nijisanji' || newNijiLayout(
-              version == 1 ? { 'mode': 1, 'colorsA': [0,1,2,3,4,5,6], 'colorsB': [0,1,2,3,4,5,6] }
+            && (title != 'nijisanji' || nijiTransition(
+              version == 1 ? { 'mode': 1, 'colorsA': [0,1,2,3,4,5,6], 'colorsB': [0,1,2,3,4,5,6],
+                'roundId': null, 'litA': [0,0,0,0,0,0,0], 'litB': [0,0,0,0,0,0,0] }
                 : resource.data.values, value.values, get(matchPath(id)).data.state, next.state));
         }
         allow get, list: if member(get(roomPath(id)).data) && active(get(roomPath(id)).data);

@@ -527,9 +527,9 @@
 
     <script type="module">
         import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
-        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, maxPP, nextXrossGame, changeLeader } from './match-state.js';
+        import { createDefaultState, createInitialTools, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, maxPP, nextXrossGame, changeLeader } from './match-state.js';
         import { createMediaLink } from './media.js';
-        import { clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
+        import { changeClockTurn, clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
 
         const PLAYER_COLORS = {
             sky:     { hex: '#38bdf8', bandBg: 'rgba(2, 132, 199, 0.34)',   border: '#38bdf8', glow: 'rgba(56, 189, 248, 0.92)',  soft: 'rgba(56, 189, 248, 0.32)',  text: '#7dd3fc', badgeBg: 'rgba(14, 165, 233, 0.28)',  gradient: 'linear-gradient(180deg, #ffffff 0%, #7dd3fc 50%, #0284c7 100%)' },
@@ -891,7 +891,12 @@
             lastDraftTitle = title;
             syncSettingsModalUI();
         });
+        function nijiRoundActive() {
+            return Boolean(state.tools.nijisanji.roundId && state.result === null);
+        }
+
         function syncSettingsModalUI() {
+            nijiMode.disabled = nijiRoundActive();
             document.getElementById('holoca-life-settings').classList.toggle('hidden', els.gameTitleSelect.value !== 'holoca');
             document.getElementById('niji-mode-setting').classList.toggle('hidden', els.gameTitleSelect.value !== 'nijisanji');
             document.querySelectorAll('.match-fmt-btn').forEach(btn => btn.className = `match-fmt-btn py-2 rounded-lg border text-xs font-bold cursor-pointer transition ${btn.dataset.matchFormat === draftMatchFormat ? 'bg-sky-600 border-sky-300 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`);
@@ -938,14 +943,17 @@
             }
             const niji = state.tools.nijisanji;
             if (title === 'nijisanji' && Number(nijiMode.value) !== niji.mode) {
-                if ([...niji.litA, ...niji.litB].some(Boolean) && !window.confirm('点灯状態を初期化してモードを変更しますか？')) return;
+                if (nijiRoundActive()) {
+                    showToast('対戦中は点灯モードを変更できません。対戦終了後に変更してください');
+                    return;
+                }
                 niji.mode = Number(nijiMode.value);
-                resetNijiLights(niji, true);
+                niji.roundId = null;
+                resetNijiLights(niji);
                 state.lastAction = { id: randomId(), type: 'niji_mode' };
             }
             if (title === 'loveca' && state.gameTitle !== title) {
-                checkpointClock();
-                state.currentTurn = lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex);
+                changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
             }
             state.gameTitle = title;
             state.matchFormat = draftMatchFormat;
@@ -993,7 +1001,7 @@
             }
         }
 
-        function pushState() {
+        function pushState(deckDraft = null) {
             if (!isOnline) {
                 renderAll();
                 displayAction();
@@ -1011,24 +1019,33 @@
                 }
                 const active = session;
                 const before = committed;
+                if (deckDraft && active.deckDraft !== deckDraft) {
+                    refreshSync();
+                    return;
+                }
                 const proposed = structuredClone(state);
+                if (deckDraft) proposed[ownDeckField()] = deckDraft.value;
                 saving = true;
                 setSyncBadge('同期中…', 'text-amber-300', 'bg-amber-400');
                 try {
                     const acknowledged = await store.update(active.id, before, proposed);
-                    if (session === active) committed = applyMatchAcknowledgement(committed, acknowledged);
+                    if (session === active) {
+                        committed = applyMatchAcknowledgement(committed, acknowledged);
+                        if (deckDraft && active.deckDraft === deckDraft) active.deckDraft = null;
+                    }
                 } catch (error) {
+                    if (session === active && deckDraft && active.deckDraft === deckDraft) deckDraft.retry = true;
                     if (session === active && error.code === 'permission-denied') {
                         try {
                             await store.confirmAccess(active.id);
-                            if (session === active) showToast('操作が拒否されました。最新状態を確認してください');
+                            if (session === active) showToast(deckDraft ? deckRetryMessage : '操作が拒否されました。最新状態を確認してください');
                         } catch {
                             if (session === active) leaveRoom('対戦へのアクセスを確認できません。送信を停止しました');
                         }
                     } else if (session === active) {
                         const message = error.message.startsWith('同時操作') ? error.message
                             : '同期できませんでした。接続を確認し、最新状態で再操作してください';
-                        showToast(message);
+                        showToast(deckDraft ? deckRetryMessage : message);
                     }
                 } finally {
                     if (session === active) {
@@ -1065,10 +1082,11 @@
                     els.selfNameInput.value = name;
                 }
                 const deck = savedProfile('deck');
-                const deckField = myRole === 'a' ? 'deckA' : 'deckB';
-                if (deck !== null) state[deckField] = deck;
+                const deckField = ownDeckField();
+                if (deck !== null && !session.deckDraft) state[deckField] = deck;
                 if (state[field] !== committed.state[field] || state[deckField] !== committed.state[deckField]) pushState();
             }
+            if (ready) flushDeck();
             if (!ready && media) {
                 const old = media;
                 media = null;
@@ -1079,7 +1097,7 @@
         // Guard the existing handlers before they mutate counters or play effects.
         for (const event of ['click', 'input', 'keydown']) {
             document.addEventListener(event, e => {
-                if (canEdit() || !isOnline) return;
+                if (canEdit() || !isOnline || e.target === deckInput) return;
                 if (e.type === 'click' && e.target.closest(
                     '#btn-leave-room, #btn-copy-room, #btn-clear-log, #btn-mic-self, #btn-cam-self, #btn-send-video, #btn-reconnect-media')) return;
                 if (e.type === 'keydown' && !['Space', 'Enter', 'ShiftLeft', 'ShiftRight'].includes(e.code)) return;
@@ -1500,12 +1518,25 @@
         function renderAll() { renderCommonState(); renderTitleTools(); renderColorSwatches(); renderTimerUI(); }
 
         const deckInput = document.getElementById('self-deck-input');
+        const ownDeckField = () => myRole === 'a' ? 'deckA' : 'deckB';
+        const deckRetryMessage = 'デッキ名を同期できません。入力欄でEnterを押して再送してください';
+
+        function flushDeck() {
+            const draft = session?.deckDraft;
+            if (!draft || draft.retry || !committed || !canEdit()) return;
+            if (draft.value === committed.state[ownDeckField()]) {
+                session.deckDraft = null;
+                return;
+            }
+            pushState(draft);
+        }
+
         function playerDisplay(side) {
             const [name, deck] = side === 'a' ? [state.nameA, state.deckA] : [state.nameB, state.deckB];
             return deck ? name + ' ［' + deck + '］' : name;
         }
         function renderCommonState() {
-            if (document.activeElement !== deckInput) deckInput.value = myRole === 'a' ? state.deckA : state.deckB;
+            if (document.activeElement !== deckInput) deckInput.value = session?.deckDraft?.value ?? state[ownDeckField()];
             const cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
             document.documentElement.style.setProperty('--p-a-glow', cfgA.glow); document.documentElement.style.setProperty('--p-a-glow-soft', cfgA.soft);
             document.documentElement.style.setProperty('--p-b-glow', cfgB.glow); document.documentElement.style.setProperty('--p-b-glow-soft', cfgB.soft);
@@ -1698,13 +1729,14 @@
 
             if (title === 'nijisanji') {
                 const nj = state.tools.nijisanji;
+                const canLight = nijiRoundActive();
                 const buildSq = (side, ranks, colors) => ranks.map((rank, i) => {
-                    const color = NIJI_COLORS[colors[i]];
+                    const color = NIJI_COLORS[nj.mode === 1 ? i : colors[i]];
                     const concealed = nj.mode === 2 && rank === 0;
                     const hex = concealed ? '#0f172a' : color.hex;
                     const status = ['消灯','枠点灯','全灯'][rank];
                     const label = concealed ? status : color.label + ' ' + status;
-                    return `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" aria-label="${i + 1}番 ${label}" data-light="${rank}" class="niji-square" style="background:${rank === 2 ? hex : rank === 0 && !concealed ? hex + '4d' : '#0f172a'};border-color:${hex};box-shadow:${rank ? '0 0 10px ' + hex : 'none'}"></button>`;
+                    return `<button type="button" onclick="window.toggleNijiSquare('${side}', ${i})" aria-label="${i + 1}番 ${label}" data-light="${rank}" ${canLight ? '' : 'disabled'} class="niji-square" style="background:${rank === 2 ? hex : rank === 0 && !concealed ? hex + '4d' : '#0f172a'};border-color:${hex};box-shadow:${rank ? '0 0 10px ' + hex : 'none'}"></button>`;
                 }).join('');
                 els.bandA.innerHTML = `<span class="text-xs font-bold truncate" style="color:${cfgA.text}">${escapeHtml(state.nameA)}</span><div class="flex items-center gap-1.5">${buildSq('a', nj.litA, nj.colorsA)}</div>`;
                 els.bandB.innerHTML = `<div class="flex items-center gap-1.5">${buildSq('b', nj.litB, nj.colorsB)}</div><span class="text-xs font-bold truncate" style="color:${cfgB.text}">${escapeHtml(state.nameB)}</span>`;
@@ -1775,15 +1807,12 @@
         }
 
         function resetYugiohChain() { state.tools.yugioh.chainCount = 1; state.tools.yugioh.noChainA = false; state.tools.yugioh.noChainB = false; }
-        function resetNijiLights(niji, reallocate) {
+        function resetNijiLights(niji) {
             niji.litA.fill(0);
             niji.litB.fill(0);
-            if (reallocate) {
-                niji.colorsA = niji.mode === 1 ? fixedColors() : shuffleColors();
-                niji.colorsB = niji.mode === 1 ? fixedColors() : shuffleColors();
-            }
         }
         window.toggleNijiSquare = (side, idx) => {
+            if (state.gameTitle !== 'nijisanji' || !nijiRoundActive()) return;
             const lights = state.tools.nijisanji[side === 'a' ? 'litA' : 'litB'];
             lights[idx] = (lights[idx] + 1) % 3;
             playPhaseSE();
@@ -1830,12 +1859,12 @@
             pushState();
         };
         window.toggleFirstOrder = () => {
-            checkpointClock();
             state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
             if (state.gameTitle === 'loveca') {
-                state.currentTurn = lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex);
+                changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
                 state.lastAction = { id: randomId(), type: 'order', value: state.firstPlayer };
             } else {
+                checkpointClock();
                 state.currentTurn = state.firstPlayer;
                 state.tools.loveca.phaseIndex = 0;
                 const turnCount = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
@@ -1850,8 +1879,7 @@
             state.tools[title].phaseIndex = ((idx % list.length) + list.length) % list.length;
             if (title === 'yugioh') resetYugiohChain();
             if (title === 'loveca') {
-                checkpointClock();
-                state.currentTurn = lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex);
+                changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
             }
             const item = list[state.tools[title].phaseIndex]; const label = typeof item === 'string' ? item : item.label;
             const act = { id: randomId(), type: 'banner', msg: label, mode: 'phase' };
@@ -1863,15 +1891,9 @@
                 window.jumpToPhase('loveca', state.tools.loveca.phaseIndex + 1);
                 return;
             }
-            checkpointClock();
-            const endingSide = state.currentTurn;
-            if (state.timerMode === 'stopwatch') {
-                if (endingSide === 'a' && state.timerASec % 60 !== 0) state.timerASec = Math.ceil(state.timerASec / 60) * 60;
-                if (endingSide === 'b' && state.timerBSec % 60 !== 0) state.timerBSec = Math.ceil(state.timerBSec / 60) * 60;
-            }
             if (state.gameTitle === 'loveca') {
                 state.tools.loveca.phaseIndex = 0;
-                state.currentTurn = state.firstPlayer;
+                changeClockTurn(state, state.firstPlayer);
                 state.turnCountA++;
                 state.turnCountB++;
                 const turnCount = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
@@ -1879,13 +1901,10 @@
                 pushState();
                 return;
             }
-            state.currentTurn = endingSide === 'a' ? 'b' : 'a';
+            if (state.timerMode === 'countup' || state.timerMode === 'countdown') checkpointClock();
+            changeClockTurn(state, state.currentTurn === 'a' ? 'b' : 'a');
             if (state.gameTitle === 'xross' && state.tools.xross.started && state.result === null) {
                 state.tools.xross[ppKey(state.currentTurn)] = maxPP(state.tools.xross.game);
-            }
-            if (state.timerMode === 'chess') {
-                if (state.currentTurn === 'a' && state.timerASec > 0 && state.timerASec < state.byoyomiSec) state.timerASec = state.byoyomiSec;
-                if (state.currentTurn === 'b' && state.timerBSec > 0 && state.timerBSec < state.byoyomiSec) state.timerBSec = state.byoyomiSec;
             }
             state.tools.dm.manaAvailA = state.tools.dm.manaMaxA; state.tools.dm.manaAvailB = state.tools.dm.manaMaxB;
             if (state.gameTitle === 'yugioh') { state.tools.yugioh.phaseIndex = 0; resetYugiohChain(); }
@@ -1904,6 +1923,10 @@
             await ensureAudioCtx(); if (!canEdit()) return;
             const cross = state.tools.xross;
             const holo = state.tools.holoca;
+            if (state.gameTitle === 'nijisanji' && nijiRoundActive()) {
+                showToast('対戦進行中です。新しく始めるには数値をリセットしてください');
+                return;
+            }
             if (state.gameTitle === 'xross') {
                 if (![...cross.leadersA, ...cross.leadersB].every(validLeaderSetup)) {
                     showToast('A・Bのリーダーを4枚ずつ設定してください');
@@ -1929,8 +1952,15 @@
                 const carry = cross.started && (state.matchFormat !== 'BO1' || state.result === 'timeup');
                 state.tools.xross = { ...nextXrossGame(cross, game, carry), started: true };
             } else state.tools.xross = cross;
-            state.tools.nijisanji = { ...previousNiji, phaseIndex: 0 };
-            resetNijiLights(state.tools.nijisanji, state.gameTitle === 'nijisanji');
+            state.tools.nijisanji = previousNiji;
+            if (state.gameTitle === 'nijisanji') {
+                previousNiji.phaseIndex = 0;
+                resetNijiLights(previousNiji);
+                if (previousNiji.mode === 2) {
+                    previousNiji.colorsA = shuffleColors();
+                    previousNiji.colorsB = shuffleColors();
+                }
+            }
             state.currentTurn = state.firstPlayer;
             state.turnCountA = state.gameTitle === 'loveca' || state.currentTurn === 'a' ? 1 : 0; state.turnCountB = state.gameTitle === 'loveca' || state.currentTurn === 'b' ? 1 : 0;
             state.result = null; state.clockAt = Date.now(); prevShieldA = 5; prevShieldB = 5;
@@ -1941,11 +1971,24 @@
             const tNum = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
             const act = { id: randomId(), type: 'match_start', turn: state.currentTurn, turnCount: tNum };
             if (state.gameTitle === 'xross') state.tools.xross.roundId = act.id;
+            if (state.gameTitle === 'nijisanji') state.tools.nijisanji.roundId = act.id;
             state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState();
         });
 
         els.btnSwitchTurn.addEventListener('click', switchTurn);
-        els.btnAutoOrder.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; checkpointClock(); const first = Math.random() < 0.5 ? 'a' : 'b'; state.firstPlayer = first; state.currentTurn = state.gameTitle === 'loveca' ? lovecaTurn(first, state.tools.loveca.phaseIndex) : first; const act = { id: randomId(), type: 'order', value: first }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
+        els.btnAutoOrder.addEventListener('click', async () => {
+            await ensureAudioCtx(); if (!canEdit()) return;
+            const first = Math.random() < 0.5 ? 'a' : 'b';
+            state.firstPlayer = first;
+            if (state.gameTitle === 'loveca') {
+                changeClockTurn(state, lovecaTurn(first, state.tools.loveca.phaseIndex));
+            } else {
+                checkpointClock();
+                state.currentTurn = first;
+            }
+            const act = { id: randomId(), type: 'order', value: first };
+            state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState();
+        });
         els.btnManualOrder.addEventListener('click', async () => { await ensureAudioCtx(); if (canEdit()) window.toggleFirstOrder(); });
         els.btnRollDice.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; const val = Math.floor(Math.random() * 6) + 1; const act = { id: randomId(), type: 'dice', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
         els.btnFlipCoin.addEventListener('click', async () => { await ensureAudioCtx(); if (!canEdit()) return; const val = Math.random() < 0.5 ? 'heads' : 'tails'; const act = { id: randomId(), type: 'coin', value: val }; state.lastAction = act; lastSeenActionId = act.id; triggerSharedAnimation(act); pushState(); });
@@ -1971,12 +2014,23 @@
         els.btnToggleSe.addEventListener('click', () => { isSeEnabled = !isSeEnabled; els.btnToggleSe.textContent = isSeEnabled ? 'SE: ON' : 'SE: OFF'; });
         els.seVolumeSlider.addEventListener('input', (e) => { seVolume = Number(e.target.value); });
         els.selfNameInput.addEventListener('input', (e) => { const name = e.target.value.trim().slice(0, 40); try { localStorage.setItem(profileKey('name'), name); } catch {} const val = name || (myRole === 'a' ? 'プレイヤーA' : 'プレイヤーB'); if (myRole === 'a') state.nameA = val; else state.nameB = val; pushState(); });
-        deckInput.addEventListener('change', () => {
-            const deck = deckInput.value.trim().slice(0, 40);
-            try { localStorage.setItem(profileKey('deck'), deck); } catch {}
-            if (!canEdit()) return;
-            state[myRole === 'a' ? 'deckA' : 'deckB'] = deck;
+        function confirmDeckName() {
+            const value = deckInput.value.trim().slice(0, 40);
+            try { localStorage.setItem(profileKey('deck'), value); } catch {}
+            if (isOnline) {
+                session.deckDraft = { value, retry: false };
+                flushDeck();
+                return;
+            }
+            if (state[ownDeckField()] === value) return;
+            state[ownDeckField()] = value;
             pushState();
+        }
+        deckInput.addEventListener('change', confirmDeckName);
+        deckInput.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            confirmDeckName();
         });
         els.btnCopyRoom.addEventListener('click', async () => {
             if (!session?.code || Date.now() >= session.codeExpiresAt) {

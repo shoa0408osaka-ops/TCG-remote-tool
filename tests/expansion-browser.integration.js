@@ -121,6 +121,14 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     const lamps = '#band-a .niji-square';
     for (const lamp of await page.locator(lamps).all()) assert.match(await lamp.getAttribute('aria-label'), /^\d番 消灯$/);
     const a0 = page.locator(lamps).first();
+    assert.equal(await a0.isDisabled(), true);
+    await a0.dispatchEvent('click');
+    assert.equal(await a0.getAttribute('data-light'), '0');
+    await click('#btn-start-match');
+    await page.waitForFunction(() => !document.querySelector('#band-a .niji-square').disabled);
+    await click('#btn-open-settings');
+    assert.equal(await page.locator('#niji-mode').isDisabled(), true);
+    await click('#btn-close-settings');
     await a0.click();
     const label = await a0.getAttribute('aria-label');
     assert.match(label, /枠点灯/);
@@ -137,6 +145,15 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     }
     assert.match(await text('#persistent-text'), /プレイヤーBの勝利/);
     await click('#persistent-overlay');
+    await fire('#btn-reset-all');
+    assert.equal(await a0.isDisabled(), true);
+    await select('nijisanji', { nijiMode: '1' });
+    assert.match(await a0.getAttribute('aria-label'), /赤 消灯/);
+    assert.equal(await a0.isDisabled(), true);
+    await click('#btn-start-match');
+    await page.waitForFunction(() => !document.querySelector('#band-a .niji-square').disabled);
+    await a0.click();
+    assert.match(await a0.getAttribute('aria-label'), /赤 枠点灯/);
     await fire('#btn-reset-all');
 
     t.diagnostic('Niji UI complete');

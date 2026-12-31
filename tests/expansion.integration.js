@@ -75,18 +75,59 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
 
     await write(a, state => { state.deckA = '合成デッキ'; }, 'Deck name');
     await write(a, state => { state.effects = 'deluxe'; }, 'Effect mode');
-    await write(a, state => {
+    const fixed = [0, 1, 2, 3, 4, 5, 6];
+    const reversed = [6, 5, 4, 3, 2, 1, 0];
+    const rotated = [1, 2, 3, 4, 5, 6, 0];
+    const changeMode = (state, mode) => {
         state.gameTitle = 'nijisanji';
         state.lastAction = event('niji_mode');
-        Object.assign(state.tools.nijisanji, { mode: 2, colorsA: [6, 5, 4, 3, 2, 1, 0] });
-    });
-    await reject(() => write(b, state => { state.tools.nijisanji.colorsA.reverse(); }));
-    await reject(() => write(b, state => {
+        Object.assign(state.tools.nijisanji, { mode, roundId: null,
+            litA: Array(7).fill(0), litB: Array(7).fill(0) });
+    };
+    const startNiji = (state, colorsA = reversed, colorsB = rotated) => {
         start(state);
-        state.tools.nijisanji.colorsB[0] = 1;
+        const board = state.tools.nijisanji;
+        board.roundId = state.lastAction.id;
+        board.phaseIndex = 0;
+        if (board.mode === 2) Object.assign(board, { colorsA, colorsB });
+    };
+    await reject(() => write(a, state => {
+        changeMode(state, 2);
+        state.tools.nijisanji.colorsA = reversed;
     }));
+    await write(a, state => changeMode(state, 2));
+    assert.deepEqual((await b.readMatch(room.id)).state.tools.nijisanji.colorsA, fixed);
+    await reject(() => write(b, state => { state.tools.nijisanji.litB[0] = 1; }));
+    await reject(() => write(b, state => startNiji(state, [1, 1, 2, 3, 4, 5, 6])));
+    await reject(() => write(b, start)); // No board committed with the start.
+    await write(a, startNiji);
+    await reject(() => write(b, state => changeMode(state, 1)));
+    await reject(() => write(b, state => startNiji(state, rotated, reversed)));
+    await reject(() => write(b, state => { state.tools.nijisanji.colorsA.reverse(); }));
     await write(b, state => { state.tools.nijisanji.litB[0] = 1; });
-    assert.equal((await a.readMatch(room.id)).state.tools.nijisanji.litB[0], 1);
+    const resumed = await b.resume(room.id);
+    const secret = (await b.readMatch(resumed.id)).state.tools.nijisanji;
+    assert.equal(secret.litB[0], 1);
+    assert.deepEqual(secret.colorsA, reversed);
+    assert.deepEqual(secret.colorsB, rotated);
+    await write(a, state => {
+        scoreReset(state);
+        Object.assign(state.tools.nijisanji, { roundId: null, litB: Array(7).fill(0) });
+    });
+    assert.deepEqual((await b.readMatch(room.id)).state.tools.nijisanji.colorsA, reversed);
+    await write(b, state => changeMode(state, 1));
+    assert.deepEqual((await a.readMatch(room.id)).state.tools.nijisanji.colorsA, reversed);
+    await write(b, startNiji);
+    // A completed round can begin again without reallocating a MODE1 layout.
+    await write(a, state => { registerResult(state, 'b'); });
+    await write(a, state => changeMode(state, 2));
+    assert.deepEqual((await b.readMatch(room.id)).state.tools.nijisanji.colorsA, reversed);
+    await write(b, state => startNiji(state, rotated, reversed));
+    assert.deepEqual((await a.readMatch(room.id)).state.tools.nijisanji.colorsA, rotated);
+    await write(a, state => {
+        scoreReset(state);
+        state.tools.nijisanji.roundId = null;
+    });
 
     await write(a, state => {
         state.gameTitle = 'loveca';
@@ -219,5 +260,5 @@ test('nine-title candidate: isolated settings, persistent arrangement and Xross 
     }, 'All nine tools reset');
     assert.equal(fullReset.state.tools.xross.leadersA[0].awakened, false);
     assert.equal(fullReset.state.tools.yugioh.lpA, 8000);
-    assert.deepEqual(fullReset.state.tools.nijisanji.colorsA, [6, 5, 4, 3, 2, 1, 0]);
+    assert.deepEqual(fullReset.state.tools.nijisanji.colorsA, rotated);
 });
