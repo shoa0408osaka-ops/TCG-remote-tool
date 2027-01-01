@@ -22,7 +22,6 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     page.setDefaultTimeout(12000);
     await page.route('**/*', route => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
     await page.addInitScript(() => {
-        window.jackpotPlays = [];
         const nativeTimeout = window.setTimeout.bind(window);
         const held = new Map();
         window.holdEffectDelays = [];
@@ -37,14 +36,6 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
             const callback = held.get(delay);
             held.delete(delay);
             callback();
-        };
-        const play = HTMLMediaElement.prototype.play;
-        HTMLMediaElement.prototype.play = function (...args) {
-            if (!this.src.endsWith('/assets/idol_jackpot_3s.mp3')) return play.apply(this, args);
-            window.jackpotPlays.push({ volume: this.volume, muted: this.muted });
-            if (window.rejectJackpot) return Promise.reject(new DOMException('Audio unavailable', 'NotSupportedError'));
-            setTimeout(() => this.dispatchEvent(new Event('ended')), 1700);
-            return Promise.resolve();
         };
         const contexts = AudioContext.prototype;
         const createBuffer = contexts.createBuffer;
@@ -141,48 +132,54 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await fire(decrease);
     await page.locator('#deluxe-overlay').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => Math.abs(window.shatterAudioGains.at(-1)?.gain.value - 0.13) < 0.00001);
-    await page.evaluate(() => { window.holdEffectDelays = [480]; });
+    await page.evaluate(() => { window.holdEffectDelays = [2000]; });
     for (let index = 0; index < 4; index++) await fire(decrease);
-    await page.locator('#dm-screen.dm-close').waitFor();
+    const whiteout = page.locator('#dm-whiteout');
+    await whiteout.waitFor();
     assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
-    await page.locator('#main-stage').evaluate(stage => {
-        for (const animation of stage.getAnimations({ subtree: true })) {
-            if (!['dm-close', 'crt-line'].includes(animation.animationName)) continue;
-            animation.pause();
-            animation.currentTime = 365;
-        }
+    const coverage = await whiteout.evaluate(element => {
+        const stage = document.getElementById('main-stage').getBoundingClientRect();
+        const sidebar = document.querySelector('aside').getBoundingClientRect();
+        const area = element.getBoundingClientRect();
+        return {
+            stage: area.x === stage.x && area.y === stage.y && area.width === stage.width && area.height === stage.height,
+            sidebar: area.right > sidebar.left,
+            duration: getComputedStyle(element).animationDuration
+        };
     });
-    await screenshot('11a-duema-crt');
-    await page.evaluate(() => { window.releaseEffect(480); });
-    await page.locator('#dm-screen.dm-flame').waitFor();
-    await page.waitForTimeout(850);
-    await screenshot('11-duema-rainbow-flames');
-    assert.deepEqual(await page.evaluate(() => window.jackpotPlays), [{ volume: 0.2, muted: false }]);
+    assert.deepEqual(coverage, { stage: true, sidebar: false, duration: '2s' });
+    await screenshot('11-duema-whiteout');
+    await page.evaluate(() => { window.releaseEffect(2000); });
     await page.locator('#persistent-overlay').waitFor();
+    assert.equal(await whiteout.isVisible(), false);
     await click('#persistent-overlay');
     await fire('#btn-reset-all');
-    assert.equal(await page.locator('#deluxe-overlay').isVisible(), false);
 
-    await click('#btn-toggle-se');
-    await click('#btn-start-match');
-    for (let index = 0; index < 6; index++) await fire(decrease);
-    await page.locator('#persistent-overlay').waitFor();
-    assert.equal(await page.evaluate(() => window.jackpotPlays.length), 1);
-    await click('#persistent-overlay');
-    await fire('#btn-reset-all');
-    await click('#btn-toggle-se');
     await select('dm', { format: 'BO3' });
     await click('#btn-start-match');
-    await page.evaluate(() => { window.rejectJackpot = true; });
-    await click('#ex-win-a');
+    await page.setViewportSize({ width: 1366, height: 550 });
+    const controls = page.locator('#room-controls');
+    const area = await controls.boundingBox();
+    await page.mouse.move(area.x + 20, area.y + 20);
+    await page.mouse.wheel(0, 500);
+    await page.waitForFunction(() => {
+        const button = document.getElementById('ex-win-a');
+        const rect = button.getBoundingClientRect();
+        return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === button;
+    });
+    const button = await page.locator('#ex-win-a').boundingBox();
+    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await click('#ex-win-confirm [value="win"]');
-    await page.locator('#dm-screen.dm-flame').waitFor();
+    await page.locator('#banner-overlay').waitFor();
+    // Reproduce the old stuck lock with a real shield-button click during the EX WIN banner.
+    await click(decrease);
+    await whiteout.waitFor();
     await page.locator('#persistent-overlay').waitFor();
     assert.equal(await text('#score-win-a'), '1');
     await page.locator('#ex-win-a:enabled').waitFor();
-    await page.evaluate(() => { window.rejectJackpot = false; });
     await fire('#btn-reset-all');
-    t.diagnostic('DM UI complete; jackpot trigger, volume, mute and automatic advancement after play rejection');
+    t.diagnostic('DM: camera-only 2 s whiteout, preserved shield effect and EX WIN advancement despite shield animation');
     await select('loveca', { format: 'BO1', effects: 'normal' });
     await click('#btn-start-match');
     assert.equal(await page.locator('#phase-strip button').count(), 4);

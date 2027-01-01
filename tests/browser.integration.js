@@ -14,13 +14,12 @@ import { verifyOnlineRegression } from './online-regression.js';
 test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 660000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
-    const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js', '/assets/idol_jackpot_3s.mp3']);
+    const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
     const server = createServer(async (request, response) => {
         const path = new URL(request.url, 'http://127.0.0.1').pathname;
         if (files.has(path)) {
             const mime = path.endsWith('.html') ? 'text/html; charset=utf-8'
-                : path.endsWith('.css') ? 'text/css; charset=utf-8'
-                : path.endsWith('.mp3') ? 'audio/mpeg' : 'text/javascript';
+                : path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript';
             response.writeHead(200, { 'Content-Type': mime }).end(await readFile('.' + path));
         } else {
             response.writeHead(404).end();
@@ -354,28 +353,6 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         document.querySelector('#sync-status-badge').textContent.includes('同期済み'));
     await Promise.all([ready(a.page), ready(b.page)]);
     if (focused032) {
-        for (const { page } of [a, b]) {
-            const observe = () => {
-                window.jackpotPlayback = [];
-                const NativeAudio = window.Audio;
-                window.Audio = function (...args) {
-                    const element = new NativeAudio(...args);
-                    // The app's Audio object is detached, so observe its own native events.
-                    for (const event of ['playing', 'ended', 'error']) {
-                        element.addEventListener(event, () => {
-                            if (element.src.endsWith('/assets/idol_jackpot_3s.mp3')) {
-                                window.jackpotPlayback.push({ event, volume: element.volume, time: element.currentTime });
-                            }
-                        });
-                    }
-                    return element;
-                };
-            };
-            await page.addInitScript(observe);
-            await page.reload();
-            await page.locator('#room-modal').waitFor({ state: 'hidden' });
-            await ready(page);
-        }
         await verifyV032Online(t, a, b, ready);
         await a.page.locator('#self-name-input').fill('<b>host</b>');
         await b.page.waitForFunction(() => document.querySelector('#band-a').textContent.includes('<b>host</b>'));

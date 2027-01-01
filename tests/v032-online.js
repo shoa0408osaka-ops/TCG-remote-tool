@@ -147,7 +147,14 @@ export async function verifyV032Online(t, a, b, ready) {
 
     for (const [index, title] of titles.entries()) {
         await select(title, 'BO3', ['dm', 'nijisanji'].includes(title) ? 'deluxe' : 'normal');
+        await allText('#ex-win-status', '「対戦開始」');
+        for (const page of pages) assert.equal(await page.locator('#ex-win-a').isDisabled(), true);
         await start(index % 2 ? b.page : a.page);
+        // Each connected player can mouse-click either side, and Cancel never awards a win.
+        for (const side of ['a', 'b']) {
+            await Promise.all([ex(a, side, true), ex(b, side, true)]);
+        }
+        for (const selector of ['#score-win-a', '#score-win-b']) await allText(selector, '0');
         if (title === 'loveca') {
             await step(a.page, '#loveca-required [aria-label="グレーの必要数を増やす"]');
             await allText('#loveca-required', '必要♡不足');
@@ -156,17 +163,6 @@ export async function verifyV032Online(t, a, b, ready) {
             await allText('#loveca-required', '必要♡達成');
             await shot(b.page, 'loveca-met');
         }
-        if (title === 'dm') {
-            for (const page of pages) {
-                await page.locator('#se-volume-slider').focus();
-                await page.locator('#se-volume-slider').press('Home');
-                await page.locator('#se-volume-slider').press('ArrowRight');
-                await page.locator('#se-volume-slider').evaluate(input => {
-                    input.value = '0.2';
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                });
-            }
-        }
         if (title === 'pokeca') {
             await Promise.all(pages.map(async (page, i) => {
                 await step(page, i === 0 ? '#ex-win-a' : '#ex-win-b');
@@ -174,8 +170,11 @@ export async function verifyV032Online(t, a, b, ready) {
             await Promise.all(pages.map(page => page.locator('#ex-win-confirm [value="win"]').click()));
         } else await ex(index % 2 ? a : b, index % 2 ? 'b' : 'a');
         if (title === 'dm') {
-            await Promise.all(pages.map(page => page.locator('#dm-screen.dm-flame').waitFor()));
-            await shot(a.page, 'dm-flames');
+            await b.page.locator('#banner-overlay').waitFor();
+            await step(b.page, '#band-b [onclick*="modDmShield"][onclick$=",-1)"]');
+            await allText('#band-b', '4');
+            await Promise.all(pages.map(page => page.locator('#dm-whiteout').waitFor()));
+            await shot(a.page, 'dm-whiteout');
         }
         if (title === 'nijisanji') {
             await Promise.all(pages.map(page => page.locator('#deluxe-scene.niji-win .rainbow-arc').waitFor()));
@@ -184,28 +183,16 @@ export async function verifyV032Online(t, a, b, ready) {
         }
         await Promise.all(pages.map(page => page.locator('#persistent-overlay').waitFor()));
         assert.equal(await a.page.locator('#persistent-text').textContent(), await b.page.locator('#persistent-text').textContent());
-        if (title === 'dm') {
-            for (const page of pages) {
-                const playback = await page.evaluate(() => window.jackpotPlayback);
-                assert.deepEqual(playback.map(item => item.event), ['playing', 'ended']);
-                assert.equal(playback[0].volume, 0.2);
-                assert.ok(playback[1].time >= 2.9);
-            }
-        }
         await waitRound();
         if (title === 'loveca' || title === 'dm') {
-            if (title === 'dm') await step(b.page, '#btn-toggle-se');
             await ex(b, index % 2 ? 'b' : 'a');
             await dismiss();
             await allText('#score-win-' + (index % 2 ? 'b' : 'a'), '2');
-            if (title === 'dm') {
-                assert.equal((await b.page.evaluate(() => window.jackpotPlayback)).length, 2);
-                await step(b.page, '#btn-toggle-se');
-                t.diagnostic('DM: real staged MP3 played through on both Chromium profiles at 20%; mute suppressed the second playback');
-            }
+
         }
         await reset();
-        t.diagnostic(title + ': EX WIN observed, score retained and next game started');
+        await allText('#ex-win-status', '「対戦開始」');
+        t.diagnostic(title + ': both buttons from both browsers, cancel, automatic start and reset');
     }
     await select('xross', 'BO1');
     await start(a.page);
@@ -230,7 +217,7 @@ export async function verifyV032Online(t, a, b, ready) {
     for (const [index, title] of titles.entries()) {
         const page = index % 2 ? b.page : a.page;
         const hint = title === 'loveca' || title === 'pokeca' ? 'a' : 'b';
-        await select(title, 'BO1');
+        await select(title, 'BO1', title === 'dm' ? 'deluxe' : 'normal');
         if (title === 'xross') {
             assert.equal(await a.page.locator('#lp-popover').isVisible(), false);
             assert.equal(await b.page.locator('#lp-popover').isVisible(), false);
@@ -256,6 +243,7 @@ export async function verifyV032Online(t, a, b, ready) {
             const [operation, count] = losses[title];
             for (let i = 0; i < count; i++) await step(page, '#band-a [onclick*="' + operation + '"][onclick$=",-1)"]');
         }
+        if (title === 'dm') await Promise.all(pages.map(page => page.locator('#dm-whiteout').waitFor()));
         const winner = await page.locator('#badge-name-' + hint).textContent();
         await allText('#persistent-text', winner + 'の勝利');
         await dismiss();
@@ -293,7 +281,19 @@ export async function verifyV032Replay(t, a, b, ready) {
         await page.locator('#ex-win-a:enabled').waitFor();
         assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
         assert.equal(await page.locator('#score-win-b').textContent(), '1');
+        await page.locator('#ex-win-b').click();
+        await page.locator('#ex-win-confirm [value="cancel"]').click();
     }
+    await b.page.locator('#ex-win-a').click();
+    await b.context.setOffline(true);
+    try {
+        await b.page.locator('#ex-win-confirm [value="cancel"]').click();
+        await b.page.locator('#ex-win-confirm').waitFor({ state: 'hidden' });
+        assert.match(await b.page.locator('#ex-win-status').textContent(), /切断/);
+    } finally {
+        await b.context.setOffline(false);
+    }
+    await b.page.locator('#ex-win-a:enabled').waitFor();
     await a.page.locator('#btn-reset-all').click();
     await ready(a.page);
     await ready(b.page);

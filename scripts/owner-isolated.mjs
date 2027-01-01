@@ -65,7 +65,7 @@ if (process.argv[2] === 'register') {
         await deleteApp(app);
     }
 } else if (process.argv[2] === 'serve') {
-    const assets = new Set(['index.html', 'room.js', 'match-state.js', 'online-config.js', 'media.js', 'clock.js', 'app.css', 'assets/idol_jackpot_3s.mp3']);
+    const assets = new Set(['index.html', 'room.js', 'match-state.js', 'online-config.js', 'media.js', 'clock.js', 'app.css']);
     const server = createServer(async (request, response) => {
         const asset = new URL(request.url, origin).pathname.slice(1);
         if (!assets.has(asset)) {
@@ -75,8 +75,7 @@ if (process.argv[2] === 'register') {
         try {
             const body = await readFile(new URL('../' + asset, import.meta.url));
             const type = asset.endsWith('.html') ? 'text/html; charset=utf-8'
-                : asset.endsWith('.css') ? 'text/css; charset=utf-8'
-                    : asset.endsWith('.mp3') ? 'audio/mpeg' : 'text/javascript; charset=utf-8';
+                : asset.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
             response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(body);
         } catch {
             response.writeHead(500).end();

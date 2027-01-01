@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $project = 'tcg-remote-tool-test'
 $origin = "https://$project.web.app"
-$sha = if ($Rollback) { '9471bb83191f36ca7311a85fc314f0c6402e4ff1' } else { $ApprovedSha }
+$sha = if ($Rollback) { '3614797e43fc7f939b9e5b4f41cea488fe536ed7' } else { $ApprovedSha }
 $operation = if ($Rollback) { 'ROLLBACK' } else { 'UPDATE' }
 $step = 'preflight'
 $status = 'NOT COMPLETED'
@@ -54,6 +54,7 @@ try {
         throw 'Unexpected deployment configuration.'
     }
 
+    # A rollback to v0.3.2 still requires its jackpot asset.
     $client = Get-Content -LiteralPath public/index.html -Raw
     if ($client.Contains('./assets/idol_jackpot_3s.mp3') -and
         (-not (Test-Path -LiteralPath public/assets/idol_jackpot_3s.mp3 -PathType Leaf) -or

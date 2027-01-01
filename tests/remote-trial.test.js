@@ -33,21 +33,12 @@ test('remote staging is closed by default and publishes only the selected client
             /did not match/);
         assert.deepEqual(await readdir(root), []);
     }
-    const audioPath = 'assets/idol_jackpot_3s.mp3';
-    const audio = await readFile(audioPath).catch(error => {
-        if (error.code !== 'ENOENT') throw error;
-        return null;
-    });
     for (const mode of ['none', 'google']) {
         const staged = join(root, mode);
         await stageTrial(staged, web, { ...expected, stun: mode });
         const read = path => readFile(join(staged, path), 'utf8');
         assert.deepEqual((await readdir(join(staged, 'public'))).sort(),
-            ['app.css', ...(audio ? ['assets'] : []), 'clock.js', 'index.html', 'match-state.js', 'media.js', 'online-config.js', 'room.js']);
-        if (audio) {
-            assert.deepEqual(await readdir(join(staged, 'public/assets')), ['idol_jackpot_3s.mp3']);
-            assert.deepEqual(await readFile(join(staged, 'public', audioPath)), audio);
-        }
+            ['app.css', 'clock.js', 'index.html', 'match-state.js', 'media.js', 'online-config.js', 'room.js']);
         assert.deepEqual(JSON.parse(await read('firebase.json')), { firestore: { rules: 'firestore.deny.rules' } });
         assert.match(await read('firestore.deny.rules'), /allow read, write: if false/);
         assert.deepEqual(JSON.parse(await read('firebase.trial.json')), { firestore: { rules: 'firestore.trial.rules' } });

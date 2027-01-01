@@ -49,15 +49,6 @@ export async function stageTrial(output, web, expected) {
     await mkdir(output);
     const publicDir = join(output, 'public');
     await mkdir(publicDir);
-    const jackpot = 'assets/idol_jackpot_3s.mp3';
-    const audio = await readFile(join(sourceRoot, jackpot)).catch(error => {
-        if (error.code !== 'ENOENT') throw error;
-        return null;
-    });
-    if (audio) {
-        await mkdir(join(publicDir, 'assets'));
-        await writeFile(join(publicDir, jackpot), audio);
-    }
     const settings = {
         origin, pathPrefix: '/', firebase: { projectId, authDomain, appId, apiKey },
         iceServers: stun === 'google' ? [{ urls: 'stun:stun.l.google.com:19302' }] : []
