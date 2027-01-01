@@ -38,12 +38,12 @@ test('persistent gate enforces service eligibility, room boundaries and revocati
     const alternative = await numberedFriend.create(createDefaultState());
     assert.equal(room.code, '0042');
     assert.equal(alternative.code, '0318');
-    await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'recoveryInvites')));
+    await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'expansion40Invites')));
 
-    const roster = db => sdk.doc(db, 'recoveryRooms', room.id);
+    const roster = db => sdk.doc(db, 'expansion40Rooms', room.id);
     const signal = { session: '1'.repeat(32), target: null, sdp: null };
-    const media = db => sdk.doc(db, 'recoveryRooms', room.id, 'media', 'a');
-    const match = db => sdk.doc(db, 'recoveryRooms', room.id, 'match', 'current');
+    const media = db => sdk.doc(db, 'expansion40Rooms', room.id, 'media', 'a');
+    const match = db => sdk.doc(db, 'expansion40Rooms', room.id, 'match', 'current');
     const outsiders = [d, context('fixtureA', 'password'), env.unauthenticatedContext().firestore()];
     for (const db of outsiders) {
         await denied(() => sdk.getDocFromServer(roster(db)));
@@ -70,6 +70,14 @@ test('persistent gate enforces service eligibility, room boundaries and revocati
         await denied(() => sdk.updateDoc(gatePath(db), { enabled: false }));
         await denied(() => sdk.deleteDoc(gatePath(db)));
     }
+
+    const profiles = await host.readMatch(room.id);
+    await denied(() => host.update(room.id, profiles, { ...profiles.state, deckB: 'not the host' }));
+    await denied(() => guest.update(room.id, profiles, { ...profiles.state, deckA: 'not the guest' }));
+    await denied(() => host.update(room.id, profiles, { ...profiles.state, deckA: 'x'.repeat(41) }));
+    const profileUpdate = await host.update(room.id, profiles, { ...profiles.state, deckA: '<カード>', effects: 'deluxe' });
+    assert.equal(profileUpdate.state.clockAt, profiles.state.clockAt);
+    assert.equal((await guest.readMatch(room.id)).state.deckA, '<カード>');
 
     let series = await host.readMatch(room.id);
     series = await host.update(room.id, series, { ...series.state, matchFormat: 'BO3' });

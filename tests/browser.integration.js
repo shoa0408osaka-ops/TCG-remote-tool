@@ -3,13 +3,17 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { trialRules } from '../scripts/remote-trial.mjs';
 import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
+import { verifyV040Release } from './v040-release-online.js';
+import { verifyV040Online } from './v040-online.js';
+import { verifyV032Online } from './v032-online.js';
+import { verifyV031Online } from './v031-online.js';
 import { verifyOnlineRegression } from './online-regression.js';
 
-test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 360000 }, async t => {
+test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 660000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
     const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
@@ -67,6 +71,13 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
                             return () => { subscribed = false; stop(); };
                         },
                         update(id, before, proposed) {
+                            if (['deckA', 'deckB'].some(field => before.state[field] !== proposed[field])) {
+                                window.deckWriteAttempts = (window.deckWriteAttempts || 0) + 1;
+                                if (window.failDeckWrite) {
+                                    window.failDeckWrite = false;
+                                    return Promise.reject(new Error('Fixture: deck write unavailable'));
+                                }
+                            }
                             if (window.heldMatchSnapshots) {
                                 before = { ...before, state: reverseMaps(before.state) };
                                 proposed = reverseMaps(proposed);
@@ -162,110 +173,120 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     function click(page, selector) {
         return page.locator(selector).click();
     }
-    const local = await client();
-    await local.page.goto(url + '/index.html');
-    await click(local.page, '#btn-local-mode');
-    await local.page.locator('#main-stage').waitFor();
-    const localPage = local.page;
-    async function choose(title, format, timerMode) {
-        await click(localPage, '#btn-open-settings');
-        await localPage.selectOption('#game-title-select', title);
-        await click(localPage, '[data-match-format="' + format + '"]');
-        await click(localPage, '[data-timer-mode="' + timerMode + '"]');
-        await click(localPage, '#btn-apply-settings');
-    }
-    const fire = selector => localPage.locator(selector).first().dispatchEvent('click');
-    const band = selector => localPage.locator(selector).innerText();
-    const switches = ['yugioh', 'dm', 'pokeca', 'digimon', 'loveca', 'mtg', 'nijisanji'];
-    const actions = ['toggleLpPopover', 'modDmShield', 'modPokecaSide', 'modDigimonSec',
-        'modLovecaNotes', 'modMtgLife', 'toggleNijiSquare'];
-    for (let i = 0; i < switches.length; i++) {
-        await click(local.page, '#btn-open-settings');
-        await local.page.selectOption('#game-title-select', switches[i]);
-        await click(local.page, '#btn-apply-settings');
-        await local.page.locator('#band-a button[onclick*="' + actions[i] + '"]').first().click();
-    }
-    await choose('yugioh', 'BO1', 'countup');
-    await fire('#band-a [onclick*="toggleLpPopover"]');
-    await fire('.lp-btn[data-lp-op="sub"][data-lp-val="100"]');
-    assert.match(await band('#band-a'), /7900/);
-    await fire('#lp-popover-close');
-    assert.equal(await localPage.locator('#phase-strip button').count(), 6);
-    await localPage.locator('body').click({ position: { x: 1, y: 1 } });
-    await localPage.keyboard.press('Space');
-    assert.match(await band('#banner-text'), /スタンバイ/);
-    await localPage.keyboard.press('Enter');
-    assert.match(await band('#banner-text'), /チェーン/);
-    await localPage.keyboard.press('Shift');
-    assert.match(await band('#band-a'), /チェーンなし/);
+    const releaseCase = process.env.TCG_RELEASE_CASE;
+    const focused040 = process.env.TCG_BROWSER_CASE === '040';
+    const focused032 = !!releaseCase || focused040 || process.env.TCG_BROWSER_CASE === '032';
+    if (!focused032) {
+        const local = await client();
+        await local.page.goto(url + '/index.html');
+        await click(local.page, '#btn-local-mode');
+        await local.page.locator('#main-stage').waitFor();
+        const localPage = local.page;
+        async function choose(title, format, timerMode) {
+            await click(localPage, '#btn-open-settings');
+            await localPage.selectOption('#game-title-select', title);
+            await click(localPage, '[data-match-format="' + format + '"]');
+            await click(localPage, '[data-timer-mode="' + timerMode + '"]');
+            await click(localPage, '#btn-apply-settings');
+        }
+        const fire = selector => localPage.locator(selector).first().dispatchEvent('click');
+        const band = selector => localPage.locator(selector).innerText();
+        const switches = ['yugioh', 'dm', 'pokeca', 'digimon', 'loveca', 'mtg', 'nijisanji'];
+        const actions = ['toggleLpPopover', 'modDmShield', 'modPokecaSide', 'modDigimonSec',
+            'modLovecaNotes', 'modMtgLife', 'toggleNijiSquare'];
+        for (let i = 0; i < switches.length; i++) {
+            await click(local.page, '#btn-open-settings');
+            await local.page.selectOption('#game-title-select', switches[i]);
+            await click(local.page, '#btn-apply-settings');
+            const control = local.page.locator('#band-a button[onclick*="' + actions[i] + '"]').first();
+            if (switches[i] === 'nijisanji') assert.equal(await control.isDisabled(), true);
+            else await control.click();
+        }
+        await choose('yugioh', 'BO1', 'countup');
+        await fire('#band-a [onclick*="toggleLpPopover"]');
+        await fire('.lp-btn[data-lp-op="sub"][data-lp-val="100"]');
+        assert.match(await band('#band-a'), /7900/);
+        await fire('#lp-popover-close');
+        assert.equal(await localPage.locator('#phase-strip button').count(), 6);
+        await localPage.locator('body').click({ position: { x: 1, y: 1 } });
+        await localPage.keyboard.press('Space');
+        assert.match(await band('#banner-text'), /スタンバイ/);
+        await localPage.keyboard.press('Enter');
+        assert.match(await band('#banner-text'), /チェーン/);
+        await localPage.keyboard.press('Shift');
+        assert.match(await band('#band-a'), /チェーンなし/);
 
-    await choose('dm', 'BO1', 'countup');
-    await fire('#band-a [onclick*="modDmShield"]');
-    assert.match(await band('#band-a'), /3/);
-    assert.ok(await localPage.locator('.glass-shield-breaking').count());
-    await fire('#dm-mana-row [onclick*="modDmManaMax"][onclick$=",1)"]');
-    assert.match(await band('#dm-mana-row'), /MAXマナ\s*-\s*1\s*\+\s*使用可能\s*-\s*1/);
+        await choose('dm', 'BO1', 'countup');
+        await fire('#band-a [onclick*="modDmShield"]');
+        assert.match(await band('#band-a'), /3/);
+        assert.ok(await localPage.locator('.glass-shield-breaking').count());
+        await fire('#dm-mana-row [onclick*="modDmManaMax"][onclick$=",1)"]');
+        assert.match(await band('#dm-mana-row'), /MAXマナ\s*-\s*1\s*\+\s*使用可能\s*-\s*1/);
 
-    await choose('digimon', 'BO1', 'countup');
-    await fire('#band-b [onclick="window.setDigimonMemory(-10)"]');
-    assert.match(await band('#sub-tool-bar'), /MEM: -10/);
+        await choose('digimon', 'BO1', 'countup');
+        await fire('#band-b [onclick="window.setDigimonMemory(-10)"]');
+        assert.match(await band('#sub-tool-bar'), /MEM: -10/);
 
-    await choose('loveca', 'BO3', 'countdown');
-    assert.equal(await localPage.locator('#phase-strip button').count(), 4);
-    await fire('#sub-tool-bar [onclick*="modLovecaHeart"]');
-    await fire('#sub-tool-bar [onclick*="modLovecaCyalume"]');
-    assert.match(await band('#sub-tool-bar'), /必要♥/);
-    for (let i = 0; i < 3; i++) await fire('#band-a [onclick*="modLovecaNotes"][onclick$=", 1)"]');
-    assert.match(await band('#persistent-text'), /1-0/);
-    await fire('#persistent-overlay');
-    await fire('#btn-reset-all');
+        await choose('loveca', 'BO3', 'countdown');
+        assert.equal(await localPage.locator('#phase-strip button').count(), 4);
+        await fire('#sub-tool-bar [onclick*="modLovecaHeart"]');
+        await fire('#sub-tool-bar [onclick*="modLovecaCyalume"]');
+        assert.match(await band('#sub-tool-bar'), /所持♡/);
+        for (let i = 0; i < 3; i++) await fire('#band-a [onclick*="modLovecaNotes"][onclick$=", 1)"]');
+        assert.match(await band('#persistent-text'), /1-0/);
+        await fire('#persistent-overlay');
+        await fire('#btn-reset-all');
 
-    await choose('mtg', 'BO5', 'stopwatch');
-    assert.equal(await localPage.locator('#phase-strip button').count(), 7);
-    assert.equal(await localPage.locator('#dual-timer-box').isVisible(), true);
-    await fire('#dual-timer-box');
-    assert.equal(await localPage.locator('#dual-timer-box').getAttribute('aria-pressed'), 'true');
-    await fire('#dual-timer-box');
-    assert.equal(await localPage.locator('#dual-timer-box').getAttribute('aria-pressed'), 'false');
-    for (let i = 0; i < 20; i++) await fire('#band-a [onclick*="modMtgLife"]');
-    assert.match(await band('#persistent-text'), /0-1/);
-    await fire('#persistent-overlay');
-    await fire('#btn-reset-all');
+        await choose('mtg', 'BO5', 'stopwatch');
+        assert.equal(await localPage.locator('#phase-strip button').count(), 7);
+        assert.equal(await localPage.locator('#dual-timer-box').isVisible(), true);
+        await fire('#dual-timer-box');
+        assert.equal(await localPage.locator('#dual-timer-box').getAttribute('aria-pressed'), 'true');
+        await fire('#dual-timer-box');
+        assert.equal(await localPage.locator('#dual-timer-box').getAttribute('aria-pressed'), 'false');
+        for (let i = 0; i < 20; i++) await fire('#band-a [onclick*="modMtgLife"]');
+        assert.match(await band('#persistent-text'), /0-1/);
+        await fire('#persistent-overlay');
+        await fire('#btn-reset-all');
 
-    await choose('nijisanji', 'BO1', 'chess');
-    assert.equal(await localPage.locator('#phase-strip button').count(), 5);
-    assert.equal(await localPage.locator('#band-a .niji-square').count(), 7);
-    await fire('#btn-roll-dice');
-    await localPage.waitForFunction(() => document.querySelector('#anim-title').textContent.includes('サイコロ'));
-    await localPage.keyboard.press('Escape');
-    await fire('#btn-flip-coin');
-    await localPage.waitForFunction(() => document.querySelector('#anim-title').textContent.includes('コイン'));
-    await localPage.keyboard.press('Escape');
-    await local.page.locator('#self-name-input').fill('<b>guest</b>');
-    assert.equal(await local.page.locator('#band-a b').count(), 0);
-    assert.match(await local.page.locator('#band-a').innerText(), /<b>guest<\/b>/);
-    await local.page.keyboard.press('Escape');
-    for (const name of ['NotAllowedError', 'NotFoundError']) {
-        await localPage.evaluate(name => { window.captureErrorForTest = name; }, name);
+        await choose('nijisanji', 'BO1', 'chess');
+        assert.equal(await localPage.locator('#phase-strip button').count(), 5);
+        assert.equal(await localPage.locator('#band-a .niji-square').count(), 7);
+        await click(local.page, '#btn-start-match');
+        await localPage.locator('#band-a .niji-square').first().click();
+        assert.equal(await localPage.locator('#band-a .niji-square').first().getAttribute('data-light'), '1');
+        await fire('#btn-roll-dice');
+        await localPage.waitForFunction(() => document.querySelector('#anim-title').textContent.includes('サイコロ'));
+        await localPage.keyboard.press('Escape');
+        await fire('#btn-flip-coin');
+        await localPage.waitForFunction(() => document.querySelector('#anim-title').textContent.includes('コイン'));
+        await localPage.keyboard.press('Escape');
+        await local.page.locator('#self-name-input').fill('<b>guest</b>');
+        assert.equal(await local.page.locator('#band-a b').count(), 0);
+        assert.match(await local.page.locator('#band-a').innerText(), /<b>guest<\/b>/);
+        await local.page.keyboard.press('Escape');
+        for (const name of ['NotAllowedError', 'NotFoundError']) {
+            await localPage.evaluate(name => { window.captureErrorForTest = name; }, name);
+            await click(localPage, '#btn-cam-self');
+            await localPage.waitForFunction(() => ['拒否','接続されていません'].some(text => document.querySelector('#toast').textContent.includes(text)));
+            assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject), null);
+        }
+        await localPage.evaluate(() => { window.captureErrorForTest = null; });
         await click(localPage, '#btn-cam-self');
-        await localPage.waitForFunction(() => ['拒否','接続されていません'].some(text => document.querySelector('#toast').textContent.includes(text)));
-        assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject), null);
-    }
-    await localPage.evaluate(() => { window.captureErrorForTest = null; });
-    await click(localPage, '#btn-cam-self');
-    await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
-    await localPage.evaluate(() => window.mediaObservations.captures.find(track => track.kind === 'video')
-        .dispatchEvent(new Event('ended')));
-    await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
-    await click(localPage, '#btn-cam-self');
-    await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
-    assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject.getAudioTracks().length), 0);
-    await localPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-    await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
-    await localPage.close();
-    assert.deepEqual(local.errors, []);
+        await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
+        await localPage.evaluate(() => window.mediaObservations.captures.find(track => track.kind === 'video')
+            .dispatchEvent(new Event('ended')));
+        await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+        await click(localPage, '#btn-cam-self');
+        await localPage.waitForFunction(() => window.mediaObservations.captures.some(track => track.readyState === 'live'));
+        assert.equal(await localPage.locator('#video-self').evaluate(video => video.srcObject.getAudioTracks().length), 0);
+        await localPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+        await localPage.waitForFunction(() => window.mediaObservations.captures.every(track => track.readyState === 'ended'));
+        await localPage.close();
+        assert.deepEqual(local.errors, []);
 
-    t.diagnostic('Local mode, seven title controls, clocks, shortcuts and overlays passed');
+        t.diagnostic('Local mode, seven title controls, clocks, shortcuts and overlays passed');
+    }
     const [a, b, c] = await Promise.all([client(), client(), client()]);
     const start = url + '/index.html?emulator=1';
     await Promise.all([a.page.goto(start), b.page.goto(start), c.page.goto(start)]);
@@ -300,7 +321,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         let firestoreHttp;
         try {
             const response = await fetch(
-                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/recoveryRooms',
+                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/expansion40Rooms',
                 { signal: AbortSignal.timeout(4000) });
             firestoreHttp = response.status;
         } catch (error) {
@@ -335,119 +356,182 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     const ready = page => page.waitForFunction(() =>
         document.querySelector('#sync-status-badge').textContent.includes('同期済み'));
     await Promise.all([ready(a.page), ready(b.page)]);
-    await a.page.locator('#self-name-input').fill('<b>host</b>');
-    await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('<b>host</b>'));
-    assert.equal(await b.page.locator('#band-a b').count(), 0);
-    await Promise.all([ready(a.page), ready(b.page)]);
-    await Promise.all([
-        click(a.page, '#band-a [onclick*="toggleLpPopover"]'),
-        click(b.page, '#band-b [onclick*="toggleLpPopover"]')
-    ]);
-    const subtract = '.lp-btn[data-lp-op="sub"][data-lp-val="100"]';
-    await Promise.all([click(a.page, subtract), click(b.page, subtract)]);
-    const syncedCounters = page => page.waitForFunction(() => ['#band-a', '#band-b'].every(selector =>
-        document.querySelector(selector).innerText.includes('7900')));
-    await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
-    await b.context.setOffline(true);
-    await b.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('操作停止'));
-    const reconnectStart = performance.now();
-    await b.context.setOffline(false);
-    await ready(b.page);
-    await syncedCounters(b.page);
-    const reconnectMs = Math.round(performance.now() - reconnectStart);
-    t.diagnostic('Loopback restoration from network re-enable to ready and current counters: ' + reconnectMs + ' ms');
-    await b.page.reload();
-    await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
-    await syncedCounters(b.page);
-    const readClock = async page => (await page.locator('#match-timer-text').textContent())
-        .split(':').reduce((total, part) => 60 * total + Number(part), 0);
-    const [clockA, clockB] = await Promise.all([readClock(a.page), readClock(b.page)]);
-    assert.ok(Math.abs(clockA - clockB) <= 2, 'Same-machine browser clock exceeds tolerance');
-    t.diagnostic('Direct browser online: simultaneous LP changes, reconnect and reload converged; clock difference '
-        + Math.abs(clockA - clockB) + ' s');
+    if (releaseCase) {
+        assert.ok(['shadowverse', 'ws', 'dm'].includes(releaseCase));
+        await verifyV040Release(t, releaseCase, a, b, ready);
+        assert.deepEqual([...a.errors, ...b.errors, ...c.errors], []);
+        return;
+    }
+    if (focused032) {
+        if (focused040) await verifyV040Online(t, a, b, ready);
+        else await verifyV032Online(t, a, b, ready);
+        await a.page.locator('#self-name-input').fill('<b>host</b>');
+        await b.page.waitForFunction(() => document.querySelector('#band-a').textContent.includes('<b>host</b>'));
+    } else {
+        await a.page.locator('#self-name-input').fill('<b>host</b>');
+        await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('<b>host</b>'));
+        assert.equal(await b.page.locator('#band-a b').count(), 0);
+        await Promise.all([ready(a.page), ready(b.page)]);
+        await Promise.all([
+            click(a.page, '#band-a [onclick*="toggleLpPopover"]'),
+            click(b.page, '#band-b [onclick*="toggleLpPopover"]')
+        ]);
+        const subtract = '.lp-btn[data-lp-op="sub"][data-lp-val="100"]';
+        await Promise.all([click(a.page, subtract), click(b.page, subtract)]);
+        const syncedCounters = page => page.waitForFunction(() => ['#band-a', '#band-b'].every(selector =>
+            document.querySelector(selector).innerText.includes('7900')));
+        await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
+        await b.context.setOffline(true);
+        await b.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('操作停止'));
+        const reconnectStart = performance.now();
+        await b.context.setOffline(false);
+        await ready(b.page);
+        await syncedCounters(b.page);
+        const reconnectMs = Math.round(performance.now() - reconnectStart);
+        t.diagnostic('Loopback restoration from network re-enable to ready and current counters: ' + reconnectMs + ' ms');
+        await b.page.reload();
+        await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
+        await syncedCounters(b.page);
+        const readClock = async page => (await page.locator('#match-timer-text').textContent())
+            .split(':').reduce((total, part) => 60 * total + Number(part), 0);
+        const [clockA, clockB] = await Promise.all([readClock(a.page), readClock(b.page)]);
+        assert.ok(Math.abs(clockA - clockB) <= 2, 'Same-machine browser clock exceeds tolerance');
+        t.diagnostic('Direct browser online: simultaneous LP changes, reconnect and reload converged; clock difference '
+            + Math.abs(clockA - clockB) + ' s');
 
-    async function withDelayedSnapshots(page, operation) {
-        await page.evaluate(() => { window.heldMatchSnapshots = []; });
-        try {
-            await operation();
-            await page.waitForFunction(() => window.heldMatchSnapshots.length > 0);
-        } finally {
-            await page.evaluate(() => {
-                const held = window.heldMatchSnapshots;
-                window.heldMatchSnapshots = null;
-                for (const deliver of held) deliver();
-            });
+        async function withDelayedSnapshots(page, operation) {
+            await page.evaluate(() => { window.heldMatchSnapshots = []; });
+            try {
+                await operation();
+                await page.waitForFunction(() => window.heldMatchSnapshots.length > 0);
+            } finally {
+                await page.evaluate(() => {
+                    const held = window.heldMatchSnapshots;
+                    window.heldMatchSnapshots = null;
+                    for (const deliver of held) deliver();
+                });
+            }
         }
-    }
-    async function setFormat(page, format) {
-        await click(page, '#btn-open-settings');
-        await click(page, '[data-match-format="' + format + '"]');
-        await click(page, '#btn-apply-settings');
-        await ready(page);
-    }
-    async function changeLp(page, side, direction, expected) {
-        await click(page, '#band-' + side + ' [onclick*="toggleLpPopover"]');
-        await click(page, '.lp-btn[data-lp-op="' + direction + '"][data-lp-val="100"]');
-        await page.waitForFunction(({ side, expected }) =>
-            document.querySelector('#band-' + side).innerText.includes(expected), { side, expected });
-        await ready(page);
-        await page.locator('#lp-popover-close').dispatchEvent('click');
-    }
-    await withDelayedSnapshots(a.page, async () => {
-        const endpoint = /:8089\/.*\/documents:commit(?:\?|$)/;
-        let release, arrived;
-        const held = new Promise(resolve => { release = resolve; });
-        const request = new Promise(resolve => { arrived = resolve; });
-        await a.page.route(endpoint, async route => { arrived(); await held; await route.continue(); }, { times: 1 });
-        const commit = a.page.waitForRequest(endpoint, { timeout: 10000 });
-        const write = changeLp(a.page, 'a', 'sub', '7800');
+        async function setFormat(page, format) {
+            await click(page, '#btn-open-settings');
+            await click(page, '[data-match-format="' + format + '"]');
+            await click(page, '#btn-apply-settings');
+            await ready(page);
+        }
+        async function changeLp(page, side, direction, expected) {
+            await click(page, '#band-' + side + ' [onclick*="toggleLpPopover"]');
+            await click(page, '.lp-btn[data-lp-op="' + direction + '"][data-lp-val="100"]');
+            await page.waitForFunction(({ side, expected }) =>
+                document.querySelector('#band-' + side).innerText.includes(expected), { side, expected });
+            await ready(page);
+            await page.locator('#lp-popover-close').dispatchEvent('click');
+        }
+        // Confirm the deck input with an unrelated counter commit still in flight.
+        await click(a.page, '#band-a [onclick*="toggleLpPopover"]');
+        const deckInput = a.page.locator('#self-deck-input');
+        await deckInput.fill('送信待ちのデッキ');
+        const commitPath = /:8089\/.*\/documents:commit(?:\?|$)/;
+        let finishFirstCommit, commitArrived;
+        const heldCommit = new Promise(resolve => { finishFirstCommit = resolve; });
+        const inFlight = new Promise(resolve => { commitArrived = resolve; });
+        await a.page.route(commitPath, async route => {
+            commitArrived();
+            await heldCommit;
+            await route.continue();
+        }, { times: 1 });
         try {
-            await commit;
-            await request;
-            await a.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('同期中'));
             await a.page.locator(subtract).dispatchEvent('click');
+            await inFlight;
+            await deckInput.press('Tab');
+            assert.equal(await a.page.evaluate(() => Object.values(localStorage).includes('送信待ちのデッキ')), true);
+            assert.equal(await b.page.locator('#deck-caption-a').textContent().then(value => value.includes('送信待ちのデッキ')), false);
         } finally {
-            release();
+            finishFirstCommit();
         }
-        await write;
+        await b.page.waitForFunction(() => document.querySelector('#deck-caption-a').textContent.includes('送信待ちのデッキ'),
+            null, { timeout: 12000 });
+        await ready(a.page);
         await changeLp(a.page, 'a', 'add', '7900');
-        await setFormat(a.page, 'BO3');
-        await a.page.locator('#match-score-window').waitFor({ state: 'visible' });
-        await setFormat(a.page, 'BO1');
-        await a.page.locator('#match-score-window').waitFor({ state: 'hidden' });
-        await changeLp(a.page, 'a', 'sub', '7800');
-        await changeLp(a.page, 'a', 'sub', '7700');
-        await changeLp(a.page, 'a', 'add', '7800');
-        await changeLp(a.page, 'a', 'add', '7900');
-    });
-    await syncedCounters(b.page);
-    await ready(b.page);
-    await withDelayedSnapshots(b.page, async () => {
-        await changeLp(b.page, 'b', 'sub', '7800');
-        await changeLp(b.page, 'b', 'sub', '7700');
-        await changeLp(b.page, 'b', 'add', '7800');
-        await changeLp(b.page, 'b', 'add', '7900');
-    });
-    await syncedCounters(a.page);
-    await changeLp(a.page, 'a', 'sub', '7800');
-    await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('7800'));
-    await changeLp(b.page, 'b', 'sub', '7800');
-    await a.page.waitForFunction(() => document.querySelector('#band-b').innerText.includes('7800'));
-    await changeLp(a.page, 'a', 'add', '7900');
-    await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('7900'));
-    await changeLp(b.page, 'b', 'add', '7900');
-    await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
-    t.diagnostic('A-only, B-only and alternating UI actions passed with reordered maps and delayed listener delivery');
+        assert.equal(await a.page.evaluate(() => window.deckWriteAttempts), 1);
+        await deckInput.press('Enter');
+        assert.equal(await a.page.evaluate(() => window.deckWriteAttempts), 1);
+        await a.page.evaluate(() => { window.failDeckWrite = true; });
+        await deckInput.fill('再送したデッキ');
+        await deckInput.press('Enter');
+        await a.page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Enterを押して再送'));
+        assert.equal(await deckInput.inputValue(), '再送したデッキ');
+        assert.match(await b.page.locator('#deck-caption-a').textContent(), /送信待ちのデッキ/);
+        await ready(a.page);
+        await deckInput.press('Enter');
+        await b.page.waitForFunction(() => document.querySelector('#deck-caption-a').textContent.includes('再送したデッキ'));
+        assert.equal(await a.page.evaluate(() => window.deckWriteAttempts), 3);
+        t.diagnostic('A deck confirmation during another write reached B once; a simulated failure required explicit retry');
 
-    await b.page.evaluate(() => { window.clockOffsetForTest = 4000; });
-    await b.page.waitForTimeout(1100);
-    const skewed = await Promise.all([readClock(a.page), readClock(b.page)]);
-    t.diagnostic('Injected B wall-clock offset +4 s, count-up shown difference ' + Math.abs(skewed[0] - skewed[1]) + ' s');
-    await b.page.evaluate(() => { window.clockOffsetForTest = 0; });
-    assert.equal(await a.page.locator('#action-log li').filter({ hasText: '友人が入室しました' }).count(), 1);
-    assert.equal(await a.page.evaluate(() => Object.values(localStorage).includes('<b>host</b>')), true);
-    await verifyOnlineRegression(t, a, b, ready);
-    await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));
+        await withDelayedSnapshots(a.page, async () => {
+            const endpoint = /:8089\/.*\/documents:commit(?:\?|$)/;
+            let release, arrived;
+            const held = new Promise(resolve => { release = resolve; });
+            const request = new Promise(resolve => { arrived = resolve; });
+            await a.page.route(endpoint, async route => { arrived(); await held; await route.continue(); }, { times: 1 });
+            const commit = a.page.waitForRequest(endpoint, { timeout: 10000 });
+            const write = changeLp(a.page, 'a', 'sub', '7800');
+            try {
+                await commit;
+                await request;
+                await a.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('同期中'));
+                await a.page.locator(subtract).dispatchEvent('click');
+            } finally {
+                release();
+            }
+            await write;
+            await changeLp(a.page, 'a', 'add', '7900');
+            await setFormat(a.page, 'BO3');
+            await a.page.locator('#match-score-window').waitFor({ state: 'visible' });
+            await setFormat(a.page, 'BO1');
+            await a.page.locator('#match-score-window').waitFor({ state: 'hidden' });
+            await changeLp(a.page, 'a', 'sub', '7800');
+            await changeLp(a.page, 'a', 'sub', '7700');
+            await changeLp(a.page, 'a', 'add', '7800');
+            await changeLp(a.page, 'a', 'add', '7900');
+        });
+        await syncedCounters(b.page);
+        await ready(b.page);
+        await withDelayedSnapshots(b.page, async () => {
+            await changeLp(b.page, 'b', 'sub', '7800');
+            await changeLp(b.page, 'b', 'sub', '7700');
+            await changeLp(b.page, 'b', 'add', '7800');
+            await changeLp(b.page, 'b', 'add', '7900');
+        });
+        await syncedCounters(a.page);
+        await changeLp(a.page, 'a', 'sub', '7800');
+        await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('7800'));
+        await changeLp(b.page, 'b', 'sub', '7800');
+        await a.page.waitForFunction(() => document.querySelector('#band-b').innerText.includes('7800'));
+        await changeLp(a.page, 'a', 'add', '7900');
+        await b.page.waitForFunction(() => document.querySelector('#band-a').innerText.includes('7900'));
+        await changeLp(b.page, 'b', 'add', '7900');
+        await Promise.all([syncedCounters(a.page), syncedCounters(b.page)]);
+        t.diagnostic('A-only, B-only and alternating UI actions passed with reordered maps and delayed listener delivery');
+
+        await b.page.evaluate(() => { window.clockOffsetForTest = 4000; });
+        await b.page.waitForTimeout(1100);
+        const skewed = await Promise.all([readClock(a.page), readClock(b.page)]);
+        t.diagnostic('Injected B wall-clock offset +4 s, count-up shown difference ' + Math.abs(skewed[0] - skewed[1]) + ' s');
+        await b.page.evaluate(() => { window.clockOffsetForTest = 0; });
+        assert.equal(await a.page.locator('#action-log li').filter({ hasText: '友人が入室しました' }).count(), 1);
+        assert.equal(await a.page.evaluate(() => Object.values(localStorage).includes('<b>host</b>')), true);
+        await verifyOnlineRegression(t, a, b, ready);
+        await Promise.all([a, b].map(({ page }) => page.evaluate(() => window.stopRegressionWatch())));
+        if (!trial) {
+            for (const { page } of [a, b]) {
+                if (await page.locator('#persistent-overlay').isVisible()) await page.locator('#persistent-overlay').click();
+            }
+            await click(a.page, '#btn-reset-all');
+            await Promise.all([ready(a.page), ready(b.page)]);
+            await verifyV031Online(t, a, b, ready);
+        }
+
+    }
 
     await t.test('authenticated fake audio/video', { skip: process.env.TCG_TEST_MEDIA !== '1' }, async () => {
         await Promise.all([a.page, b.page].map(page => page.waitForFunction(() => window.mediaObservations.connected)));
@@ -524,10 +608,40 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     t.diagnostic('Delayed camera preview survived same-link reconnection without sending; a new explicit action sent video');
     await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('video'));
     if (!trial) {
+        let pendingResult;
+        if (focused032) {
+            await ready(b.page);
+            await click(b.page, '#btn-open-settings');
+            await b.page.selectOption('#game-title-select', 'nijisanji');
+            await click(b.page, '[data-match-format="BO3"]');
+            await b.page.selectOption('#effect-mode', 'deluxe');
+            await click(b.page, '#btn-apply-settings');
+            await ready(b.page);
+            await click(b.page, '#btn-start-match');
+            await b.page.locator('#ex-win-a:enabled').click();
+            await click(b.page, '#ex-win-confirm [value="win"]');
+            await b.page.locator('#deluxe-scene.niji-win').waitFor();
+            const room = await b.page.evaluate(() => sessionStorage.getItem('tcg-expansion40-room'));
+            pendingResult = async () => {
+                let result;
+                await env.withSecurityRulesDisabled(async context => {
+                    result = (await getDoc(doc(context.firestore(), 'expansion40Rooms', room, 'match', 'current'))).data();
+                });
+                return result;
+            };
+            assert.equal((await pendingResult()).state.exResult, true);
+        }
         await setGate({ ...gateState, enabled: false });
         await a.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
         assert.ok(await a.page.evaluate(() => window.mediaObservations.captures.every(track => track.readyState === 'ended')));
         await b.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
+        if (pendingResult) {
+            const { state } = await pendingResult();
+            assert.equal(state.exResult, true);
+            assert.equal(state.matchWinsA, 1);
+            assert.equal(state.lastAction.type, 'ex_win');
+            t.diagnostic('Stopping service during EX WIN preserved the completed result and prevented a next game');
+        }
         await setGate(gateState);
     }
     if (trial) await click(b.page, '#btn-leave-room');

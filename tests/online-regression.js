@@ -7,7 +7,7 @@ export async function verifyOnlineRegression(t, a, b, ready) {
     const observe = page => page.evaluate(async () => {
         const { connectRoom } = await import('/room.js');
         const store = await connectRoom(location);
-        const id = sessionStorage.getItem('tcg-recovery-room');
+        const id = sessionStorage.getItem('tcg-expansion40-room');
         if (!id) throw Error('Expected an active isolated room');
         window.stopRegressionWatch = store.watchMatch(id, match => {
             if (match) window.regressionMatch = match;
@@ -200,10 +200,18 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         ['loveca', [['modLovecaNotes'], ['modLovecaHeart', 6], ['modLovecaCyalume']],
             { noteCountA: 1, noteCountB: 1, heartsA: repeat(6, 1), heartsB: repeat(6, 1), cyalumeA: 1, cyalumeB: 1 }],
         ['mtg', [['modMtgLife'], ['modTitleCounter', 5]], { lifeA: 21, lifeB: 21, countersA: repeat(5, 1), countersB: repeat(5, 1) }],
-        ['nijisanji', [['toggleNijiSquare', 7]], { litA: repeat(6, true).concat(false), litB: repeat(6, true).concat(false) }]
+        ['nijisanji', [['toggleNijiSquare', 7, 2]], { litA: repeat(6, 2).concat(0), litB: repeat(6, 2).concat(0) }]
     ];
     for (const [title, counters, expected] of titles) {
         await settings(title, 'BO1', 'countup');
+        if (title === 'nijisanji') {
+            await command('#btn-open-settings');
+            await a.page.selectOption('#niji-mode', '2');
+            await fire(a.page, '#btn-apply-settings');
+            await wait(() => window.regressionMatch.state.tools.nijisanji.nextMode === 2);
+            await command('#btn-start-match');
+            await wait(() => Boolean(window.regressionMatch.state.tools.nijisanji.roundId));
+        }
         if (title === 'yugioh') {
             for (const side of ['a', 'b']) {
                 await command('#band-' + side + ' [onclick*="toggleLpPopover"]');
@@ -216,18 +224,26 @@ export async function verifyOnlineRegression(t, a, b, ready) {
         await a.page.evaluate(actions => {
             // Run the actual counter handlers in one event turn, so one transaction
             // carries all changed slots. BO tests above exercise sequential clicks.
-            for (const [action, arg] of actions) {
+            for (const [action, arg, repetitions = 1] of actions) {
                 if (action === 'setDigimonMemory') { window[action](arg); continue; }
                 for (const side of ['a', 'b']) {
                     if (arg > 0) {
                         const size = action === 'toggleNijiSquare' ? arg - 1 : arg;
-                        for (let i = 0; i < size; i++) window[action](side, i, 1);
+                        for (let i = 0; i < size; i++) {
+                            for (let count = 0; count < repetitions; count++) window[action](side, i, 1);
+                        }
                     } else window[action](side, arg ?? 1);
                 }
             }
         }, counters);
-        await wait(({ title, expected }) => Object.entries(expected).every(([key, value]) =>
-            JSON.stringify(window.regressionMatch.state.tools[title][key]) === JSON.stringify(value)), { title, expected });
+        try {
+            await wait(({ title, expected }) => Object.entries(expected).every(([key, value]) =>
+                JSON.stringify(window.regressionMatch.state.tools[title][key]) === JSON.stringify(value)), { title, expected });
+        } catch (error) {
+            const actual = (await current()).tools[title];
+            throw new Error(title + ' counters: ' + JSON.stringify(actual) +
+                ' / ' + await a.page.locator('#toast').textContent(), { cause: error });
+        }
         if (title === 'dm') {
             await waitForActor();
             await a.page.evaluate(() => {
@@ -238,15 +254,43 @@ export async function verifyOnlineRegression(t, a, b, ready) {
                 && window.regressionMatch.state.tools.dm.manaAvailB === 0);
         }
     }
+    const layout = (await current()).tools.nijisanji;
+    await b.context.setOffline(true);
+    await b.page.waitForFunction(() => document.querySelector('#sync-status-badge').textContent.includes('操作停止'));
+    await b.context.setOffline(false);
+    await ready(b.page);
+    await b.page.reload();
+    await b.page.locator('#room-modal').waitFor({ state: 'hidden' });
+    await observe(b.page);
+    await wait(layout => {
+        const board = window.regressionMatch?.state.tools.nijisanji;
+        return board?.roundId === layout.roundId && JSON.stringify(board.colorsA) === JSON.stringify(layout.colorsA)
+            && JSON.stringify(board.colorsB) === JSON.stringify(layout.colorsB)
+            && JSON.stringify(board.litA) === JSON.stringify(layout.litA)
+            && JSON.stringify(board.litB) === JSON.stringify(layout.litB);
+    }, layout);
+    t.diagnostic('Nijisanji secret positions and lights survived offline reconnection and reload');
+
     // The last lamp ends the game. Exercise each player's final slot in a separate round.
     for (const side of ['a', 'b']) {
-        if (side === 'b') await command('#btn-start-match');
+        if (side === 'b') {
+            const previousId = (await current()).tools.nijisanji.roundId;
+            await command('#btn-start-match');
+            await wait(id => {
+                const state = window.regressionMatch.state;
+                return state.result === null && state.tools.nijisanji.roundId !== id
+                    && state.tools.nijisanji.litB.every(light => light === 0);
+            }, previousId);
+        }
         await waitForActor();
         await a.page.evaluate(side => {
             const start = side === 'a' ? 6 : 0;
-            for (let i = start; i < 7; i++) window.toggleNijiSquare(side, i);
+            for (let i = start; i < 7; i++) {
+                window.toggleNijiSquare(side, i);
+                window.toggleNijiSquare(side, i);
+            }
         }, side);
-        await wait(side => window.regressionMatch.state.tools.nijisanji['lit' + side.toUpperCase()].every(Boolean), side);
+        await wait(side => window.regressionMatch.state.tools.nijisanji['lit' + side.toUpperCase()].every(light => light === 2), side);
     }
     t.diagnostic('T09: all seven title counter families and both players’ indexed slots persisted online');
 

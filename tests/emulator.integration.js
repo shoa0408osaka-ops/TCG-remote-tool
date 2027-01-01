@@ -36,12 +36,12 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
         { enabled: true, allowedUids: [a.uid, b.uid, c.uid] }));
 
     const first = await a.store.create(createDefaultState());
-    const matchDoc = client => sdk.doc(client.db, 'recoveryRooms', first.id, 'match', 'current');
-    const roomDoc = client => sdk.doc(client.db, 'recoveryRooms', first.id);
-    const signal = (client, slot) => sdk.doc(client.db, 'recoveryRooms', first.id, 'media', slot);
+    const matchDoc = client => sdk.doc(client.db, 'expansion40Rooms', first.id, 'match', 'current');
+    const roomDoc = client => sdk.doc(client.db, 'expansion40Rooms', first.id);
+    const signal = (client, slot) => sdk.doc(client.db, 'expansion40Rooms', first.id, 'media', slot);
     await assertFails(sdk.getDocFromServer(roomDoc(c)));
     await assertFails(sdk.getDocFromServer(matchDoc({ db: env.unauthenticatedContext().firestore() })));
-    await assertFails(sdk.getDocsFromServer(sdk.collection(a.db, 'recoveryRooms')));
+    await assertFails(sdk.getDocsFromServer(sdk.collection(a.db, 'expansion40Rooms')));
     await assertFails(sdk.getDocFromServer(sdk.doc(c.db, 'legacyRooms', 'other')));
     await assert.rejects(() => c.store.join('0'.repeat(32) + '.' + '1'.repeat(32)));
     assert.equal((await b.store.join(first.code)).side, 'b');
@@ -280,13 +280,13 @@ test('isolated Auth and Firestore enforce room, seat, state and media permission
     const { id, code: secret } = expires;
     await env.withSecurityRulesDisabled(async context => {
         const db = context.firestore();
-        await sdk.updateDoc(sdk.doc(db, 'recoveryInvites', secret),
+        await sdk.updateDoc(sdk.doc(db, 'expansion40Invites', secret),
             { createdAt: sdk.Timestamp.fromMillis(Date.now() - 31 * 60000) });
     });
     await assert.rejects(() => b.store.join(expires.code));
     assert.equal((await a.store.resume(id)).code, '');
     await env.withSecurityRulesDisabled(async context => {
-        await sdk.updateDoc(sdk.doc(context.firestore(), 'recoveryRooms', id),
+        await sdk.updateDoc(sdk.doc(context.firestore(), 'expansion40Rooms', id),
             { expiresAt: sdk.Timestamp.fromMillis(Date.now() - 1000) });
     });
     await assert.rejects(() => a.store.resume(id));

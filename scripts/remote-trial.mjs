@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -25,7 +25,7 @@ export async function trialRules() {
 
 export async function stageTrial(output, web, expected) {
     const { projectId, authDomain, appId, messagingSenderId, apiKey } = web;
-    const { project, site, origin, app, number, stun, friends = false } = expected;
+    const { project, site, origin, app, number, stun, friends = false, sha } = expected;
     if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)
         || project === productionProject || project.startsWith('demo-')
         || projectId !== project || site !== project || origin !== `https://${site}.web.app`
@@ -34,6 +34,7 @@ export async function stageTrial(output, web, expected) {
         || appId !== app || !/^1:\d+:web:[a-f0-9]+$/.test(app) || !app.startsWith(`1:${number}:web:`)
         || typeof apiKey !== 'string' || !/^AIza[\w-]{35}$/.test(apiKey)
         || !['none', 'google'].includes(stun)
+        || (sha !== undefined && !/^[0-9a-f]{40}$/.test(sha))
         || (friends && project !== 'tcg-remote-tool-test')) {
         throw new Error('Trial Console identity, web config or STUN selection did not match.');
     }
@@ -49,6 +50,10 @@ export async function stageTrial(output, web, expected) {
     await mkdir(output);
     const publicDir = join(output, 'public');
     await mkdir(publicDir);
+    const source = async name => (await readFile(join(sourceRoot, name), 'utf8')).replaceAll('\r\n', '\n');
+    const sourceHtml = await source('index.html');
+    const buildHtml = sha ? sourceHtml.replaceAll('data-build-version>v0.4.0 · 開発',
+        `data-build-version="${sha}" title="${sha}">v0.4.0 · ${sha.slice(0, 8)}`) : sourceHtml;
     const settings = {
         origin, pathPrefix: '/', firebase: { projectId, authDomain, appId, apiKey },
         iceServers: stun === 'google' ? [{ urls: 'stun:stun.l.google.com:19302' }] : []
@@ -56,19 +61,21 @@ export async function stageTrial(output, web, expected) {
     const json = data => JSON.stringify(data, null, 2) + '\n';
     const file = (name, data) => writeFile(join(output, name), data);
     await Promise.all([
-        ...['index.html', 'room.js', 'clock.js', 'match-state.js', 'media.js', 'app.css'].map(name =>
-            copyFile(join(sourceRoot, name), join(publicDir, name))),
+        file('public/index.html', buildHtml),
+        ...['room.js', 'clock.js', 'match-state.js', 'media.js', 'app.css'].map(async name =>
+            file('public/' + name, await source(name))),
         file('public/online-config.js', 'export const approvedOnline = ' + json(settings).trimEnd() + ';\n'),
         file('firestore.deny.rules', denyAll),
         file(rulesFile, rules),
         file('firebase.json', json({ firestore: { rules: 'firestore.deny.rules' } })),
         file(rulesConfig, json({ firestore: { rules: rulesFile } })),
-        file('firebase.hosting.json', json({ hosting: { site, public: 'public' } }))
+        file('firebase.hosting.json', json({ hosting: { site, public: 'public',
+            headers: [{ source: '**', headers: [{ key: 'Cache-Control', value: 'no-store' }] }] } }))
     ]);
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-    const [output, config, project, site, origin, app, number, stun, mode] = process.argv.slice(2);
+    const [output, config, project, site, origin, app, number, stun, mode, sha] = process.argv.slice(2);
     const web = JSON.parse((await readFile(config, 'utf8')).replace(/^\uFEFF/, ''));
-    await stageTrial(output, web, { project, site, origin, app, number, stun, friends: mode === 'friends' });
+    await stageTrial(output, web, { project, site, origin, app, number, stun, friends: mode === 'friends', sha });
 }

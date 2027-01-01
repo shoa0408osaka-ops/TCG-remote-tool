@@ -56,7 +56,7 @@ if (process.argv[2] === 'register') {
         await store.readMatch(room.id);
         await store.close(room.id);
         const denied = await fetch(
-            'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/recoveryRooms',
+            'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/expansion40Rooms',
             { signal: AbortSignal.timeout(5000) });
         if (denied.status !== 403) throw Error('Unexpected response from the demo Firestore HTTP endpoint.');
         console.log('Demo Auth, Firestore and HTTP warmup passed.');
