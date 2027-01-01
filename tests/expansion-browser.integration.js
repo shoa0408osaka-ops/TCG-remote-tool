@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
-test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさんじ、ホロカ、クロスタ', { timeout: 210000 }, async t => {
+test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじなな、ホロカ、クロスタ', { timeout: 210000 }, async t => {
     const files = new Set(['index.html', 'room.js', 'clock.js', 'match-state.js', 'media.js', 'online-config.js', 'app.css']);
     const server = createServer(async (request, response) => {
         const path = new URL(request.url, 'http://127.0.0.1').pathname.slice(1) || 'index.html';
@@ -16,7 +16,8 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     t.after(() => server.close());
     const url = 'http://127.0.0.1:' + server.address().port;
-    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+        args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(12000);
@@ -57,6 +58,25 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     });
     await page.goto(url);
     await page.locator('#btn-local-mode').click();
+    await page.evaluate(() => {
+        const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        window.cameraRequests = [];
+        navigator.mediaDevices.getUserMedia = constraints => {
+            window.cameraRequests.push(constraints);
+            if (window.cameraRequests.length === 1) {
+                throw new DOMException('fixture: camera size unsupported', 'OverconstrainedError');
+            }
+            return capture(constraints);
+        };
+    });
+    await page.locator('#btn-cam-self').click();
+    await page.waitForFunction(() => /取得 \d+×\d+/.test(document.querySelector('#camera-quality').textContent));
+    assert.deepEqual(await page.evaluate(() => window.cameraRequests), [
+        { video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 15, max: 15 } }, audio: false },
+        { video: { frameRate: { ideal: 15, max: 15 } }, audio: false }
+    ]);
+    await page.locator('#btn-cam-self').click();
+    t.diagnostic('Camera requests 1080p/15 fps and retries without dimensions while preserving the 15 fps cap');
     const click = selector => page.locator(selector).click();
     const fire = selector => page.locator(selector).dispatchEvent('click');
     const text = selector => page.locator(selector).textContent();
@@ -170,11 +190,14 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     const button = await page.locator('#ex-win-a').boundingBox();
     await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => { window.holdEffectDelays = [1000, 1050, 2000]; });
     await click('#ex-win-confirm [value="win"]');
     await page.locator('#banner-overlay').waitFor();
     // Reproduce the old stuck lock with a real shield-button click during the EX WIN banner.
     await click(decrease);
+    await page.evaluate(() => { window.releaseEffect(1000); window.releaseEffect(1050); });
     await whiteout.waitFor();
+    await page.evaluate(() => { window.releaseEffect(2000); });
     await page.locator('#persistent-overlay').waitFor();
     assert.equal(await text('#score-win-a'), '1');
     await page.locator('#ex-win-a:enabled').waitFor();

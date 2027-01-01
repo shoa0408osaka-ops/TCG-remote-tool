@@ -7,6 +7,7 @@ import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { trialRules } from '../scripts/remote-trial.mjs';
 import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
+import { verifyV040Online } from './v040-online.js';
 import { verifyV032Online } from './v032-online.js';
 import { verifyV031Online } from './v031-online.js';
 import { verifyOnlineRegression } from './online-regression.js';
@@ -171,7 +172,8 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     function click(page, selector) {
         return page.locator(selector).click();
     }
-    const focused032 = process.env.TCG_BROWSER_CASE === '032';
+    const focused040 = process.env.TCG_BROWSER_CASE === '040';
+    const focused032 = focused040 || process.env.TCG_BROWSER_CASE === '032';
     if (!focused032) {
         const local = await client();
         await local.page.goto(url + '/index.html');
@@ -317,7 +319,7 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         let firestoreHttp;
         try {
             const response = await fetch(
-                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/expansion32Rooms',
+                'http://127.0.0.1:8089/v1/projects/demo-tcg-recovery/databases/(default)/documents/expansion40Rooms',
                 { signal: AbortSignal.timeout(4000) });
             firestoreHttp = response.status;
         } catch (error) {
@@ -353,7 +355,8 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         document.querySelector('#sync-status-badge').textContent.includes('同期済み'));
     await Promise.all([ready(a.page), ready(b.page)]);
     if (focused032) {
-        await verifyV032Online(t, a, b, ready);
+        if (focused040) await verifyV040Online(t, a, b, ready);
+        else await verifyV032Online(t, a, b, ready);
         await a.page.locator('#self-name-input').fill('<b>host</b>');
         await b.page.waitForFunction(() => document.querySelector('#band-a').textContent.includes('<b>host</b>'));
     } else {
@@ -610,11 +613,11 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
             await b.page.locator('#ex-win-a:enabled').click();
             await click(b.page, '#ex-win-confirm [value="win"]');
             await b.page.locator('#deluxe-scene.niji-win').waitFor();
-            const room = await b.page.evaluate(() => sessionStorage.getItem('tcg-expansion32-room'));
+            const room = await b.page.evaluate(() => sessionStorage.getItem('tcg-expansion40-room'));
             pendingResult = async () => {
                 let result;
                 await env.withSecurityRulesDisabled(async context => {
-                    result = (await getDoc(doc(context.firestore(), 'expansion32Rooms', room, 'match', 'current'))).data();
+                    result = (await getDoc(doc(context.firestore(), 'expansion40Rooms', room, 'match', 'current'))).data();
                 });
                 return result;
             };

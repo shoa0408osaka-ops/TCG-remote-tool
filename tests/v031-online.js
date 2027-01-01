@@ -91,7 +91,7 @@ export async function verifyV031Online(t, a, b, ready) {
     t.diagnostic('Loveca: all eight alternating stages from both browsers, direct jump and manual order change');
 
     await settings('nijisanji', 'BO1');
-    await both('#band-center', 'にじさんじ');
+    await both('#band-center', 'にじなな');
     await run(a, '#btn-open-settings');
     await a.page.selectOption('#niji-mode', '2');
     await a.page.selectOption('#effect-mode', 'deluxe');

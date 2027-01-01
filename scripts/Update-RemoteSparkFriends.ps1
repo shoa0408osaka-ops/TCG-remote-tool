@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $project = 'tcg-remote-tool-test'
 $origin = "https://$project.web.app"
-$sha = if ($Rollback) { '3614797e43fc7f939b9e5b4f41cea488fe536ed7' } else { $ApprovedSha }
+$sha = if ($Rollback) { '3f10bbff7d59c5ed78f36d706dbbfdf22ed4a630' } else { $ApprovedSha }
 $operation = if ($Rollback) { 'ROLLBACK' } else { 'UPDATE' }
 $step = 'preflight'
 $status = 'NOT COMPLETED'
@@ -54,13 +54,13 @@ try {
         throw 'Unexpected deployment configuration.'
     }
 
-    # A rollback to v0.3.2 still requires its jackpot asset.
     $client = Get-Content -LiteralPath public/index.html -Raw
-    if ($client.Contains('./assets/idol_jackpot_3s.mp3') -and
-        (-not (Test-Path -LiteralPath public/assets/idol_jackpot_3s.mp3 -PathType Leaf) -or
-         (Get-Item -LiteralPath public/assets/idol_jackpot_3s.mp3).Length -eq 0)) {
-        throw 'The original idol_jackpot_3s.mp3 is missing. Deployment stopped before applying rules or Hosting.'
+    if ($client.Contains('data-build-version') -and -not $client.Contains(('data-build-version="{0}"' -f $sha))) {
+        throw 'Staged HTML does not show the approved SHA.'
     }
+    $assets = @(Get-ChildItem -LiteralPath public -File | Where-Object { $_.Extension -in '.html','.js','.css' })
+    if ($assets.Name -notcontains 'index.html' -or $assets.Name -notcontains 'app.css' -or
+        $assets.Name -notcontains 'room.js') { throw 'Incomplete staged asset list.' }
 
     $step = 'Firestore deny-all'
     & $cliPath deploy --only firestore:rules --project $project --config firebase.json
@@ -70,6 +70,22 @@ try {
     $step = 'Hosting'
     & $cliPath deploy --only hosting --project $project --config firebase.hosting.json
     if ($LASTEXITCODE -ne 0) { throw 'Hosting deployment failed. Keep the gate closed.' }
+    $verified += $step
+
+    $step = 'verify published SHA-256'
+    $cacheCheck = [guid]::NewGuid().ToString('N')
+    $download = Join-Path $stage 'hosting-verify.tmp'
+    foreach ($asset in $assets) {
+        $expectedHash = (Get-FileHash -LiteralPath $asset.FullName -Algorithm SHA256).Hash
+        $paths = if ($asset.Name -eq 'index.html') { @('', 'index.html') } else { @($asset.Name) }
+        foreach ($path in $paths) {
+            $uri = '{0}/{1}?verify={2}' -f $origin, $path, $cacheCheck
+            Invoke-WebRequest -Uri $uri -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' } `
+                -MaximumRedirection 0 -TimeoutSec 20 -OutFile $download
+            $actualHash = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
+            if ($actualHash -cne $expectedHash) { throw "Published asset mismatch for /$path. Keep the gate closed." }
+        }
+    }
     $verified += $step
 
     $step = 'Firestore friends rules'
@@ -87,7 +103,7 @@ try {
         "Target: $project"
         "Operation: $operation"
         "SHA: $sha"
-        "Confirmed CLI steps: $done"
+        "Confirmed steps: $done"
         "Last step: $step"
         "Result: $status"
         'UID list: unchanged by this script'

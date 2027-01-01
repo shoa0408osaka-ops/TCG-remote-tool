@@ -256,6 +256,39 @@
             .niji-white { animation:none; }
             .niji-white { opacity:.5; }
         }
+        .resource-heading,.resource-main,.resource-panel,.resource-actions,.shadow-tokens { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+        .resource-heading strong { overflow-wrap:anywhere; }
+        .resource-main,.resource-panel { padding:4px 7px; border:1px solid var(--resource); border-radius:10px;
+            background:#0d1627ee; box-shadow:inset 0 0 12px color-mix(in srgb,var(--resource) 25%,transparent); }
+        .resource-main strong,.resource-budget strong,.resource-panel > strong { font:900 1.4rem/1.1 ui-monospace,monospace; color:#fff; }
+        .resource-label,.resource-max { color:var(--resource); font-size:.65rem; font-weight:800; letter-spacing:.05em; }
+        .resource-budget { display:grid; grid-template-columns:auto auto auto; align-items:center; gap:3px 5px; min-width:0; }
+        .resource-budget strong { overflow-wrap:anywhere; }
+        .resource-budget strong small { color:#bac8dc; font-size:.68em; }
+        .resource-meter { grid-column:1 / -1; height:5px; border-radius:4px; background:#122338; overflow:hidden; }
+        .resource-meter i { display:block; height:100%; border-radius:4px; background:repeating-linear-gradient(90deg,var(--resource) 0 7px,#ffffff90 7px 9px); box-shadow:0 0 7px var(--resource); }
+        .resource-max .game-step { background:#352951; }
+        .resource-actions .game-step { padding:2px 5px; }
+        .resource-level { color:#e9bfff; font-size:.7rem; border-right:1px solid #736094; padding-right:6px; }
+        .resource-level b { font-size:1.24rem; }
+        .union-colors { display:flex; gap:4px; flex-wrap:wrap; }
+        .union-color { display:grid; justify-items:center; gap:2px; }
+        .union-color i { width:10px; height:10px; border-radius:50%; background:var(--resource); box-shadow:0 0 8px var(--resource); }
+        .union-color strong { font-size:1.05rem; line-height:1; }
+        .shadow-class { display:flex; align-items:center; gap:4px; color:var(--resource); }
+        .shadow-class select { background:#101829; border:1px solid var(--resource); border-radius:5px; color:white; font-size:.68rem; }
+        .shadow-token { width:32px; height:32px; border-radius:50%; font-size:.61rem; font-weight:900;
+            color:#121321; background:var(--token); box-shadow:0 0 10px var(--token); }
+        .shadow-token.sep { --token:#d8a7ff; position:relative; margin-inline:5px; }
+        .shadow-token.sep::before,.shadow-token.sep::after { content:''; position:absolute; top:8px; width:10px; height:7px;
+            background:var(--token); border-radius:90% 10% 85% 15%; box-shadow:0 0 6px var(--token); pointer-events:none; }
+        .shadow-token.sep::before { left:-6px; transform:rotate(32deg); }
+        .shadow-token.sep::after { right:-6px; transform:scaleX(-1) rotate(32deg); }
+        .shadow-token.sep[aria-pressed="false"] { --token:#546078; }
+        .shadow-token.sep[aria-pressed="false"]::before,.shadow-token.sep[aria-pressed="false"]::after { box-shadow:none; }
+        .shadow-token.ep { --token:#ffdc72; }
+        .shadow-token[aria-pressed="false"] { background:#344154; color:#cdd5df; box-shadow:none; }
+        .loveca-resources { flex-wrap:wrap; }
         #deluxe-overlay canvas { width:100%; height:100%; }
     </style>
 </head>
@@ -285,6 +318,7 @@
                 </div>
             </div>
             <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
+                <p class="text-[9px] text-slate-400" data-build-version>v0.4.0 · 開発</p>
                 <button id="btn-local-mode" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer">1人でテストする（ローカルモード）</button>
                 <button id="btn-friend-uid" type="button" class="text-[11px] text-slate-400 hover:text-white underline cursor-pointer">友人登録用のUIDを表示</button>
                 <input id="friend-uid" aria-label="自分の登録用UID" readonly spellcheck="false" autocomplete="off" class="hidden w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white select-all" />
@@ -314,9 +348,12 @@
                     <option value="digimon">デジカ</option>
                     <option value="loveca">ラブカ</option>
                     <option value="mtg">MTG</option>
-                    <option value="nijisanji">にじさんじ</option>
+                    <option value="nijisanji">にじなな</option>
                     <option value="holoca">ホロカ</option>
                     <option value="xross">クロスタ</option>
+                    <option value="union">ユニアリ</option>
+                    <option value="shadowverse">シャドバEV</option>
+                    <option value="ws">WS</option>
                 </select>
             </div>
 
@@ -359,7 +396,7 @@
                     <option value="normal">通常モード</option><option value="deluxe">豪華演出モード</option>
                 </select>
             </label>
-            <label id="niji-mode-setting" class="hidden block text-xs font-bold text-slate-200">にじさんじ 点灯モード
+            <label id="niji-mode-setting" class="hidden block text-xs font-bold text-slate-200">にじなな 点灯モード
                 <span class="block text-[10px] font-normal text-slate-400">進行中の変更は次の対戦開始時に適用します。</span>
                 <select id="niji-mode" class="ml-2 rounded border border-slate-700 bg-slate-950 px-2 py-1">
                     <option value="1">MODE1 選択</option><option value="2">MODE2 シークレット</option>
@@ -554,10 +591,12 @@
                     <button id="btn-mic-self" type="button" class="px-1.5 py-0.5 rounded bg-slate-800/95 hover:bg-slate-700 border border-slate-600 text-[9px] font-bold text-white cursor-pointer">🎤</button>
                 </div>
             </div>
+            <p id="camera-quality" class="text-[9px] text-slate-400">取得 — ・受信 —</p>
             <p id="media-status" role="status" class="mt-1 text-[9px] text-slate-300">相手の入室待ち</p>
         </div>
 
         <div id="room-controls" class="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto thin-scroll">
+            <p class="text-[9px] text-slate-400" data-build-version>v0.4.0 · 開発</p>
             <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-1.5 shrink-0 flex flex-col gap-1">
                 <div class="flex items-center justify-between">
                     <span class="text-[9px] font-bold text-slate-400">ルームID</span>
@@ -655,7 +694,7 @@
 
     <script type="module">
         import { awaitLobbyResult, connectRoom, isCurrentMatch, applyMatchAcknowledgement, randomId } from './room.js';
-        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, leaderAtk, maxPP, nextXrossGame, changeLeader, sameMatchValue } from './match-state.js';
+        import { createDefaultState, createInitialTools, fixedColors, shuffleColors, heartRequirements, lovecaTurn, leaderColors, validLeaderSetup, maxLeaderLife, leaderAtk, maxPP, nextXrossGame, changeLeader, sameMatchValue, resourceTitles, shadowClasses, adjustBudget, moveWsClock, replenishTurn, prepareTitleRound } from './match-state.js';
         import { createMediaLink } from './media.js';
         import { changeClockTurn, clockValues, registerResult, targetWins, timeoutResult } from './clock.js';
 
@@ -670,8 +709,8 @@
 
         const TITLE_LABELS = {
             yugioh: '遊戯王', dm: 'デュエマ', pokeca: 'ポケカ',
-            digimon: 'デジカ', loveca: 'ラブカ', mtg: 'MTG', nijisanji: 'にじさんじ',
-            holoca: 'ホロカ', xross: 'クロスタ'
+            digimon: 'デジカ', loveca: 'ラブカ', mtg: 'MTG', nijisanji: 'にじなな',
+            holoca: 'ホロカ', xross: 'クロスタ', union: 'ユニアリ', shadowverse: 'シャドバEV', ws: 'WS'
         };
         const TIMER_MODE_LABELS = {
             countup: 'カウントアップ', countdown: 'カウントダウン',
@@ -684,6 +723,8 @@
             { id: 'purple', label: '紫', hex: '#a855f7' },
         ];
         const PHASES = {
+            union: ['スタート', '移動', 'メイン', 'アタック', 'エンド'].map(phase => phase + 'フェイズ'),
+            ws: ['スタンド', 'ドロー', 'クロック', 'メイン', 'クライマックス', 'アタック', 'エンド'].map(phase => phase + 'フェイズ'),
             yugioh: ['ドローフェイズ', 'スタンバイフェイズ', 'メインフェイズ', 'バトルフェイズ', 'メインフェイズ２', 'エンドフェイズ'],
             loveca: ['メインフェイズ', 'セットフェイズ', 'パフォーマンスフェイズ', '判定フェイズ']
                 .flatMap(phase => [phase, phase]),
@@ -691,13 +732,18 @@
             nijisanji: ['スタートフェイズ', 'メインフェイズ', 'アクションフェイズ', 'セットフェイズ', 'エンドフェイズ']
         };
         const TITLE_MEMOS = {
+            xross: { title: 'クロスタ メモ', body: '初期手札4枚\n先攻ドローあり\nマリガンなし' },
+            holoca: { title: 'ホロカ メモ', body: '初期手札7枚\n先攻ドローあり\nマリガンあり（すべて戻してシャッフルし引き直し）\nDebutホロメンが居ない場合は、手札に来るまですべて戻してシャッフルし引き直す。その後、これを行った回数分手札を山札の下に置く。' },
+            union: { title: 'ユニアリ メモ', body: '初期手札7枚\n先攻ドローなし\nマリガンあり（下において全部引き直し、その後シャッフル）' },
+            shadowverse: { title: 'シャドバEV メモ', body: '初期手札4枚\n先攻ドローなし\nマリガンあり（好きな順序で下において全部引き直し）' },
+            ws: { title: 'WS メモ', body: '初期手札5枚\n先攻ドローあり\nマリガンあり（好きな枚数捨て、その分引き直し）' },
             yugioh:    { title: '遊戯王 メモ',    body: '初期手札５枚\n先攻ドロー・マリガンなし' },
             dm:        { title: 'デュエマ メモ',  body: '初期手札５枚\n先攻ドロー・マリガンなし' },
             pokeca:    { title: 'ポケカ メモ',    body: '初期手札７枚\n先攻ドローあり、手札にたねポケモンがない場合すべて戻して引き直し' },
             digimon:   { title: 'デジカ メモ',    body: '初期手札５枚\n先攻ドローなし\nマリガンあり（すべて戻してシャッフルし引き直し）' },
             loveca:    { title: 'ラブカ メモ',    body: '初期手札６枚\n先攻ドローあり\nマリガンあり（任意の枚数山下において引き直し、その後シャッフル）' },
             mtg:       { title: 'MTG メモ',       body: '初期手札７枚\n先攻ドローなし\nマリガンあり（すべて戻してシャッフルし引き直し、マリガンした回数分手札をデッキの下におく）' },
-            nijisanji: { title: 'にじさんじ メモ', body: '初期手札 先攻5枚 / 後攻7枚\n1ターン目のドローはお互いになし\nマリガンあり（すべて戻してシャッフルし引き直し）' }
+            nijisanji: { title: 'にじなな メモ', body: '初期手札 先攻5枚 / 後攻7枚\n1ターン目のドローはお互いになし\nマリガンあり（すべて戻してシャッフルし引き直し）' }
         };
         const HEART_COLORS = [
             { label: 'ピンク', hex: '#ec4899' }, { label: '赤', hex: '#ef4444' },
@@ -718,7 +764,7 @@
         const mediaStatus = document.getElementById('media-status');
         let store, session, roomReady = false, matchReady = false, lobbyBusy = false;
         let committed, saving = false, scheduled = false, subscriptions = [], expiryTimer;
-        const resumeKey = 'tcg-expansion32-room';
+        const resumeKey = 'tcg-expansion40-room';
 
         const els = {
             roomModal: document.getElementById('room-modal'), modalStatus: document.getElementById('modal-status'),
@@ -780,6 +826,7 @@
         window.setMyColor = (key) => { if (!PLAYER_COLORS[key]) return; if (myRole === 'a') state.colorA = key; else state.colorB = key; pushState(); };
 
         function waitingForGame() {
+            if (resourceTitles.includes(state.gameTitle)) return !state.roundId;
             return ['holoca', 'xross'].includes(state.gameTitle) && !state.tools[state.gameTitle].started;
         }
 
@@ -1199,7 +1246,7 @@
                     if (act.type === 'niji_win') showTitleVictory(act);
                     return;
                 }
-                const sideName = act.side === 'a' ? state.nameA : state.nameB;
+                const sideName = act.side === 'a' ? state.nameB : state.nameA;
                 playPhaseSE();
                 showNijiDeluxe('niji-call', sideName + ' コール成功', NIJI_COLORS[act.color].hex, 2000,
                     act.type === 'niji_win' ? () => showTitleVictory(act) : null);
@@ -1711,10 +1758,24 @@
             if (previous && !isOnline) enterOnline(() => store.resume(previous));
         });
 
+        const cameraQuality = document.getElementById('camera-quality');
+        function renderCameraQuality() {
+            const local = selfStream?.getVideoTracks()[0]?.getSettings?.();
+            const remote = els.opponentVideoMain;
+            const source = local?.width && local?.height
+                ? `${local.width}×${local.height}${local.frameRate ? ' / ' + Math.round(local.frameRate * 10) / 10 + ' fps' : ''}` : '—';
+            const received = remote.srcObject && remote.videoWidth && remote.videoHeight
+                ? `${remote.videoWidth}×${remote.videoHeight}` : '—';
+            cameraQuality.textContent = `取得 ${source} ・受信 ${received}`;
+        }
+        els.videoSelf.addEventListener('resize', renderCameraQuality);
+        els.opponentVideoMain.addEventListener('resize', renderCameraQuality);
+
         function setRemote(stream) {
             els.opponentVideoMain.srcObject = stream;
             els.opponentVideoMain.classList.toggle('hidden', !stream);
             els.opponentPlaceholderMain.classList.toggle('hidden', Boolean(stream));
+            renderCameraQuality();
         }
 
         function setMediaStatus(message) {
@@ -1742,6 +1803,7 @@
             selfStream?.getTracks().forEach(track => track.stop());
             selfStream = null;
             els.videoSelf.srcObject = null;
+            renderCameraQuality();
             els.videoSelf.classList.add('hidden');
             els.placeholderSelf.classList.remove('hidden');
             els.btnCamSelf.textContent = 'カメラON';
@@ -1797,6 +1859,7 @@
                 selfStream = null;
                 sendingVideo = false;
                 els.videoSelf.srcObject = null;
+            renderCameraQuality();
                 els.videoSelf.classList.add('hidden');
                 els.placeholderSelf.classList.remove('hidden');
                 els.btnCamSelf.textContent = 'カメラON';
@@ -1809,7 +1872,16 @@
             const link = media;
             const permittedGeneration = link?.verified ? sendGeneration : null;
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                const frameRate = { ideal: 15, max: 15 };
+                let stream;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate }, audio: false
+                    });
+                } catch (error) {
+                    if (error.name !== 'OverconstrainedError' || request !== cameraRequest) throw error;
+                    stream = await navigator.mediaDevices.getUserMedia({ video: { frameRate }, audio: false });
+                }
                 if (request !== cameraRequest) {
                     stream.getTracks().forEach(track => track.stop());
                     return;
@@ -1822,6 +1894,7 @@
                     }
                 }, { once: true });
                 els.videoSelf.srcObject = stream;
+                renderCameraQuality();
                 els.videoSelf.classList.remove('hidden');
                 els.placeholderSelf.classList.add('hidden');
                 els.btnCamSelf.textContent = 'カメラOFF';
@@ -1964,9 +2037,9 @@
 
         function renderPhaseStrip(title, currentIdx) {
             const list = PHASES[title];
-            if (!list) { els.phaseStripRow.classList.add('hidden'); return; }
             const required = document.getElementById('loveca-required');
             required.classList.toggle('hidden', title !== 'loveca');
+            if (!list) { els.phaseStripRow.classList.add('hidden'); return; }
             if (title === 'loveca') {
                 renderLovecaRequirements();
                 const hue = getColorCfg(state.currentTurn).border;
@@ -2145,6 +2218,120 @@
             else pushState();
         };
 
+        const energyColors = [
+            ['赤','#fb7185'], ['青','#38bdf8'], ['黄','#facc15'], ['緑','#4ade80'], ['紫','#c084fc']
+        ];
+        const classSigns = ['○', '❧', '⚔', '✦', '◆', '☾', '✧'];
+
+        function resourceSteps(field, side, label, index = -1, disabled = false) {
+            return [-1, 1].map(delta => `<button type="button" class="game-step"
+                aria-label="${label}${delta === 1 ? 'を増やす' : 'を減らす'}" ${disabled ? 'disabled' : ''}
+                onclick="window.changeResource('${field}', '${side}', ${delta}, ${index})">${delta === 1 ? '+' : '−'}</button>`).join('');
+        }
+
+        function budgetPanel(side, label, field, [available, maximum], adjustable = false) {
+            const ratio = maximum ? available / maximum * 100 : 0;
+            return `<div class="resource-budget" style="--resource:${getColorCfg(side).border}">
+                <span class="resource-label">${label}</span>
+                <strong data-resource="${field}-${side}">${available}<small> / ${maximum}</small></strong>
+                <div class="resource-meter" aria-hidden="true"><i style="width:${ratio}%"></i></div>
+                <div class="resource-actions">${resourceSteps(field, side, label + ' 使用可能')}</div>
+                ${adjustable ? `<div class="resource-actions resource-max"><small>最大</small>${resourceSteps('energyMax', side, label + ' 最大')}</div>` : ''}
+            </div>`;
+        }
+
+        function renderResourceTitle(title) {
+            const board = state.tools[title];
+            const active = Boolean(state.roundId && state.result === null);
+            for (const side of ['a','b']) {
+                const suffix = side.toUpperCase();
+                const band = side === 'a' ? els.bandA : els.bandB;
+                const name = escapeHtml(state['name' + suffix]);
+                const cfg = getColorCfg(side);
+                const points = title === 'ws' ? board['clock' + suffix] : board['life' + suffix];
+                const classSelector = title === 'shadowverse' ? `<label class="shadow-class" style="--resource:${cfg.border}">
+                    <span aria-hidden="true">${classSigns[board['class' + suffix]]}</span><select data-shadow-class="${side}" aria-label="${name}のクラス"
+                    onchange="window.setShadowClass('${side}', this.value)">
+                    ${shadowClasses.map((label, i) => `<option value="${i}" ${i === board['class' + suffix] ? 'selected' : ''}>${label}</option>`).join('')}</select></label>` : '';
+                band.innerHTML = `<div class="resource-heading"><strong style="color:${cfg.text}">${name}</strong>${classSelector}</div>
+                    <div class="resource-main" style="--resource:${cfg.border}">
+                    ${title === 'ws' ? `<span class="resource-level">LV <b data-level="${side}">${points[1]}</b></span>` : ''}
+                    <span class="resource-label">${title === 'ws' ? 'CLOCK' : 'LIFE'}</span>
+                    <strong data-resource="points-${side}">${title === 'ws' ? points[0] : points}</strong>
+                    <div class="resource-actions">${resourceSteps(title === 'ws' ? 'clock' : 'life', side, title === 'ws' ? 'クロック' : 'ライフ', -1, !active)}</div></div>`;
+            }
+            const panel = side => {
+                const suffix = side.toUpperCase();
+                const color = getColorCfg(side).border;
+                let html;
+                if (title === 'union') {
+                    html = budgetPanel(side, 'AP', 'ap', board['ap' + suffix]) + `<div class="union-colors">${energyColors.map(([label, hue], i) =>
+                        `<div class="union-color" style="--resource:${hue}"><i title="${label}"></i><strong data-color="${side}${i}">${board['colors' + suffix][i]}</strong>
+                        <div class="resource-actions">${resourceSteps('colors', side, label + 'エナジー', i)}</div></div>`).join('')}</div>`;
+                } else if (title === 'shadowverse') {
+                    const activeEp = board['ep' + suffix];
+                    const shownEp = !state.roundId && side !== state.firstPlayer ? [true,true,true] : activeEp;
+                    const token = (field, on, index, mark, theme) => `<button type="button" class="shadow-token ${theme}"
+                        aria-label="${field.toUpperCase()}${index < 0 ? '' : ' ' + (index + 1)}" aria-pressed="${on}"
+                        onclick="window.changeResource('${field}', '${side}', 1, ${index})" ${active ? '' : 'disabled'}>${mark}</button>`;
+                    html = budgetPanel(side, 'PP', 'pp', board['pp' + suffix]) + `<div class="shadow-tokens">
+                        ${token('sep', board['sep' + suffix], -1, 'SEP', 'sep')}
+                        ${shownEp.map((on, i) => token('ep', on, i, 'EP', 'ep')).join('')}</div>`;
+                } else {
+                    html = `<span class="resource-label">STOCK</span><strong data-resource="stock-${side}">${board['stock' + suffix]}</strong>
+                        <div class="resource-actions">${resourceSteps('stock', side, 'ストック')}</div>`;
+                }
+                return `<div class="resource-panel" style="--resource:${color}">${html}</div>`;
+            };
+            els.subToolBar.innerHTML = panel('a') + panel('b');
+            els.subToolRow.classList.remove('hidden');
+            renderPhaseStrip(title, board.phaseIndex);
+        }
+
+        window.setShadowClass = (side, value) => {
+            const index = Number(value);
+            if (state.gameTitle !== 'shadowverse' || !['a','b'].includes(side) || !shadowClasses[index] || !canEdit()) return;
+            state.tools.shadowverse['class' + side.toUpperCase()] = index;
+            pushState();
+        };
+
+        window.changeResource = (field, side, change, index = -1) => {
+            if (!canEdit() || !['a','b'].includes(side) || ![-1,1].includes(change)) return;
+            const title = state.gameTitle;
+            const suffix = side.toUpperCase();
+            const board = state.tools[title];
+            const active = Boolean(state.roundId && state.result === null);
+            if (title === 'loveca' && ['energy','energyMax'].includes(field)) {
+                const key = 'energy' + suffix;
+                board[key] = adjustBudget(board[key], change, field === 'energyMax');
+            } else if (title === 'union' && field === 'colors' && Number.isInteger(index) && index >= 0 && index < 5) {
+                const colors = board['colors' + suffix];
+                colors[index] = Math.max(0, Math.min(1000000, colors[index] + change));
+            } else if (title === 'ws' && field === 'stock') {
+                const key = field + suffix;
+                board[key] = Math.max(0, Math.min(1000000, board[key] + change));
+            } else if (!active) return;
+            else if ((title === 'union' && field === 'ap') || (title === 'shadowverse' && field === 'pp')) {
+                const key = field + suffix;
+                board[key] = adjustBudget(board[key], change);
+            } else if (title === 'shadowverse' && field === 'sep') {
+                const key = field + suffix;
+                board[key] = !board[key];
+            } else if (title === 'shadowverse' && field === 'ep' && Object.hasOwn(board['ep' + suffix], index)) {
+                const tokens = board['ep' + suffix];
+                tokens[index] = !tokens[index];
+            } else if (['union','shadowverse'].includes(title) && field === 'life') {
+                const key = field + suffix;
+                board[key] = Math.max(0, Math.min(title === 'union' ? 7 : 20, board[key] + change));
+                if (board[key] === 0) { triggerVictory(side === 'a' ? 'b' : 'a'); return; }
+            } else if (title === 'ws' && field === 'clock') {
+                const key = field + suffix;
+                board[key] = moveWsClock(board[key], change);
+                if (board[key][1] === 4) { triggerVictory(side === 'a' ? 'b' : 'a'); return; }
+            } else return;
+            pushState();
+        };
+
         function renderTitleTools() {
             const title = state.gameTitle, cfgA = getColorCfg('a'), cfgB = getColorCfg('b');
             if (title !== 'yugioh' && lpPopoverTarget) {
@@ -2154,6 +2341,11 @@
             els.subToolRow.classList.add('hidden'); els.dmManaRow.classList.add('hidden'); els.phaseStripRow.classList.add('hidden'); els.dmGlassRow.classList.add('hidden');
             xrossBoard.classList.add('hidden');
             els.bandA.innerHTML = ''; els.bandCenter.textContent = TITLE_LABELS[title] || ''; els.bandB.innerHTML = '';
+
+            if (resourceTitles.includes(title)) {
+                renderResourceTitle(title);
+                return;
+            }
 
             if (title === 'nijisanji') {
                 const nj = state.tools.nijisanji;
@@ -2243,6 +2435,11 @@
                         <strong>${cy}</strong><button class="game-step" aria-label="ペンラを増やす" onclick="window.modLovecaCyalume('${side}', 1)">＋</button>
                     </div></div></div></div>`;
                 els.subToolBar.innerHTML = `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgA.border}">${renderHearts('a', lv.heartsA, lv.cyalumeA)}<button onclick="window.resetLovecaSide('a')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Aリセット</button></div><div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-slate-950/75 border" style="border-color:${cfgB.border}"><button onclick="window.resetLovecaSide('b')" class="px-2 py-1 rounded bg-slate-800 text-[9px] font-bold cursor-pointer">Bリセット</button>${renderHearts('b', lv.heartsB, lv.cyalumeB)}</div>`;
+                for (const [index, side] of ['a', 'b'].entries()) {
+                    const panel = els.subToolBar.children[index];
+                    panel.classList.add('loveca-resources');
+                    panel.insertAdjacentHTML('beforeend', budgetPanel(side, 'ENERGY', 'energy', lv['energy' + side.toUpperCase()], true));
+                }
                 els.subToolRow.classList.remove('hidden'); renderPhaseStrip('loveca', lv.phaseIndex); return;
             }
             if (title === 'mtg') {
@@ -2329,7 +2526,14 @@
             required[index] = Math.min(1000000, Math.max(0, required[index] + delta));
             pushState();
         };
+        function canChangeFirst() {
+            if (!['union', 'shadowverse'].includes(state.gameTitle) || !state.roundId || state.result !== null) return true;
+            showToast('先攻・後攻はゲーム開始前に設定してください');
+            return false;
+        }
+
         window.toggleFirstOrder = () => {
+            if (!canChangeFirst()) return;
             state.firstPlayer = state.firstPlayer === 'a' ? 'b' : 'a';
             if (state.gameTitle === 'loveca') {
                 changeClockTurn(state, lovecaTurn(state.firstPlayer, state.tools.loveca.phaseIndex));
@@ -2348,7 +2552,7 @@
         window.modMtgLife = (side, d) => { const k = side === 'a' ? 'lifeA' : 'lifeB'; const next = Math.max(0, state.tools.mtg[k] + d); state.tools.mtg[k] = next; pushState(); if (next <= 0) triggerVictory(side === 'a' ? 'b' : 'a'); };
 
         window.jumpToPhase = (title, idx) => {
-            const list = PHASES[title]; if (!list) return;
+            const list = PHASES[title]; if (!list || (resourceTitles.includes(title) && (title !== state.gameTitle || !state.roundId || state.result !== null))) return;
             const phase = ((idx % list.length) + list.length) % list.length;
             if (title === 'loveca' && phase === state.tools.loveca.phaseIndex) return;
             state.tools[title].phaseIndex = phase;
@@ -2372,6 +2576,7 @@
         }
 
         function switchTurn() {
+            if (resourceTitles.includes(state.gameTitle) && (!state.roundId || state.result !== null)) return;
             if (state.gameTitle === 'loveca' && state.tools.loveca.phaseIndex < PHASES.loveca.length - 1) {
                 window.jumpToPhase('loveca', state.tools.loveca.phaseIndex + 1);
                 return;
@@ -2381,6 +2586,7 @@
                 changeClockTurn(state, state.firstPlayer);
                 state.turnCountA++;
                 state.turnCountB++;
+                if (state.roundId && state.result === null) replenishTurn(state);
                 const turnCount = state.currentTurn === 'a' ? state.turnCountA : state.turnCountB;
                 state.lastAction = { id: randomId(), type: 'turn_count', turn: state.currentTurn, turnCount };
                 pushState();
@@ -2395,6 +2601,10 @@
             if (state.gameTitle === 'mtg') state.tools.mtg.phaseIndex = 0;
             if (state.gameTitle === 'nijisanji') state.tools.nijisanji.phaseIndex = 0;
             const tNum = state.currentTurn === 'a' ? ++state.turnCountA : ++state.turnCountB;
+            if (resourceTitles.includes(state.gameTitle)) {
+                if (PHASES[state.gameTitle]) state.tools[state.gameTitle].phaseIndex = 0;
+                replenishTurn(state);
+            }
             const act = { id: randomId(), type: 'turn_count', turn: state.currentTurn, turnCount: tNum };
             state.lastAction = act; lastSeenActionId = act.id; showTurnThenSubBanner(state.currentTurn, `ターン${tNum}`, state.currentTurn === 'a' ? 'turn-a' : 'turn-b'); pushState();
         }
@@ -2428,7 +2638,8 @@
                 return;
             }
             clearDeluxe();
-            const previousNiji = state.tools.nijisanji;
+            const previousTools = state.tools;
+            const previousNiji = previousTools.nijisanji;
             state.tools = createInitialTools();
             state.tools.holoca = state.gameTitle === 'holoca'
                 ? { ...holo, started: true, lifeA: holo.initialA, lifeB: holo.initialB } : holo;
@@ -2452,6 +2663,7 @@
             }
             state.currentTurn = state.firstPlayer;
             state.turnCountA = state.gameTitle === 'loveca' || state.currentTurn === 'a' ? 1 : 0; state.turnCountB = state.gameTitle === 'loveca' || state.currentTurn === 'b' ? 1 : 0;
+            prepareTitleRound(state, previousTools);
             state.result = null; state.clockAt = Date.now(); prevShieldA = 5; prevShieldB = 5;
             if (state.timerMode === 'countup') state.timerSharedSec = 0;
             else if (state.timerMode === 'countdown') state.timerSharedSec = state.timeLimitSec;
@@ -2470,6 +2682,7 @@
         els.btnSwitchTurn.addEventListener('click', switchTurn);
         els.btnAutoOrder.addEventListener('click', async () => {
             await ensureAudioCtx(); if (!canEdit()) return;
+            if (!canChangeFirst()) return;
             const first = Math.random() < 0.5 ? 'a' : 'b';
             state.firstPlayer = first;
             if (state.gameTitle === 'loveca') {
@@ -2555,6 +2768,9 @@
                 case 'pokeca': return horizontal && (() => window.modPokecaSide(other, horizontal));
                 case 'digimon': return vertical ? () => window.modDigimonSec(other, vertical)
                     : horizontal && (() => window.stepDigimonMemory(-horizontal));
+                case 'union':
+                case 'shadowverse':
+                case 'ws': return vertical && (() => window.changeResource(state.gameTitle === 'ws' ? 'clock' : 'life', other, vertical));
                 case 'loveca': return horizontal && (() => window.modLovecaNotes(myRole, horizontal));
                 case 'mtg': return horizontal && (() => window.modMtgLife(other, horizontal));
                 case 'holoca': return horizontal && (() => window.modHolocaLife(other, horizontal));

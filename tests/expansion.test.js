@@ -17,7 +17,7 @@ test('ラブカは各色を先に満たし余剰だけをグレーに割り当�
     }
 });
 
-test('にじさんじの各配列は独立しシークレット配置に7色を一度ずつ含む', () => {
+test('にじななの各配列は独立しシークレット配置に7色を一度ずつ含む', () => {
     const state = createDefaultState();
     assert.deepEqual(state.tools.nijisanji.colorsA, [0, 1, 2, 3, 4, 5, 6]);
     state.tools.nijisanji.litA[0] = 2;

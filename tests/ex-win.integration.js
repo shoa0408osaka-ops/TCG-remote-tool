@@ -71,6 +71,6 @@ test('EX WIN requires an active round, exactly one score, and no unrelated mutat
     await update(a, state => finish(state, actual.result));
     await denied(() => update(b, start));
     assert.equal((await b.readMatch(room.id)).state.exResult, true);
-    const raw = sdk.doc(databases[2], 'expansion32Rooms', room.id, 'match', 'current');
+    const raw = sdk.doc(databases[2], 'expansion40Rooms', room.id, 'match', 'current');
     await denied(() => sdk.getDocFromServer(raw));
 });

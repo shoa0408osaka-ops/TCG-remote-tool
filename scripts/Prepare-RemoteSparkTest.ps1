@@ -46,7 +46,7 @@ $stun = 'none'
 if ($ApprovedGoogleStun) { $stun = 'google' }
 $mode = 'trial'
 if ($PersistentFriends) { $mode = 'friends' }
-& $node (Join-Path $source 'scripts/remote-trial.mjs') $output $configPath $TrialProject $TrialSite $TrialOrigin $TrialAppId $TrialProjectNumber $stun $mode
+& $node (Join-Path $source 'scripts/remote-trial.mjs') $output $configPath $TrialProject $TrialSite $TrialOrigin $TrialAppId $TrialProjectNumber $stun $mode $Sha
 if ($LASTEXITCODE -ne 0) { throw 'Local staging failed. Do not deploy partial output.' }
 
 Write-Host "Reviewed commit: $Sha"

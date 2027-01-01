@@ -35,7 +35,9 @@ test('remote staging is closed by default and publishes only the selected client
     }
     for (const mode of ['none', 'google']) {
         const staged = join(root, mode);
-        await stageTrial(staged, web, { ...expected, stun: mode });
+        const sha = 'c'.repeat(40);
+        await stageTrial(staged, web, { ...expected, stun: mode, sha });
+        assert.equal((await readFile(join(staged, 'public/index.html'), 'utf8')).split('data-build-version="' + sha + '"').length - 1, 2);
         const read = path => readFile(join(staged, path), 'utf8');
         assert.deepEqual((await readdir(join(staged, 'public'))).sort(),
             ['app.css', 'clock.js', 'index.html', 'match-state.js', 'media.js', 'online-config.js', 'room.js']);
@@ -44,7 +46,7 @@ test('remote staging is closed by default and publishes only the selected client
         assert.deepEqual(JSON.parse(await read('firebase.trial.json')), { firestore: { rules: 'firestore.trial.rules' } });
         assert.deepEqual(JSON.parse(await read('firebase.hosting.json')), {
             hosting: { site, public: 'public', headers: [{ source: '**',
-                headers: [{ key: 'Cache-Control', value: 'no-cache' }] }] }
+                headers: [{ key: 'Cache-Control', value: 'no-store' }] }] }
         });
         const stagedJs = await read('public/online-config.js');
         const { approvedOnline } = await import('data:text/javascript;base64,' + Buffer.from(stagedJs).toString('base64'));

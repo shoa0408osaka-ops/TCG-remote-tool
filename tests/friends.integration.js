@@ -38,12 +38,12 @@ test('persistent gate enforces service eligibility, room boundaries and revocati
     const alternative = await numberedFriend.create(createDefaultState());
     assert.equal(room.code, '0042');
     assert.equal(alternative.code, '0318');
-    await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'expansion32Invites')));
+    await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'expansion40Invites')));
 
-    const roster = db => sdk.doc(db, 'expansion32Rooms', room.id);
+    const roster = db => sdk.doc(db, 'expansion40Rooms', room.id);
     const signal = { session: '1'.repeat(32), target: null, sdp: null };
-    const media = db => sdk.doc(db, 'expansion32Rooms', room.id, 'media', 'a');
-    const match = db => sdk.doc(db, 'expansion32Rooms', room.id, 'match', 'current');
+    const media = db => sdk.doc(db, 'expansion40Rooms', room.id, 'media', 'a');
+    const match = db => sdk.doc(db, 'expansion40Rooms', room.id, 'match', 'current');
     const outsiders = [d, context('fixtureA', 'password'), env.unauthenticatedContext().firestore()];
     for (const db of outsiders) {
         await denied(() => sdk.getDocFromServer(roster(db)));

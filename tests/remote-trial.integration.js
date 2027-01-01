@@ -33,9 +33,9 @@ test('remote trial allows only the two registered anonymous users while the gate
     await seed(allowed);
 
     const room = await host.create(createDefaultState());
-    const invite = db => sdk.doc(db, 'expansion32Invites', room.code);
-    const match = db => sdk.doc(db, 'expansion32Rooms', room.id, 'match', 'current');
-    const roster = db => sdk.doc(db, 'expansion32Rooms', room.id);
+    const invite = db => sdk.doc(db, 'expansion40Invites', room.code);
+    const match = db => sdk.doc(db, 'expansion40Rooms', room.id, 'match', 'current');
+    const roster = db => sdk.doc(db, 'expansion40Rooms', room.id);
     for (const outsider of [c, nonAnonymous, unauth]) {
         await denied(() => sdk.getDocFromServer(invite(outsider)));
         await denied(() => sdk.getDocFromServer(match(outsider)));
@@ -77,7 +77,7 @@ test('remote trial allows only the two registered anonymous users while the gate
     const signal = { session: '1'.repeat(32), target: null, sdp: null };
     await host.publish(room.id, 'a', signal);
     await guest.publish(room.id, 'b', signal);
-    await sdk.getDocFromServer(sdk.doc(b, 'expansion32Rooms', room.id, 'media', 'a'));
+    await sdk.getDocFromServer(sdk.doc(b, 'expansion40Rooms', room.id, 'media', 'a'));
     await denied(() => guest.publish(room.id, 'a', signal));
 
     for (const db of [a, b, c, nonAnonymous, unauth]) {
@@ -97,7 +97,7 @@ test('remote trial allows only the two registered anonymous users while the gate
     ]) {
         await seed(closed);
         await denied(() => sdk.getDocFromServer(match(a)));
-        await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'expansion32Rooms', room.id, 'tools')));
+        await denied(() => sdk.getDocsFromServer(sdk.collection(a, 'expansion40Rooms', room.id, 'tools')));
         await denied(() => sdk.updateDoc(roster(b), { closed: true }));
         await denied(() => guest.publish(room.id, 'b', signal));
     }

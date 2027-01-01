@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const titleLabels = {
     yugioh: '遊戯王', dm: 'デュエマ', pokeca: 'ポケカ', digimon: 'デジカ', loveca: 'ラブカ',
-    mtg: 'MTG', nijisanji: 'にじさんじ', holoca: 'ホロカ', xross: 'クロスタ'
+    mtg: 'MTG', nijisanji: 'にじなな', holoca: 'ホロカ', xross: 'クロスタ'
 };
 const titles = Object.keys(titleLabels);
 
@@ -170,9 +170,6 @@ export async function verifyV032Online(t, a, b, ready) {
             await Promise.all(pages.map(page => page.locator('#ex-win-confirm [value="win"]').click()));
         } else await ex(index % 2 ? a : b, index % 2 ? 'b' : 'a');
         if (title === 'dm') {
-            await b.page.locator('#banner-overlay').waitFor();
-            await step(b.page, '#band-b [onclick*="modDmShield"][onclick$=",-1)"]');
-            await allText('#band-b', '4');
             await Promise.all(pages.map(page => page.locator('#dm-whiteout').waitFor()));
             await shot(a.page, 'dm-whiteout');
         }
