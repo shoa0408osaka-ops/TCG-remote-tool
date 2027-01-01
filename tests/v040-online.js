@@ -131,7 +131,10 @@ export async function verifyV040Online(t, a, b, ready) {
     await text(`[data-resource="pp-${first}"]`,'10/10');
     assert.equal(await b.page.locator(`button[onclick="window.changeResource('ep', '${second}', 1, 0)"]`).getAttribute('aria-pressed'),'false');
     await shot('shadowverse');
-    for (let i = 0; i < 20; i++) await step(i % 2 ? a.page : b.page, control('b','life',-1));
+    for (let i = 0; i < 20; i++) {
+        await step(i % 2 ? a.page : b.page, control('b','life',-1));
+        await text('[data-resource="points-b"]', String(19 - i));
+    }
     await outcome('a');
     await step(a.page, '#btn-reset-all');
     await exceptional();
@@ -147,7 +150,11 @@ export async function verifyV040Online(t, a, b, ready) {
     await step(b.page, control('b','clock',-1));
     await text('[data-level="b"]','1');
     await shot('ws');
-    for (let i = 0; i < 21; i++) await step(i % 2 ? a.page : b.page, control('b','clock'));
+    for (let i = 0; i < 21; i++) {
+        await step(i % 2 ? a.page : b.page, control('b','clock'));
+        await text('[data-resource="points-b"]', String((i + 1) % 7));
+        await text('[data-level="b"]', String(1 + Math.floor((i + 1) / 7)));
+    }
     await text('[data-level="b"]','4');
     await text('[data-resource="points-b"]','0');
     await outcome('a');
