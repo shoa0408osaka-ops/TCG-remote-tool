@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { trialRules } from '../scripts/remote-trial.mjs';
 import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
@@ -14,12 +14,13 @@ import { verifyOnlineRegression } from './online-regression.js';
 test('isolated Chromium local play, authenticated two-seat play, and fake media', { timeout: 660000 }, async t => {
     assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8089');
     assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
-    const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js']);
+    const files = new Set(['/index.html', '/app.css', '/room.js', '/clock.js', '/match-state.js', '/media.js', '/online-config.js', '/assets/idol_jackpot_3s.mp3']);
     const server = createServer(async (request, response) => {
         const path = new URL(request.url, 'http://127.0.0.1').pathname;
         if (files.has(path)) {
             const mime = path.endsWith('.html') ? 'text/html; charset=utf-8'
-                : path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript';
+                : path.endsWith('.css') ? 'text/css; charset=utf-8'
+                : path.endsWith('.mp3') ? 'audio/mpeg' : 'text/javascript';
             response.writeHead(200, { 'Content-Type': mime }).end(await readFile('.' + path));
         } else {
             response.writeHead(404).end();
@@ -353,6 +354,28 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
         document.querySelector('#sync-status-badge').textContent.includes('同期済み'));
     await Promise.all([ready(a.page), ready(b.page)]);
     if (focused032) {
+        for (const { page } of [a, b]) {
+            const observe = () => {
+                window.jackpotPlayback = [];
+                const NativeAudio = window.Audio;
+                window.Audio = function (...args) {
+                    const element = new NativeAudio(...args);
+                    // The app's Audio object is detached, so observe its own native events.
+                    for (const event of ['playing', 'ended', 'error']) {
+                        element.addEventListener(event, () => {
+                            if (element.src.endsWith('/assets/idol_jackpot_3s.mp3')) {
+                                window.jackpotPlayback.push({ event, volume: element.volume, time: element.currentTime });
+                            }
+                        });
+                    }
+                    return element;
+                };
+            };
+            await page.addInitScript(observe);
+            await page.reload();
+            await page.locator('#room-modal').waitFor({ state: 'hidden' });
+            await ready(page);
+        }
         await verifyV032Online(t, a, b, ready);
         await a.page.locator('#self-name-input').fill('<b>host</b>');
         await b.page.waitForFunction(() => document.querySelector('#band-a').textContent.includes('<b>host</b>'));
@@ -597,10 +620,40 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     t.diagnostic('Delayed camera preview survived same-link reconnection without sending; a new explicit action sent video');
     await a.page.waitForFunction(() => window.testMediaTransport.tracks.includes('video'));
     if (!trial) {
+        let pendingResult;
+        if (focused032) {
+            await ready(b.page);
+            await click(b.page, '#btn-open-settings');
+            await b.page.selectOption('#game-title-select', 'nijisanji');
+            await click(b.page, '[data-match-format="BO3"]');
+            await b.page.selectOption('#effect-mode', 'deluxe');
+            await click(b.page, '#btn-apply-settings');
+            await ready(b.page);
+            await click(b.page, '#btn-start-match');
+            await b.page.locator('#ex-win-a:enabled').click();
+            await click(b.page, '#ex-win-confirm [value="win"]');
+            await b.page.locator('#deluxe-scene.niji-win').waitFor();
+            const room = await b.page.evaluate(() => sessionStorage.getItem('tcg-expansion32-room'));
+            pendingResult = async () => {
+                let result;
+                await env.withSecurityRulesDisabled(async context => {
+                    result = (await getDoc(doc(context.firestore(), 'expansion32Rooms', room, 'match', 'current'))).data();
+                });
+                return result;
+            };
+            assert.equal((await pendingResult()).state.exResult, true);
+        }
         await setGate({ ...gateState, enabled: false });
         await a.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
         assert.ok(await a.page.evaluate(() => window.mediaObservations.captures.every(track => track.readyState === 'ended')));
         await b.page.locator('#room-modal').waitFor({ state: 'visible', timeout: 43000 });
+        if (pendingResult) {
+            const { state } = await pendingResult();
+            assert.equal(state.exResult, true);
+            assert.equal(state.matchWinsA, 1);
+            assert.equal(state.lastAction.type, 'ex_win');
+            t.diagnostic('Stopping service during EX WIN preserved the completed result and prevented a next game');
+        }
         await setGate(gateState);
     }
     if (trial) await click(b.page, '#btn-leave-room');

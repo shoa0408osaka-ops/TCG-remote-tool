@@ -26,11 +26,12 @@ export async function verifyV032Online(t, a, b, ready) {
         await page.screenshot({ path: join(process.env.TCG_SCREENSHOTS, 'v032-' + name + '.png') });
     }
     async function dismiss() {
-        for (const page of pages) {
+        await Promise.all(pages.map(async page => {
             const result = page.locator('#persistent-overlay');
             await result.waitFor();
-            await result.click();
-        }
+            // The series may advance between visibility and a pointer action.
+            await result.evaluate(el => { if (!el.classList.contains('hidden')) el.click(); });
+        }));
     }
     async function reset() {
         await step(a.page, '#btn-reset-all');
@@ -47,8 +48,7 @@ export async function verifyV032Online(t, a, b, ready) {
         await allText('#band-center', titleLabels[title]);
         await ready(a.page);
     }
-    async function start(page) {
-        await step(page, '#btn-start-match');
+    async function waitRound() {
         try {
             await Promise.all(pages.map(p => p.locator('#ex-win-a:enabled').waitFor({ timeout: 12000 })));
         } catch (error) {
@@ -59,6 +59,10 @@ export async function verifyV032Online(t, a, b, ready) {
             }))));
             throw new Error('Start did not reach both browsers: ' + JSON.stringify(views), { cause: error });
         }
+    }
+    async function start(page) {
+        await step(page, '#btn-start-match');
+        await waitRound();
     }
     async function ex(actor, side, cancel = false) {
         await step(actor.page, '#ex-win-' + side);
@@ -107,10 +111,8 @@ export async function verifyV032Online(t, a, b, ready) {
     await ex(b, 'a');
     await allText('#banner-text', 'EX WIN');
     await shot(a.page, 'ex-win');
-    await dismiss();
     await allText('#score-win-a', '1');
-    assert.equal(await b.page.locator('#ex-win-b').isDisabled(), true);
-    await start(b.page);
+    await waitRound();
     await allText('[data-pp="a"]', 'PP 4/4');
     await allText('[data-leader="a0"] [data-life]', '140/140');
     await reset();
@@ -124,13 +126,15 @@ export async function verifyV032Online(t, a, b, ready) {
     await allText('[data-leader="a0"] [data-life]', '10/10');
     await step(a.page, xrossOp('a', 0, '覚醒'));
     await allText('[data-leader="a0"] [data-atk]', '40');
-    for (const side of ['b', 'a', 'b', 'a', 'b']) {
+    for (const [index, side] of ['b', 'a', 'b', 'a', 'b'].entries()) {
+        const score = index + 1;
         await ex(side === 'a' ? b : a, side);
-        await dismiss();
-        const score = Number(await a.page.locator('#score-win-a').textContent())
-            + Number(await a.page.locator('#score-win-b').textContent());
-        if (score === 5) break;
-        await start(b.page);
+        await allText('#score-win-' + side, String(Math.ceil(score / 2)));
+        if (score === 5) {
+            await dismiss();
+            break;
+        }
+        await waitRound();
         await allText('[data-leader="a0"] [data-atk]', '40');
         await allText('[data-pp="b"]', score === 1 ? 'PP 4/4' : 'PP 5/5');
     }
@@ -142,7 +146,7 @@ export async function verifyV032Online(t, a, b, ready) {
     t.diagnostic('Xross: unconfigured start, both browsers operate all eight cards, cross-side editing, BO5 EX WIN and ATK carry');
 
     for (const [index, title] of titles.entries()) {
-        await select(title, title === 'loveca' ? 'BO3' : 'BO1', ['dm', 'nijisanji'].includes(title) ? 'deluxe' : 'normal');
+        await select(title, 'BO3', ['dm', 'nijisanji'].includes(title) ? 'deluxe' : 'normal');
         await start(index % 2 ? b.page : a.page);
         if (title === 'loveca') {
             await step(a.page, '#loveca-required [aria-label="グレーの必要数を増やす"]');
@@ -151,6 +155,17 @@ export async function verifyV032Online(t, a, b, ready) {
             await step(b.page, '#sub-tool-bar [aria-label="ピンクの所持数を増やす"] >> nth=0');
             await allText('#loveca-required', '必要♡達成');
             await shot(b.page, 'loveca-met');
+        }
+        if (title === 'dm') {
+            for (const page of pages) {
+                await page.locator('#se-volume-slider').focus();
+                await page.locator('#se-volume-slider').press('Home');
+                await page.locator('#se-volume-slider').press('ArrowRight');
+                await page.locator('#se-volume-slider').evaluate(input => {
+                    input.value = '0.2';
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+            }
         }
         if (title === 'pokeca') {
             await Promise.all(pages.map(async (page, i) => {
@@ -169,16 +184,41 @@ export async function verifyV032Online(t, a, b, ready) {
         }
         await Promise.all(pages.map(page => page.locator('#persistent-overlay').waitFor()));
         assert.equal(await a.page.locator('#persistent-text').textContent(), await b.page.locator('#persistent-text').textContent());
-        await dismiss();
-        if (title === 'loveca') {
-            await start(b.page);
-            await ex(b, 'a');
+        if (title === 'dm') {
+            for (const page of pages) {
+                const playback = await page.evaluate(() => window.jackpotPlayback);
+                assert.deepEqual(playback.map(item => item.event), ['playing', 'ended']);
+                assert.equal(playback[0].volume, 0.2);
+                assert.ok(playback[1].time >= 2.9);
+            }
+        }
+        await waitRound();
+        if (title === 'loveca' || title === 'dm') {
+            if (title === 'dm') await step(b.page, '#btn-toggle-se');
+            await ex(b, index % 2 ? 'b' : 'a');
             await dismiss();
-            await allText('#score-win-a', '2');
+            await allText('#score-win-' + (index % 2 ? 'b' : 'a'), '2');
+            if (title === 'dm') {
+                assert.equal((await b.page.evaluate(() => window.jackpotPlayback)).length, 2);
+                await step(b.page, '#btn-toggle-se');
+                t.diagnostic('DM: real staged MP3 played through on both Chromium profiles at 20%; mute suppressed the second playback');
+            }
         }
         await reset();
+        t.diagnostic(title + ': EX WIN observed, score retained and next game started');
     }
-    t.diagnostic('EX WIN: all nine titles, BO1/3/5, race from both seats, both effects, score and explicit next game');
+    await select('xross', 'BO1');
+    await start(a.page);
+    const winner = (await b.page.locator('#ex-win-b').textContent()).replace(/ EX WIN$/, '');
+    await ex(b, 'b');
+    await dismiss();
+    await allText('#persistent-text', winner + 'の勝利');
+    assert.equal(await b.page.locator('#score-win-b').textContent(), '0');
+    await step(a.page, '#btn-start-match');
+    await a.page.waitForFunction(() => document.querySelector('#toast').textContent.includes('対戦終了済み'));
+    assert.equal(await b.page.locator('#ex-win-b').isDisabled(), true);
+    await reset();
+    t.diagnostic('EX WIN: all nine titles, BO1/3/5, race from both seats, both effects, score and automatic next game');
 
     await verifyV032Replay(t, a, b, ready);
 
@@ -243,8 +283,12 @@ export async function verifyV032Replay(t, a, b, ready) {
     assert.equal(await b.page.locator('#score-win-b').textContent(), '1');
     assert.equal(await b.page.locator('#deluxe-scene').isVisible(), false);
     assert.equal(await b.page.locator('#banner-overlay').isVisible(), false);
-    await a.page.locator('#persistent-overlay').waitFor();
-    await b.page.locator('#btn-start-match').click();
+    await a.context.setOffline(true);
+    try {
+        await b.page.locator('#ex-win-a:enabled').waitFor({ timeout: 15000 });
+    } finally {
+        await a.context.setOffline(false);
+    }
     for (const { page } of [a, b]) {
         await page.locator('#ex-win-a:enabled').waitFor();
         assert.equal(await page.locator('#persistent-overlay').isVisible(), false);
@@ -253,5 +297,5 @@ export async function verifyV032Replay(t, a, b, ready) {
     await a.page.locator('#btn-reset-all').click();
     await ready(a.page);
     await ready(b.page);
-    t.diagnostic('EX WIN reloading a participant does not replay the effect; next game clears the other screen and preserves score');
+    t.diagnostic('EX WIN reloading a participant does not replay the effect; guest started the next game once while the host was offline, retaining the score');
 }

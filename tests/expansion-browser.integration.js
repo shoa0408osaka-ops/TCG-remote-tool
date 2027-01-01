@@ -42,6 +42,7 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
         HTMLMediaElement.prototype.play = function (...args) {
             if (!this.src.endsWith('/assets/idol_jackpot_3s.mp3')) return play.apply(this, args);
             window.jackpotPlays.push({ volume: this.volume, muted: this.muted });
+            if (window.rejectJackpot) return Promise.reject(new DOMException('Audio unavailable', 'NotSupportedError'));
             setTimeout(() => this.dispatchEvent(new Event('ended')), 1700);
             return Promise.resolve();
         };
@@ -170,7 +171,18 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await click('#persistent-overlay');
     await fire('#btn-reset-all');
     await click('#btn-toggle-se');
-    t.diagnostic('DM UI complete; jackpot trigger, volume, mute and missing file fallback isolated from actual audio');
+    await select('dm', { format: 'BO3' });
+    await click('#btn-start-match');
+    await page.evaluate(() => { window.rejectJackpot = true; });
+    await click('#ex-win-a');
+    await click('#ex-win-confirm [value="win"]');
+    await page.locator('#dm-screen.dm-flame').waitFor();
+    await page.locator('#persistent-overlay').waitFor();
+    assert.equal(await text('#score-win-a'), '1');
+    await page.locator('#ex-win-a:enabled').waitFor();
+    await page.evaluate(() => { window.rejectJackpot = false; });
+    await fire('#btn-reset-all');
+    t.diagnostic('DM UI complete; jackpot trigger, volume, mute and automatic advancement after play rejection');
     await select('loveca', { format: 'BO1', effects: 'normal' });
     await click('#btn-start-match');
     assert.equal(await page.locator('#phase-strip button').count(), 4);
@@ -331,4 +343,14 @@ test('Chromiumの9タイトル画面、豪華演出、ラブカ、にじさん�
     await page.evaluate(() => { window.releaseEffect(1000); window.releaseEffect(1050); });
     await page.locator('#persistent-overlay').waitFor();
     assert.match(await text('#persistent-text'), /1-0/);
+    await page.locator('#ex-win-a:enabled').waitFor();
+    await fire('#btn-reset-all');
+    await select('xross', { format: 'BO1', effects: 'normal' });
+    await click('#btn-start-match');
+    await click('#ex-win-a');
+    await click('#ex-win-confirm [value="win"]');
+    await page.locator('#persistent-overlay').waitFor();
+    await page.locator('#btn-start-match:enabled').waitFor();
+    assert.equal(await text('#btn-start-match'), '対戦開始');
+    assert.equal(await page.locator('#ex-win-a').isDisabled(), true);
 });

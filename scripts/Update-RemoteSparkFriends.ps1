@@ -80,16 +80,26 @@ try {
 } finally {
     if ($enteredStage) { Pop-Location }
     $done = if ($verified.Count) { $verified -join ' -> ' } else { 'none' }
-    Write-Host ''
-    Write-Host '--- No.022 Copy report ---'
-    Write-Host "Time: $([DateTimeOffset]::Now.ToString('o'))"
-    Write-Host "Target: $project"
-    Write-Host "Operation: $operation"
-    Write-Host "SHA: $sha"
-    Write-Host "Confirmed CLI steps: $done"
-    Write-Host "Last step: $step"
-    Write-Host "Result: $status"
-    Write-Host 'UID list: unchanged by this script'
-    Write-Host 'Gate: owner must keep enabled=false until separate approval'
-    Write-Host '--- End report ---'
+    $report = @(
+        '--- TCG Remote Tool update report ---'
+        "Time: $([DateTimeOffset]::Now.ToString('o'))"
+        "Target: $project"
+        "Operation: $operation"
+        "SHA: $sha"
+        "Confirmed CLI steps: $done"
+        "Last step: $step"
+        "Result: $status"
+        'UID list: unchanged by this script'
+        'Gate: owner must keep enabled=false until separate approval'
+        '--- End report ---'
+    ) -join [Environment]::NewLine
+    Write-Host $report
+    if (Get-Command Set-Clipboard -ErrorAction SilentlyContinue) {
+        try {
+            Set-Clipboard -Value $report -ErrorAction Stop
+            Write-Host 'Report copied to clipboard.'
+        } catch {
+            Write-Host 'Copy the report above if clipboard is unavailable.'
+        }
+    }
 }

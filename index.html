@@ -958,25 +958,71 @@
         const exWinConfirm = document.getElementById('ex-win-confirm');
         const exButtons = ['a', 'b'].map(side => document.getElementById('ex-win-' + side));
         let exRequest;
+        let exAdvance = null, exAdvanceTimer, exEffectRound = null, exRevealTimer;
+        function continuingExWin() {
+            return state.exResult && state.roundId && state.matchFormat !== 'BO1' && ['a', 'b'].includes(state.result)
+                && Math.max(state.matchWinsA, state.matchWinsB) < targetWins(state.matchFormat);
+        }
+
+        function cancelExAdvance() {
+            clearTimeout(exAdvanceTimer);
+            exAdvance = null;
+        }
+
+        function finishExEffect(roundId) {
+            if (state.roundId === roundId) queueExAdvance(1250);
+            // A remote start may arrive while this browser is still finishing its effect.
+            exRevealTimer = setTimeout(() => {
+                if (exEffectRound !== roundId) return;
+                exEffectRound = null;
+                if (state.roundId !== roundId && state.result === null) {
+                    if (state.lastAction?.type === 'match_start') triggerSharedAnimation(state.lastAction);
+                    else hidePersistentMessage();
+                }
+                renderExWin();
+            }, 1200);
+        }
+
+        function queueExAdvance(delay) {
+            if (!continuingExWin()) return;
+            clearTimeout(exAdvanceTimer);
+            const pending = { roundId: state.roundId, room: session, ready: false, attempted: false };
+            exAdvance = pending;
+            // Prefer the host, but let the other seat continue if the host is unavailable.
+            exAdvanceTimer = setTimeout(() => {
+                pending.ready = true;
+                tryExAdvance();
+            }, delay + (isOnline && myRole === 'b' ? 900 : 0));
+        }
+
+        function tryExAdvance() {
+            if (exAdvance && (!continuingExWin() || state.roundId !== exAdvance.roundId || session !== exAdvance.room)) {
+                cancelExAdvance();
+            }
+            if (!exAdvance?.ready || exAdvance.attempted || !canEdit() || exWinPlaying || exEffectRound
+                || !els.roomModal.classList.contains('hidden') || isOnline && (networkInterrupted || !session?.hasGuest)) return;
+            exAdvance.attempted = true;
+            // The existing versioned start transaction rejects a second start for this round.
+            startMatch();
+        }
+
         function renderExWin() {
             exButtons.forEach((button, i) => {
                 const side = i === 0 ? 'a' : 'b';
                 button.textContent = (i === 0 ? state.nameA : state.nameB) + ' EX WIN';
                 button.style.setProperty('--side', getColorCfg(side).border);
                 const needsGuest = isOnline && !session?.hasGuest;
-                button.disabled = needsGuest || state.roundId === null || state.result !== null;
+                button.disabled = needsGuest || state.roundId === null || state.result !== null || Boolean(exEffectRound);
                 button.title = state.result !== null ? 'このゲームは終了しています'
                     : needsGuest ? '相手の入室後に使用できます'
                     : state.roundId === null ? '対戦開始後に使用できます' : button.textContent;
             });
-            const partial = state.matchFormat !== 'BO1' && state.matchWinsA < targetWins(state.matchFormat)
-                && state.matchWinsB < targetWins(state.matchFormat);
-            els.btnStartMatch.textContent = state.exResult && partial ? '次ゲーム開始' : '対戦開始';
-            els.btnStartMatch.disabled = exWinPlaying;
+            els.btnStartMatch.textContent = continuingExWin() ? '次ゲーム開始' : '対戦開始';
+            els.btnStartMatch.disabled = exWinPlaying || Boolean(exEffectRound);
         }
 
         exButtons.forEach((button, i) => button.addEventListener('click', () => {
-            if (!canEdit() || !state.roundId || state.result !== null || isOnline && !session?.hasGuest) return;
+            if (!canEdit() || !state.roundId || state.result !== null || exEffectRound || isOnline && !session?.hasGuest) return;
             const side = i === 0 ? 'a' : 'b';
             void ensureAudioCtx();
             exRequest = { side, roundId: state.roundId };
@@ -1155,27 +1201,38 @@
                         renderExWin();
                         done();
                     };
-                    deluxeTimer = setTimeout(complete, 3200);
                     if (isSeEnabled && seVolume > 0) {
                         jackpotAudio.volume = seVolume;
                         jackpotAudio.onended = complete;
-                        void jackpotAudio.play().catch(() => {});
+                        // Leave time to fetch/decode the clip before falling back to the winner.
+                        deluxeTimer = setTimeout(() => {
+                            jackpotAudio.pause();
+                            complete();
+                        }, 5500);
+                        void jackpotAudio.play().catch(() => {
+                            // The deadline still completes the effect if autoplay is blocked.
+                        });
+                    } else {
+                        deluxeTimer = setTimeout(complete, 3200);
                     }
                 }, 480);
             }, 280);
         }
 
-        function showTitleVictory(act) {
+        function showTitleVictory(act, done) {
             const mode = act.winner === 'a' ? 'win-a' : 'win-b';
             const winner = act.winner === 'a' ? state.nameA : state.nameB;
-            const reveal = () => showPersistentMessage(act.msg, mode, true);
+            const reveal = (message = act.msg, withSe = true) => {
+                showPersistentMessage(message, mode, withSe);
+                done?.();
+            };
             if (state.effects !== 'deluxe') { reveal(); return; }
             if (state.gameTitle === 'dm') {
-                showDmVictory(() => showPersistentMessage(winner + 'の勝利', mode, true));
+                showDmVictory(() => reveal(winner + 'の勝利'));
             } else if (state.gameTitle === 'nijisanji' && (act.type === 'niji_win' || act.type === 'ex_win')) {
                 playVictorySE();
                 showNijiDeluxe('niji-win', winner + 'の勝利', '#fef3c7', 3000,
-                    () => showPersistentMessage(act.msg, mode, false));
+                    () => reveal(act.msg, false));
                 exWinPlaying = true;
                 renderExWin();
             } else reveal();
@@ -1191,11 +1248,16 @@
             else if (act.type === 'banner') showBannerOverlay(act.msg, act.mode || 'phase', true);
             else if (act.type === 'loveca_phase') showLovecaPhase(act.phase, act.turn);
             else if (act.type === 'match_reset') {
+                cancelExAdvance();
+                clearTimeout(exRevealTimer);
+                exEffectRound = null;
                 clearDeluxe();
                 hidePersistentMessage();
             }
             else if (act.type === 'turn_count' || act.type === 'match_start') {
                 if (act.type === 'match_start') {
+                    cancelExAdvance();
+                    if (exEffectRound) return;
                     clearDeluxe();
                     hidePersistentMessage();
                 }
@@ -1215,6 +1277,9 @@
             }
             else if (act.type === 'shield_break' && state.gameTitle === 'dm' && state.effects === 'deluxe') showShatter();
             else if (act.type === 'ex_win') {
+                clearTimeout(exRevealTimer);
+                const roundId = state.roundId;
+                exEffectRound = roundId;
                 clearDeluxe();
                 clearTimeout(bannerChainTimer);
                 closeOverlay();
@@ -1224,7 +1289,7 @@
                 deluxeTimer = setTimeout(() => {
                     exWinPlaying = false;
                     renderExWin();
-                    showTitleVictory(act);
+                    showTitleVictory(act, () => finishExEffect(roundId));
                 }, 1050);
             }
             else if (act.type === 'victory' || act.type === 'clock_win') showTitleVictory(act);
@@ -1434,7 +1499,12 @@
                 if (deck !== null && !session.deckDraft) state[deckField] = deck;
                 if (state[field] !== committed.state[field] || state[deckField] !== committed.state[deckField]) pushState();
             }
-            if (ready) flushDeck();
+            if (ready) {
+                flushDeck();
+                // When a result was loaded without replaying its effect, allow time for the other screen.
+                if (continuingExWin() && !exAdvance && !exWinPlaying) queueExAdvance(9500);
+                tryExAdvance();
+            }
             if (!ready && media) {
                 const old = media;
                 media = null;
@@ -1566,7 +1636,7 @@
                         if (document.activeElement !== els.selfNameInput) {
                             els.selfNameInput.value = state[myRole === 'a' ? 'nameA' : 'nameB'];
                         }
-                        if (state.result === null && committed.state.lastAction?.type === 'match_start') hidePersistentMessage();
+                        if (!exEffectRound && state.result === null && committed.state.lastAction?.type === 'match_start') hidePersistentMessage();
                         if (networkInterrupted || !navigator.onLine) lastSeenActionId = state.lastAction?.id;
                         else displayAction();
                         renderAll();
@@ -1612,6 +1682,9 @@
         }
 
         function leaveRoom(message, preserveSession = false) {
+            cancelExAdvance();
+            clearTimeout(exRevealTimer);
+            exEffectRound = null;
             subscriptions.forEach(stop => stop());
             subscriptions = [];
             clearTimeout(expiryTimer);
@@ -2386,12 +2459,13 @@
         els.memoClose.addEventListener('click', () => els.memoPopover.classList.add('hidden'));
         els.overlay.addEventListener('click', closeOverlay);
 
-        els.btnStartMatch.addEventListener('click', () => {
+        els.btnStartMatch.addEventListener('click', startMatch);
+        function startMatch() {
             if (!canEdit()) return;
             void ensureAudioCtx();
             const cross = state.tools.xross;
             const holo = state.tools.holoca;
-            if (exWinPlaying) return;
+            if (exWinPlaying || exEffectRound) return;
             if (state.roundId && state.result === null) {
                 showToast('対戦中です。やり直す場合は数値をリセットしてください');
                 return;
@@ -2447,7 +2521,7 @@
             if (state.gameTitle === 'nijisanji') state.tools.nijisanji.roundId = act.id;
             state.lastAction = act;
             pushState();
-        });
+        }
 
         els.btnSwitchTurn.addEventListener('click', switchTurn);
         els.btnAutoOrder.addEventListener('click', async () => {
