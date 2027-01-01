@@ -39,6 +39,10 @@ test('remote staging is closed by default and publishes only the selected client
         await stageTrial(staged, web, { ...expected, stun: mode, sha });
         assert.equal((await readFile(join(staged, 'public/index.html'), 'utf8')).split('data-build-version="' + sha + '"').length - 1, 2);
         const read = path => readFile(join(staged, path), 'utf8');
+        const html = await read('public/index.html');
+        assert.match(html, /@keyframes dm-whiteout/);
+        assert.doesNotMatch(html, /dm-jolt|dm-close|dm-flame|idol_jackpot_3s\.mp3/);
+
         assert.deepEqual((await readdir(join(staged, 'public'))).sort(),
             ['app.css', 'clock.js', 'index.html', 'match-state.js', 'media.js', 'online-config.js', 'room.js']);
         assert.deepEqual(JSON.parse(await read('firebase.json')), { firestore: { rules: 'firestore.deny.rules' } });

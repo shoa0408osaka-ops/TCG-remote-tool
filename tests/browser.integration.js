@@ -7,6 +7,7 @@ import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { trialRules } from '../scripts/remote-trial.mjs';
 import { DEMO_PROJECT } from '../room.js';
 import { chromium } from 'playwright-core';
+import { verifyV040Release } from './v040-release-online.js';
 import { verifyV040Online } from './v040-online.js';
 import { verifyV032Online } from './v032-online.js';
 import { verifyV031Online } from './v031-online.js';
@@ -172,8 +173,9 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     function click(page, selector) {
         return page.locator(selector).click();
     }
+    const releaseCase = process.env.TCG_RELEASE_CASE;
     const focused040 = process.env.TCG_BROWSER_CASE === '040';
-    const focused032 = focused040 || process.env.TCG_BROWSER_CASE === '032';
+    const focused032 = !!releaseCase || focused040 || process.env.TCG_BROWSER_CASE === '032';
     if (!focused032) {
         const local = await client();
         await local.page.goto(url + '/index.html');
@@ -354,6 +356,12 @@ test('isolated Chromium local play, authenticated two-seat play, and fake media'
     const ready = page => page.waitForFunction(() =>
         document.querySelector('#sync-status-badge').textContent.includes('同期済み'));
     await Promise.all([ready(a.page), ready(b.page)]);
+    if (releaseCase) {
+        assert.ok(['shadowverse', 'ws', 'dm'].includes(releaseCase));
+        await verifyV040Release(t, releaseCase, a, b, ready);
+        assert.deepEqual([...a.errors, ...b.errors, ...c.errors], []);
+        return;
+    }
     if (focused032) {
         if (focused040) await verifyV040Online(t, a, b, ready);
         else await verifyV032Online(t, a, b, ready);

@@ -25,6 +25,24 @@ v0.4.0のデュエマはメインカメラ面だけを約2秒白転させて勝�
 - シャドバEVとWSは、終局直前の合成盤面を使う分割試験で、通常勝利の最後の操作とEX WINを2ブラウザで確認した。WSの7クロック繰り上がりとレベル4までの全遷移は別途Firestore SDKで確認した。新規タイトル全工程を連続実行した回は操作受理の待ちをテスト側で明示しておらず、完走結果はない。
 - 固定SHAのステージ生成、両画面の短縮・完全SHA埋め込み、配信対照のファイル一覧をローカルで検証。PowerShellの実配信と異なる回線・実カメラの再試験は未実施。
 
+## No.030 追加オンライン検証
+
+独立したChromiumのブラウザコンテキスト2つを使い、永続友人登録ルールを適用したデモエミュレータで通常のルーム作成と4桁番号による参加から開始した。登録外の第3コンテキストは入室拒否。各盤面操作の後は、期待値が両画面に表示され、両画面が同期済みになるまで次の操作を送らない。
+
+- WSは初期盤面からのBO3が合格。ストックの増減、7フェイズ、上下キー、28回のクロック操作による各レベル繰り上がりとレベル4での相手勝利、切断・再読み込み後の盤面復帰、EX WIN後の自動次戦と2対1での終了を両画面で確認した。初回試験停止はタイトル選択ボタンの表示文字をテストが空の `value` として読んだためで、読み取りの修正後に完走した。
+- シャドバEVは初期盤面からのBO3が合格。先後を交代しながら、ライフの増減、PPの回復・上限10、SEPの切替、後攻側だけのEP3個、双方のクラス選択と同期を確認した。切断・再読み込みで復帰し、通常勝利、次ゲームの数値初期化とクラス引き継ぎ、EX WIN後の自動次戦と2対1での終了まで両画面で確認した。
+- デュエマは通常勝利とEX WINの両方で、カメラ領域全体に限ったCSS上の2秒白転を両画面で確認した。ブラックアウト・CRT収束・虹色の炎は観測されず、シールド破砕の表示は維持された。実機での勝利SEの聞き取りはNo.031のチェック項目に含める。
+- `npm test` は5ファイル合格。合成Web設定でv0.4.0と切り戻し先v0.3.3をステージ生成し、どちらもGoogle STUN設定を保持し、公開対象7ファイルに旧演出用MP3がないことを確認した。
+
+再実行する場合は隔離環境で対象ごとに起動する。
+
+```sh
+for focus in ws shadowverse dm; do
+  npx --no-install firebase emulators:exec --project demo-tcg-recovery --only auth,firestore \
+    "TCG_RELEASE_CASE=$focus node --test tests/browser.integration.js" || exit 1
+done
+```
+
 ## 画面証跡
 
 - [ユニアリのAPとエナジー](v040-screenshots/union.png)
@@ -45,11 +63,7 @@ Windows PowerShellにブロック全体を貼り付ける。更新は2つ目の�
     $ReviewedSha = (Read-Host 'Approved No.031 full SHA').Trim()
     if ($ReviewedSha -cnotmatch '^[0-9a-f]{40}$') { throw 'Full commit SHA required.' }
     $Mode = (Read-Host 'Enter to update or type ROLLBACK to return to v0.3.3').Trim()
-    $TargetSha = switch -CaseSensitive ($Mode) {
-        '' { $ReviewedSha }
-        'ROLLBACK' { '3f10bbff7d59c5ed78f36d706dbbfdf22ed4a630' }
-        default { throw 'Invalid operation.' }
-    }
+    if ($Mode -cne '' -and $Mode -cne 'ROLLBACK') { throw 'Invalid operation.' }
     $Web = (Resolve-Path -LiteralPath (Read-Host 'Existing test Web config JSON path')).ProviderPath
     $Cli = (Resolve-Path -LiteralPath (Read-Host 'Firebase CLI 14.27.0 firebase.cmd path')).ProviderPath
     $Work = Join-Path ([IO.Path]::GetTempPath()) ('tcg-v040-' + [guid]::NewGuid())
@@ -61,11 +75,23 @@ Windows PowerShellにブロック全体を貼り付ける。更新は2つ目の�
     if ($LASTEXITCODE -ne 0 -or $FetchedSha -cne $ReviewedSha) { throw 'Fetched SHA did not match.' }
     & git -C $Work -c advice.detachedHead=false checkout --quiet --detach $ReviewedSha
     if ($LASTEXITCODE -ne 0) { throw 'Git checkout failed.' }
-    & (Join-Path $Work 'scripts/Update-RemoteSparkFriends.ps1') -ApprovedSha $TargetSha -WebConfigJson $Web -FirebaseCli $Cli
+    $CheckedOutSha = & git -C $Work rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0 -or $CheckedOutSha -cne $ReviewedSha) { throw 'Checked-out SHA did not match.' }
+    $Updater = Join-Path $Work 'scripts/Update-RemoteSparkFriends.ps1'
+    if ($Mode -ceq 'ROLLBACK') {
+        & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $Updater `
+            -Rollback -WebConfigJson $Web -FirebaseCli $Cli
+    } else {
+        & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $Updater `
+            -ApprovedSha $ReviewedSha -WebConfigJson $Web -FirebaseCli $Cli
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'No.031 stopped. Keep the gate closed and review the report.' }
 }
 ```
 
-確認欄には更新・切り戻しともに `UPDATE tcg-remote-tool-test` と入力する。全拒否→Hosting→配信ファイルのSHA-256照合→対象SHAとそろえた友人登録ルールの順に反映する。完了報告は表示され、クリップボードが利用できる場合は自動コピーされる。失敗時はゲートを閉じたままにする。全拒否の反映に失敗したときは、オーナーが管理画面で稼働ルールを確認する。再開前には承認を受け、両端末で新しく開き直す。切り戻し先はNo.029の確認対象v0.3.3であり、新旧データの物理削除は不要。
+起動するWindows PowerShell子プロセスに限って `RemoteSigned` を指定する。端末の永続設定は変更しない。組織のグループポリシーが実行を禁止している場合は作業を中止する。
+
+操作確認欄には更新時は `UPDATE tcg-remote-tool-test`、切り戻し時は `ROLLBACK tcg-remote-tool-test` と入力する。取得・ステージ準備時のプロジェクト確認欄には `tcg-remote-tool-test` を入力する。全拒否→Hosting→配信ファイルのSHA-256照合→対象SHAとそろえた友人登録ルールの順に反映する。完了報告は表示され、クリップボードが利用できる場合は自動コピーされる。失敗時はゲートを閉じたままにする。全拒否の反映に失敗したときは、オーナーが管理画面で稼働ルールを確認する。再開前には承認を受け、両端末で新しく開き直す。切り戻し先はNo.029の確認対象v0.3.3 `3f10bbff7d59c5ed78f36d706dbbfdf22ed4a630`。新旧データの物理削除は不要。
 
 ステージの入室画面・対戦画面に短縮SHAを表示し、ホバーで完全SHAを確認できる。新ステージではテキスト資産をLFに統一し、Hostingでは `no-store` を指定。スクリプトは公開ルートと公開HTML・JS・CSSをキャッシュ回避クエリ付きで取得し、同じステージのバイトとSHA-256で照合する。不一致時はゲートを閉じて再確認する。古いタブは退出・閉じ直し、必要に応じてハードリロードする。旧版へ切り戻す場合も旧版HTML・JS・CSSのステージ一致確認を行う。
 
@@ -73,4 +99,5 @@ Windows PowerShellにブロック全体を貼り付ける。更新は2つ目の�
 
 1. 2台で入室画面・対戦画面に見えるSHAを確認する。
 2. デュエマで通常勝利・EX WINの白転、勝者名、勝利SEとシールド破砕を確認する。
-3. 新規タイトル・ラブカを試し、次戦、再接続、受信側のカメラ解像度を確認する。取得解像度・FPSと受信解像度を記録する。
+3. シャドバEVとWSをBO3で各1回試し、勝利とEX WIN、次戦の初期化、再入室時の同期を確認する。
+4. 異なる回線の2台で映像と音声を確認し、各端末の取得解像度・FPSと受信解像度を記録する。PowerShellの完了報告をクリップボードから貼り付ける。
